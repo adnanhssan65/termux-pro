@@ -162,7 +162,7 @@ public class BulkV147Test {
 
     @Test
     public void bundledPreviewRangeCovers20And21() {
-        assertEquals(21, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 (v147 me 21 tha)
         for (int n : new int[]{20, 21}) {
             assertTrue("p" + n, BulkPreviewSource.hasBundledRange(n));
             assertTrue("bundled p" + n, BulkPreviewSource.isBundledProject(n));
@@ -173,9 +173,9 @@ public class BulkV147Test {
             assertEquals(BulkPreviewSource.KIND_BUNDLED,
                 BulkPreviewSource.choose(Collections.emptyList(), n, true).kind);
         }
-        // Project 19 kabhi tha hi nahi — bundled set me nahi
-        assertFalse(BulkPreviewSource.hasBundledRange(19));
-        assertFalse(BulkPreviewSource.isBundledProject(19));
+        // v159: Project 19 ab bundled hai (folderfix ke sath) — set 1..24 mukammal
+        assertTrue(BulkPreviewSource.hasBundledRange(19));
+        assertTrue(BulkPreviewSource.isBundledProject(19));
     }
 
     @Test

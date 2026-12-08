@@ -28,7 +28,7 @@ public class BulkV139Test {
 
     @Test
     public void bundledPreviewRangeCovers15To18() {
-        assertEquals(21, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v147: 20/21 bhi bundled
+        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 sab bundled (v147 me 21 tha)
         for (int n = 15; n <= 18; n++) {
             assertTrue("p" + n, BulkPreviewSource.hasBundledRange(n));
             assertEquals("bulk/previews/p" + n + ".jpg",
@@ -38,7 +38,7 @@ public class BulkV139Test {
             assertEquals(BulkPreviewSource.KIND_BUNDLED,
                 BulkPreviewSource.choose(new ArrayList<>(), n, true).kind);
         }
-        assertFalse(BulkPreviewSource.hasBundledRange(19));
+        assertTrue(BulkPreviewSource.hasBundledRange(19)); // v159: 19 bhi bundled ho gaya
     }
 
     @Test

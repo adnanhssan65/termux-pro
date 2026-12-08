@@ -450,9 +450,9 @@ public class BulkV145Test {
     public void versionBumpedTo149() throws Exception {
         String dash = findSource("app/src/main/java/com/termux/app/BulkDashboardActivity.java");
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v158"));
+        assertTrue(dash.contains("Termux Mod v159"));
         String gradle = findSource("app/build.gradle");
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 158"));
+        assertTrue(gradle.contains("versionCode 159"));
     }
 }

@@ -43,6 +43,14 @@ import java.util.zip.ZipFile;
  * hath nahi lagta. ZIP se add hue (ghair-bundled) projects is
  * repair me kabhi nahi ate.
  *
+ * v159 WUSAT: folder-system conversion (projects 1–24) ke baad
+ * refresh ka daira main runner se barha kar bundled zip ki
+ * SAARI ROOT-LEVEL files kar diya gaya hai (repairProjectDirFiles
+ * + readBundledRootFiles) — Project 1 ki helper system_core.py
+ * bhi isi conversion me badli thi. Usool wahi hai: sirf bundled
+ * list wali files likhi jati hain, user outputs / ledger / state
+ * files ko hath nahi lagta, delete kabhi nahi hota.
+ *
  * Usool: khamosh, idempotent (bytes barabar hon to kuch nahi
  * hota), har project ki khata alag nigal jati hai — repair app
  * startup ko kabhi nahi rok sakta. Har repaired project par
@@ -58,6 +66,16 @@ public final class BulkProjectRepair {
     private static final String KEY_LAST_SEEN = "last_seen_version_code";
     /** Badli hui purani runner is suffix ke sath mehfooz rehti hai. */
     public static final String BACKUP_SUFFIX = ".bak_app";
+
+    /** Bundled zip ki ek root-level file (naam + bytes) — v159 full refresh ke liye. */
+    public static final class RootFile {
+        public final String name;
+        public final byte[] bytes;
+        public RootFile(String name, byte[] bytes) {
+            this.name = name;
+            this.bytes = bytes;
+        }
+    }
 
     private BulkProjectRepair() {}
 
@@ -149,6 +167,50 @@ public final class BulkProjectRepair {
         return true;
     }
 
+    /**
+     * v159 — FULL root refresh (pure IO): bundled zip ki HAR
+     * root-level file (main runner + helper scripts + template
+     * images + fonts waghera jo root par hon) ko project folder
+     * ki copy se compare karo; mukhtalif (ya ghayab) ho to purani
+     * copy "<naam>.bak_app" me mehfooz karke bundled bytes likh
+     * do. Ye is liye zaroori hua ke folder-system conversion me
+     * kuch projects ki helper file bhi badli (masalan Project 1
+     * ki system_core.py) — sirf main runner refresh kafi nahi.
+     *
+     * HIFAZAT: sirf wahi files likhi jati hain jo bundled list me
+     * hain. User ke outputs (N_Mockups / N_Ready_Wallpapers /
+     * N_wallpapers / batches ke andar ki files) or folder me
+     * mojood ghair-bundled files (ledger .pNN_done.json, state
+     * files) ko kabhi hath nahi lagta — delete to bilkul nahi.
+     * Dot-files (.keep / markers) skip hain. Barabar bytes par
+     * kuch nahi badalta (idempotent).
+     *
+     * @return true agar kam az kam ek file asal me badli ho.
+     */
+    public static boolean repairProjectDirFiles(File projectDir, int n,
+                                                List<RootFile> bundledFiles)
+        throws Exception {
+        if (projectDir == null || bundledFiles == null) return false;
+        ensureSubfolders(projectDir, n);
+        boolean changed = false;
+        for (RootFile f : bundledFiles) {
+            if (f == null || f.name == null || f.bytes == null) continue;
+            String name = f.name.trim();
+            if (name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) continue;
+            if (name.startsWith(".")) continue;
+            File target = new File(projectDir, name);
+            if (target.isDirectory()) continue;
+            byte[] existing = target.isFile() ? readAllBytes(target) : null;
+            if (existing != null && Arrays.equals(existing, f.bytes)) continue;
+            if (existing != null) {
+                writeAllBytes(new File(projectDir, name + BACKUP_SUFFIX), existing);
+            }
+            writeAllBytes(target, f.bytes);
+            changed = true;
+        }
+        return changed;
+    }
+
     // ------------------------------------------------------------ Android glue
 
     /** Is install ka versionCode (PackageManager se); na mile to -1. */
@@ -194,13 +256,13 @@ public final class BulkProjectRepair {
     private static void repairOne(Context ctx, int n) throws Exception {
         File dir = BulkProjects.projectDir(n);
         if (!dir.isDirectory()) return; // ghayab folder installMissing ka kaam hai
-        BundledRunner br = readBundledRunner(ctx, n);
-        if (br == null || br.script == null || br.bytes == null) return;
-        String name = resolveRunnerName(BulkProjects.readPersistedScript(dir), br.script);
-        if (name == null) return;
-        if (repairProjectDir(dir, n, name, br.bytes)) {
+        BundledFiles bf = readBundledRootFiles(ctx, n);
+        if (bf == null || bf.files == null || bf.files.isEmpty()) return;
+        // v159: ab sirf main runner nahi — bundled zip ki saari
+        // root files refresh hoti hain (helper scripts bhi).
+        if (repairProjectDirFiles(dir, n, bf.files)) {
             BulkLog.add("Project " + n + " file refresh ho gaya");
-            Logger.logInfo(LOG_TAG, "Project " + n + " runner refreshed (" + name + ")");
+            Logger.logInfo(LOG_TAG, "Project " + n + " files refreshed (script: " + bf.script + ")");
         }
     }
 
@@ -211,6 +273,74 @@ public final class BulkProjectRepair {
         BundledRunner(String script, byte[] bytes) {
             this.script = script;
             this.bytes = bytes;
+        }
+    }
+
+    /** v159: bundled zip ki saari root-level files + main script ka naam. */
+    static final class BundledFiles {
+        final String script;
+        final List<RootFile> files;
+        BundledFiles(String script, List<RootFile> files) {
+            this.script = script;
+            this.files = files;
+        }
+    }
+
+    /**
+     * v159: assets wale bundled zip se project root ki HAR file
+     * parho (naam + bytes) — readBundledRunner wala hi tareeqa
+     * (zip cache copy, poora extract nahi), bas ab sirf runner
+     * nahi, tamam root entries. Subfolder entries (fonts/models/
+     * data folders) is list me NAHI atin — wo install ke waqt
+     * lagti hain; upgrade par un ke bytes v159 me badle hi nahi
+     * (sirf root .py files tabdeel huin — conversion ki
+     * verification report yahi kehti hai).
+     */
+    static BundledFiles readBundledRootFiles(Context ctx, int n) throws Exception {
+        String assetName = "mockup_project_" + n + ".zip";
+        File tempDir = new File(ctx.getCacheDir(), "repairall_" + assetName + "_" + System.currentTimeMillis());
+        try {
+            File zipCopy = new File(tempDir, assetName);
+            File parent = zipCopy.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            try (InputStream in = ctx.getAssets().open(BulkProjectBundles.ASSETS_DIR + "/" + assetName);
+                 OutputStream out = new FileOutputStream(zipCopy)) {
+                byte[] buf = new byte[1 << 16];
+                int r;
+                while ((r = in.read(buf)) != -1) out.write(buf, 0, r);
+            }
+            List<String> entries = BulkProjectInstaller.listEntries(zipCopy);
+            String rootFolder = BulkProjects.findProjectRoot(entries);
+            if (rootFolder == null) return null;
+            String prefix = rootFolder + "/";
+            List<String> rootNames = new ArrayList<>();
+            for (String e : entries) {
+                String norm = e.replace('\\', '/');
+                if (norm.startsWith(prefix)) {
+                    String rest = norm.substring(prefix.length());
+                    if (!rest.isEmpty() && !rest.contains("/")) rootNames.add(rest);
+                }
+            }
+            String script = BulkProjects.detectMainScript(rootNames, n);
+            if (script == null) return null;
+            List<RootFile> files = new ArrayList<>();
+            try (ZipFile zip = new ZipFile(zipCopy)) {
+                for (String name : rootNames) {
+                    ZipEntry entry = zip.getEntry(prefix + name);
+                    if (entry == null || entry.isDirectory()) continue;
+                    try (InputStream in = zip.getInputStream(entry);
+                         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                        byte[] buf = new byte[1 << 15];
+                        int r;
+                        while ((r = in.read(buf)) != -1) out.write(buf, 0, r);
+                        files.add(new RootFile(name, out.toByteArray()));
+                    }
+                }
+            }
+            if (files.isEmpty()) return null;
+            return new BundledFiles(script, files);
+        } finally {
+            BulkProjectInstaller.deleteRecursive(tempDir);
         }
     }
 

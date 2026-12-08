@@ -16,7 +16,7 @@ import java.util.Locale;
  *   1) Project ke <N>_Mockups folder me koi image ho to SAB SE NAYI
  *      asal mockup file (lastModified sab se zyada; tie par naam ka
  *      bara harf wala — faisla hamesha tay shuda).
- *   2) Warna bundled projects (1–18, 20, 21) ke liye app ke andar
+ *   2) Warna bundled projects (v159: 1–24 sab) ke liye app ke andar
  *      wala preview asset: assets/bulk/previews/p<N>.jpg (ye asal
  *      runner outputs se bane hain).
  *   3) Warna PLACEHOLDER — neutral tile project number ke sath.
@@ -43,8 +43,8 @@ public final class BulkPreviewSource {
     /** v149: app ke andar save shuda persistent preview. */
     public static final int KIND_SAVED = 3;
 
-    /** Sab se bara bundled project number (v147: 20/21 bhi bundled — 19 kabhi tha hi nahi). */
-    public static final int LAST_BUNDLED_PROJECT = 21;
+    /** Sab se bara bundled project number (v159: ab 1..24 SAB bundled hain). */
+    public static final int LAST_BUNDLED_PROJECT = 24;
 
     private BulkPreviewSource() {}
 
@@ -76,13 +76,12 @@ public final class BulkPreviewSource {
     }
 
     /**
-     * Ye number bundled project hai? Bundled set = 1..18, 20, 21
-     * (v139: 15–18; v147: 20/21 — Project 19 kabhi bana hi nahi,
-     * is liye saada range nahi, asal set hi check hota hai).
+     * Ye number bundled project hai? v159: bundled set = 1..24 —
+     * saare projects (19, 22, 23, 24 bhi pehli dafa) app ke andar
+     * hain, is liye saada range hi asal set hai.
      */
     public static boolean isBundledProject(int projectNumber) {
-        return (projectNumber >= 1 && projectNumber <= 18)
-            || projectNumber == 20 || projectNumber == 21;
+        return projectNumber >= 1 && projectNumber <= LAST_BUNDLED_PROJECT;
     }
 
     /** Is number ke liye bundled preview mojood ho sakta hai? (bundled set hi) */

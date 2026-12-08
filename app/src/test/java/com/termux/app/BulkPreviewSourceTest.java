@@ -67,9 +67,11 @@ public class BulkPreviewSourceTest {
 
     @Test
     public void emptyMockupsPlaceholderBeyondBundled() {
-        // v139: bundled range ab 1..18 hai — placeholder sirf us se aage
-        assertEquals(BulkPreviewSource.KIND_PLACEHOLDER,
+        // v159: bundled range ab 1..24 hai — placeholder sirf us se aage
+        assertEquals(BulkPreviewSource.KIND_BUNDLED,
             BulkPreviewSource.choose(new ArrayList<>(), 19, true).kind);
+        assertEquals(BulkPreviewSource.KIND_BUNDLED,
+            BulkPreviewSource.choose(new ArrayList<>(), 24, true).kind);
         assertEquals(BulkPreviewSource.KIND_PLACEHOLDER,
             BulkPreviewSource.choose(new ArrayList<>(), 25, true).kind);
     }
@@ -104,7 +106,9 @@ public class BulkPreviewSourceTest {
         assertTrue(BulkPreviewSource.hasBundledRange(14));
         assertTrue(BulkPreviewSource.hasBundledRange(15));
         assertTrue(BulkPreviewSource.hasBundledRange(18));
-        assertFalse(BulkPreviewSource.hasBundledRange(19));
+        assertTrue(BulkPreviewSource.hasBundledRange(19)); // v159: 19 bhi bundled
+        assertTrue(BulkPreviewSource.hasBundledRange(24)); // v159: 1..24 sab bundled
+        assertFalse(BulkPreviewSource.hasBundledRange(25));
         assertFalse(BulkPreviewSource.hasBundledRange(0));
     }
 

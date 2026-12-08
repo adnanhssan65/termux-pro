@@ -446,20 +446,62 @@ public final class BulkDropFolders {
         return totalMoved;
     }
 
-    private static int fetchProject(Context ctx, int n, File dropDir, long anchor) {
-        File[] files = dropDir.listFiles();
-        if (files == null || files.length == 0) return 0;
+    /**
+     * v159 (pure): ek project ke fetch sources — drop folder ki
+     * loose images (hamesha wala rawaj, bilkul waisa hi) AUR —
+     * SIRF folder-system project ho to — us ke shared
+     * "N_wallpapers" subfolder ki images bhi. Owner ki manzoor
+     * shuda sahulat: folder me rakhi images bhi app ke Run se
+     * uth jati hain; asal Add Wallpapers → Run flow bilkul
+     * waisa hi rehta hai, ye sirf IZAFA hai.
+     *
+     * Folder-system ki pehchan v158 wali hi hai (BulkProjects.
+     * isFolderSystem: N_Mockups + N_Ready_Wallpapers dono
+     * mojood). Pairs project par — chahe us ke drop folder me
+     * "N_wallpapers" naam ka folder bana bhi ho — subfolder ki
+     * files KABHI sources me nahi atin (zero behavior change).
+     *
+     * Naam takrao: loose file pehle jeet-ti hai; subfolder ki
+     * usi naam wali file skip (staging me ek naam ki ek hi file
+     * ja sakti hai). Tartib: naam ke hisab se sort (fetchProject
+     * pehle se yahi karta hai).
+     */
+    public static List<File> collectFetchSources(File dropDir, int n) {
         List<File> sources = new ArrayList<>();
-        for (File f : files) {
-            // v133: preview video kabhi import nahi hoti (wese bhi
-            // video countable nahi — ye check naam se bhi pakka hai)
-            if (f.getName().equals(previewFileName(n))) continue;
-            if (f.isFile() && BulkProjects.isCountableWallpaper(f.getName())) {
-                sources.add(f);
+        if (dropDir == null || n <= 0 || !dropDir.isDirectory()) return sources;
+        Set<String> taken = new HashSet<>();
+        File[] files = dropDir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                // v133: preview video kabhi import nahi hoti (wese bhi
+                // video countable nahi — ye check naam se bhi pakka hai)
+                if (f.getName().equals(previewFileName(n))) continue;
+                if (f.isFile() && BulkProjects.isCountableWallpaper(f.getName())) {
+                    sources.add(f);
+                    taken.add(f.getName());
+                }
             }
         }
-        if (sources.isEmpty()) return 0;
+        if (BulkProjects.isFolderSystem(dropDir, n)) {
+            File inputs = new File(dropDir, n + "_wallpapers");
+            File[] sub = inputs.listFiles();
+            if (sub != null) {
+                for (File f : sub) {
+                    if (f.isFile() && BulkProjects.isCountableWallpaper(f.getName())
+                        && !taken.contains(f.getName())) {
+                        sources.add(f);
+                        taken.add(f.getName());
+                    }
+                }
+            }
+        }
         sources.sort((a, b) -> a.getName().compareTo(b.getName()));
+        return sources;
+    }
+
+    private static int fetchProject(Context ctx, int n, File dropDir, long anchor) {
+        List<File> sources = collectFetchSources(dropDir, n);
+        if (sources.isEmpty()) return 0;
 
         File destDir = BulkProjects.wallpapersDir(n);
         if (!destDir.exists()) destDir.mkdirs();
