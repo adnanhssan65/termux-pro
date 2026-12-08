@@ -86,6 +86,68 @@ public final class BulkGalleryState {
         }
     }
 
+    // ------------------------------------------------------------ v158: system gallery order
+
+    /**
+     * Ek media row ke teenon waqt (seconds) — tartib ke
+     * ikhtilaf ki jad yahi hai: teeno aksar alag hote hain.
+     */
+    public static final class MediaRow {
+        public final long id;
+        public final long dateAdded;
+        public final long dateTaken;
+        public final long dateModified;
+
+        public MediaRow(long id, long dateAdded, long dateTaken, long dateModified) {
+            this.id = id;
+            this.dateAdded = dateAdded;
+            this.dateTaken = dateTaken;
+            this.dateModified = dateModified;
+        }
+    }
+
+    /**
+     * System Gallery ki asal tartib (Newest pehle): phone ki
+     * real Gallery (Vivo — 2026-12-01 ko phone par sabit)
+     * files ko DATE_MODIFIED DESC se rakhti hai; tie par
+     * bari _ID pehle (usi second me baad wali file upar).
+     * DATE_ADDED is liye NAHI: ek batch ki files ek hi
+     * DATE_ADDED second share karti hain (tartib wahan
+     * provider ke rahem par reh jati hai), or jin files ki
+     * modified time baad me stamp hoti hai (hamare runners
+     * ki future ladder) wo Gallery me upar ajati hain lekin
+     * DATE_ADDED tartib me apni purani jagah par rehti
+     * hain — owner ki "sequence Gallery se mukhtalif"
+     * wali shikayat bilkul yahi thi. DATE_TAKEN is liye
+     * NAHI: wo EXIF par munhasir hai — EXIF na ho to
+     * provider use DATE_MODIFIED se hi bharta hai, or
+     * hamare outputs par EXIF hai hi nahi.
+     */
+    public static int compareGalleryNewest(MediaRow a, MediaRow b) {
+        int d = Long.compare(b.dateModified, a.dateModified);
+        return d != 0 ? d : Long.compare(b.id, a.id);
+    }
+
+    /** Rows ko system-gallery tartib me rakh kar sirf ids wapas karo (asal list nahi badalti). */
+    public static List<Long> galleryOrderIds(List<MediaRow> rows) {
+        List<MediaRow> copy = new ArrayList<>();
+        if (rows != null) copy.addAll(rows);
+        Collections.sort(copy, BulkGalleryState::compareGalleryNewest);
+        List<Long> out = new ArrayList<>();
+        for (MediaRow r : copy) out.add(r.id);
+        return out;
+    }
+
+    /**
+     * MediaStore query ki sortOrder string — column ke asal
+     * provider naam (datemodified / _id). Query isi string
+     * ko istemal karti hai taake SQL tartib or
+     * compareGalleryNewest hamesha EK hi usool rahe.
+     */
+    public static String gallerySortOrderSql() {
+        return "datemodified DESC, _id DESC";
+    }
+
     /** Sort button ka cycle: Newest -> Oldest -> Name -> Newest. Ghalat value = Newest se agla (Oldest nahi, seedha cycle mehfooz). */
     public static int nextSort(int mode) {
         switch (mode) {

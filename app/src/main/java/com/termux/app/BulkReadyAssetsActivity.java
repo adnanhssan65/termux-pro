@@ -204,10 +204,13 @@ public class BulkReadyAssetsActivity extends Activity {
         boolean any = false;
         for (BulkProjects.ProjectInfo p : mProjects) {
             if (p.number <= 0) continue;
-            int mockups = BulkProjects.countFiles(BulkProjects.mockupsDir(p.number));
+            // v158: assetsMockupsDir/assetsReadyDir folder-system
+            // projects par shared 1_Mockups/1_Ready_Wallpapers
+            // dete hain, baqion par engine folders (rawaj waisa hi)
+            int mockups = BulkProjects.countFiles(BulkProjects.assetsMockupsDir(p.number));
             if (mockups <= 0) continue;
             any = true;
-            int ready = BulkProjects.countFiles(BulkProjects.readyDir(p.number));
+            int ready = BulkProjects.countFiles(BulkProjects.assetsReadyDir(p.number));
             mBody.addView(projectRow(p, mockups, ready), listLp(any ? 0 : 0));
         }
         if (!any) {
@@ -924,8 +927,8 @@ public class BulkReadyAssetsActivity extends Activity {
         mBody.addView(back);
 
         // Asal path header (Sequence par project folder)
-        File dir = mTab == TAB_MOCKUPS ? BulkProjects.mockupsDir(p.number)
-            : mTab == TAB_WALLPAPERS ? BulkProjects.readyDir(p.number)
+        File dir = mTab == TAB_MOCKUPS ? BulkProjects.assetsMockupsDir(p.number)
+            : mTab == TAB_WALLPAPERS ? BulkProjects.assetsReadyDir(p.number)
             : BulkProjects.projectDir(p.number);
         TextView path = new TextView(this);
         path.setText(dir.getAbsolutePath());
@@ -971,14 +974,14 @@ public class BulkReadyAssetsActivity extends Activity {
 
         // Is tab ki display list (sort teeno tabs par lagta hai)
         final List<File> files = mTab == TAB_MOCKUPS
-            ? BulkGalleryState.sortFiles(imageFiles(BulkProjects.mockupsDir(p.number)), mAssetSort)
+            ? BulkGalleryState.sortFiles(imageFiles(BulkProjects.assetsMockupsDir(p.number)), mAssetSort)
             : mTab == TAB_WALLPAPERS
-            ? BulkGalleryState.sortFiles(imageFiles(BulkProjects.readyDir(p.number)), mAssetSort)
+            ? BulkGalleryState.sortFiles(imageFiles(BulkProjects.assetsReadyDir(p.number)), mAssetSort)
             : sequenceFiles(p);
         // Selection sirf un files ki rakho jo dono folders me ab bhi hain
         Set<String> existing = new HashSet<>();
-        for (File f : imageFiles(BulkProjects.mockupsDir(p.number))) existing.add(f.getAbsolutePath());
-        for (File f : imageFiles(BulkProjects.readyDir(p.number))) existing.add(f.getAbsolutePath());
+        for (File f : imageFiles(BulkProjects.assetsMockupsDir(p.number))) existing.add(f.getAbsolutePath());
+        for (File f : imageFiles(BulkProjects.assetsReadyDir(p.number))) existing.add(f.getAbsolutePath());
         mAssetSelected.retainAll(existing);
 
         if (files.isEmpty()) {
@@ -1022,9 +1025,9 @@ public class BulkReadyAssetsActivity extends Activity {
      */
     private List<File> sequenceFiles(BulkProjects.ProjectInfo p) {
         List<File> mockups = BulkGalleryState.sortFiles(
-            imageFiles(BulkProjects.mockupsDir(p.number)), BulkGalleryState.SORT_NAME);
+            imageFiles(BulkProjects.assetsMockupsDir(p.number)), BulkGalleryState.SORT_NAME);
         List<File> ready = BulkGalleryState.sortFiles(
-            imageFiles(BulkProjects.readyDir(p.number)), BulkGalleryState.SORT_NAME);
+            imageFiles(BulkProjects.assetsReadyDir(p.number)), BulkGalleryState.SORT_NAME);
         if (mAssetSort == BulkGalleryState.SORT_NAME) {
             return BulkGalleryState.interleavePairs(mockups, ready);
         }

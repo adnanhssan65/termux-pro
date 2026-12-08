@@ -757,6 +757,106 @@ public final class BulkProjects {
         return out;
     }
 
+    // ------------------------------------------------------------ v158: folder-system projects
+
+    /** v158: folder-system ke shared output folders ke naam (runner khud banata hai). */
+    public static final String FOLDER_MOCKUPS_SUB = "1_Mockups";
+    public static final String FOLDER_READY_SUB = "1_Ready_Wallpapers";
+
+    /** TermuxMod ke andar is project ka shared folder (Pairs wala hi parent). */
+    public static File sharedProjectDir(int n) {
+        return new File(BulkDropFolders.rootDir(),
+            BulkDropFolders.dropFolderName(n));
+    }
+
+    /** Folder-system: shared Mockups folder (odd-numbered outputs). */
+    public static File folderMockupsDir(int n) {
+        return new File(sharedProjectDir(n), FOLDER_MOCKUPS_SUB);
+    }
+
+    /** Folder-system: shared Ready Wallpapers folder (even-numbered outputs). */
+    public static File folderReadyDir(int n) {
+        return new File(sharedProjectDir(n), FOLDER_READY_SUB);
+    }
+
+    /**
+     * Folder-system ki pehchan (pure): shared folder ke andar
+     * DONO output folders (1_Mockups + 1_Ready_Wallpapers)
+     * mojood hon. Aisa project apne outputs seedha in folders
+     * me likhta hai or un ki media tartib runner ki apni scans
+     * se banti hai — app ke Pairs wale hisaab se ye bilkul
+     * alag pehchana jata hai.
+     */
+    public static boolean isFolderSystem(File sharedDir) {
+        if (sharedDir == null || !sharedDir.isDirectory()) return false;
+        return new File(sharedDir, FOLDER_MOCKUPS_SUB).isDirectory()
+            && new File(sharedDir, FOLDER_READY_SUB).isDirectory();
+    }
+
+    /** Project number se folder-system ki pehchan. */
+    public static boolean isFolderSystem(int n) {
+        return n > 0 && isFolderSystem(sharedProjectDir(n));
+    }
+
+    /** Ek folder ki numbered image files ki ginti (pairsCounts wala hi filter). */
+    private static int countNumberedImages(File dir) {
+        if (dir == null || !dir.isDirectory()) return 0;
+        File[] kids = dir.listFiles();
+        if (kids == null) return 0;
+        int count = 0;
+        for (File k : kids) {
+            if (!k.isFile()) continue;
+            String name = k.getName();
+            if (!isImageFile(name)) continue;
+            if (BulkMediaRegister.numericStem(name) < 0) continue;
+            count++;
+        }
+        return count;
+    }
+
+    /**
+     * Folder-system counts (pure): Mockups = 1_Mockups ki
+     * numbered images, Ready = 1_Ready_Wallpapers ki numbered
+     * images. Parity yahan folder se aati hai (pairsCounts me
+     * number se aati thi); file filter bilkul wahi hai.
+     * Folder-system na ho to {0, 0}.
+     * @return int[]{mockups, ready}
+     */
+    public static int[] folderCounts(File sharedDir) {
+        int[] out = {0, 0};
+        if (!isFolderSystem(sharedDir)) return out;
+        out[0] = countNumberedImages(new File(sharedDir, FOLDER_MOCKUPS_SUB));
+        out[1] = countNumberedImages(new File(sharedDir, FOLDER_READY_SUB));
+        return out;
+    }
+
+    /**
+     * Har screen ke liye EK output counts source (v158):
+     * folder-system project ho to us ke shared folders ki
+     * ginti, warna hamesha wali Pairs parity ginti. Is se
+     * Projects list / status strip jaisi jagahen dono
+     * systems par sahi number dikhati hain.
+     * @return int[]{mockups, ready}
+     */
+    public static int[] outputCounts(int n) {
+        if (isFolderSystem(n)) return folderCounts(sharedProjectDir(n));
+        return pairsCounts(pairsDir(n));
+    }
+
+    /**
+     * Ready Assets / previews ke liye ASAL Mockups folder:
+     * folder-system ho to shared 1_Mockups, warna engine ka
+     * <N>_Mockups (purana rawaj bilkul waisa hi).
+     */
+    public static File assetsMockupsDir(int n) {
+        return isFolderSystem(n) ? folderMockupsDir(n) : mockupsDir(n);
+    }
+
+    /** Ready Assets ke liye ASAL Ready folder (assetsMockupsDir ki jori). */
+    public static File assetsReadyDir(int n) {
+        return isFolderSystem(n) ? folderReadyDir(n) : readyDir(n);
+    }
+
     /** Batch naam ki safai (pure): path separators khatam, lambai ki hadd — runner bhi yahi karta hai. */
     public static String sanitizeBatchName(String raw) {
         if (raw == null) return "";

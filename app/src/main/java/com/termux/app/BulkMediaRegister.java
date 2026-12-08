@@ -760,6 +760,14 @@ public final class BulkMediaRegister {
     /** registerProject — force=true = manual Gallery Scan (Auto Scan OFF bhi ho to chalega). */
     public static int registerProject(Context ctx, int n, boolean force) {
         if (ctx == null || n <= 0) return 0;
+        // v158: folder-system project ke outputs app kabhi
+        // register NAHI karta — un ki media tartib runner ki
+        // apni pair-order scans se banti hai; ye pass sirf
+        // Pairs wale projects ke liye hai. (Folder-system ki
+        // 1_Mockups/1_Ready_Wallpapers ko ye pass wese bhi
+        // kabhi parhta nahi tha — ab skip wazeh or pakka hai,
+        // manual Gallery Scan par bhi.)
+        if (BulkProjects.isFolderSystem(n)) return 0;
         if (!force && !isAutoScanEnabled(ctx)) return 0;
         try {
             if (!force) {

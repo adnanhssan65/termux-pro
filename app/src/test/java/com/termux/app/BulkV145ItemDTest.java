@@ -143,9 +143,9 @@ public class BulkV145ItemDTest {
     public void versionIs149() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 157"));
+        assertTrue(gradle.contains("versionCode 158"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v157"));
+        assertTrue(dash.contains("Termux Mod v158"));
     }
 }

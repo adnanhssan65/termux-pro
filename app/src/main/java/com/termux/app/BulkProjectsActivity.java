@@ -612,7 +612,10 @@ public class BulkProjectsActivity extends Activity {
         // v154: Mockups/Ready ab engine folders se NAHI — TermuxMod
         // ke EK hi "Pairs" folder se, number ki parity par
         // (odd = Mockups, even = Ready)
-        int[] pairs = BulkProjects.pairsCounts(BulkProjects.pairsDir(n));
+        // v158: folder-system project ho to outputCounts khud
+        // us ke shared folders (1_Mockups/1_Ready_Wallpapers)
+        // gin deta hai — yahan koi alag branch nahi
+        int[] pairs = BulkProjects.outputCounts(n);
         int m = pairs[0];
         int r = pairs[1];
 
@@ -879,7 +882,7 @@ public class BulkProjectsActivity extends Activity {
         return mStatusStrip;
     }
 
-    /** Strip ka text taaza karo — cards wali hi Pairs parity ginti (Ready). */
+    /** Strip ka text taaza karo — cards wali hi output ginti (Ready). */
     private void refreshStatusStrip(List<BulkProjects.ProjectInfo> projects) {
         if (mStatusStrip == null) return;
         int size = projects != null ? projects.size() : 0;
@@ -889,7 +892,7 @@ public class BulkProjectsActivity extends Activity {
             BulkProjects.ProjectInfo p = projects.get(i);
             numbers[i] = p != null ? p.number : 0;
             ready[i] = numbers[i] > 0
-                ? BulkProjects.pairsCounts(BulkProjects.pairsDir(numbers[i]))[1] : 0;
+                ? BulkProjects.outputCounts(numbers[i])[1] : 0;
         }
         mStatusNumbers = numbers;
         mStatusReady = ready;

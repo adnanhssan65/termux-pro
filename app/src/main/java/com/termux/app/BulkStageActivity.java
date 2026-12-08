@@ -1593,6 +1593,17 @@ public class BulkStageActivity extends Activity {
             if (in == null) return null;
             Bitmap bmp = BitmapFactory.decodeStream(in, null, opts);
             in.close();
+            // v158: EXIF orientation — picker wala hi loader
+            // hisaab (BulkExif); staged thumbnails + bare
+            // preview me bhi photo seedhi dikhe
+            if (bmp != null) {
+                InputStream exifIn = getContentResolver().openInputStream(uri);
+                if (exifIn != null) {
+                    int orientation = BulkExif.orientationOf(exifIn);
+                    exifIn.close();
+                    bmp = BulkExif.applyOrientation(bmp, orientation);
+                }
+            }
             return bmp;
         } catch (Exception e) {
             return null;

@@ -56,7 +56,7 @@ public final class BulkPreviewUi {
         if (number <= 0) return new BulkPreviewSource.Choice(
             BulkPreviewSource.KIND_PLACEHOLDER, null);
         List<BulkPreviewSource.Entry> entries = new ArrayList<>();
-        File dir = BulkProjects.mockupsDir(number);
+        File dir = BulkProjects.assetsMockupsDir(number);
         File[] kids = dir.listFiles();
         if (kids != null) {
             for (File k : kids) {
@@ -204,7 +204,7 @@ public final class BulkPreviewUi {
                     }
                 }
             } else if (kind == BulkPreviewSource.KIND_REAL) {
-                File file = new File(BulkProjects.mockupsDir(number), choice.fileName);
+                File file = new File(BulkProjects.assetsMockupsDir(number), choice.fileName);
                 String key = "real|" + file.getAbsolutePath() + "|"
                     + file.lastModified() + "|" + reqSize;
                 bmp = CACHE.get(key);
