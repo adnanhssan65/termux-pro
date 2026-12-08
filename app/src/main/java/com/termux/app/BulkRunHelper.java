@@ -977,6 +977,37 @@ public final class BulkRunHelper {
         try { ts.finishIfRunning(); } catch (Exception ignored) {}
     }
 
+    /**
+     * v158: Dashboard ke "Exit Terminals" ka kaam — tamam
+     * terminal sessions EK sath band karo. Chalti hui run
+     * bhi ho to wohi Cancel wala tareeqa (killSessionTree:
+     * poora process group SIGKILL) — koi naya kill rasta
+     * nahi. SIGKILL ghair-fauran asar karta hai, is liye
+     * thori dair baad ek safai sweep har mari hui session
+     * par finish() bulata hai, jis se service use list se
+     * hata deti hai (warna koi session client ke intezar
+     * me list me atka reh sakta tha). Jo session is ke
+     * bawajood chal raha ho (SIGKILL se na mara ho) wo
+     * rehne do — jhooti kamyabi nahi dikhani.
+     * @return band karne ki koshish hue sessions ki tadaad
+     */
+    public static int exitAllTerminalSessions() {
+        TermuxShellManager sm = TermuxShellManager.getShellManager();
+        if (sm == null) return 0;
+        final List<TermuxSession> all = new ArrayList<>(sm.mTermuxSessions);
+        for (TermuxSession s : all) {
+            killSessionTree(s);
+        }
+        if (!all.isEmpty()) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                for (TermuxSession s : all) {
+                    try { s.finish(); } catch (Exception ignored) {}
+                }
+            }, 700);
+        }
+        return all.size();
+    }
+
     // ------------------------------------------------------------ v153: terminal launch nishan
 
     /**

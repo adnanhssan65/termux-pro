@@ -89,6 +89,10 @@ public class BulkDashboardActivity extends Activity {
         // Backup) — UI banne se pehle, taake naam/theme/font wapas
         // wali halat me hi lagu hon. Flag/file ki shart helper me hai.
         BulkSettingsBackup.autoRestoreIfNeeded(this);
+        // v158: Control Panel password ki ek-dafa migration
+        // (owner ka hukm — password ab 0000); flag lag jane ke
+        // baad ye call hamesha no-op hai
+        BulkPanelSettings.applyPasswordMigrationV158(this);
         // v149 revision: Scan Waqfa marker (TermuxMod/.scan_waqfa)
         // har app start par saved setting se taaza — runners ko
         // hamesha mojooda halat mile. Best-effort, kabhi crash nahi.
@@ -891,8 +895,15 @@ public class BulkDashboardActivity extends Activity {
                         v -> openScreen(BulkReadyAssetsActivity.class, "Ready Assets screen nahi khul saki."));
                     break;
                 case BulkPanelSettings.ROW_TERMINAL:
-                    p = pill(R.drawable.ic_bulk_terminal, BulkStrings.t(this, BulkStrings.TERMINAL),
-                        v -> openTerminal());
+                    // v158 (owner ka hukm): ye row ab Terminal
+                    // KHOLTI nahi — tamam sessions EXIT karti
+                    // hai. Row ki jagah/style waisi hi hai,
+                    // sirf naam or kaam badla hai. Terminal
+                    // kholna drawer/session UI se waisa hi
+                    // mumkin hai (or is screen ke badge wala
+                    // rasta bhi openTerminal hi rakhta hai).
+                    p = pill(R.drawable.ic_bulk_terminal, BulkStrings.t(this, BulkStrings.EXIT_TERMINALS),
+                        v -> exitAllTerminals());
                     break;
                 case BulkPanelSettings.ROW_ADD:
                 default:
@@ -1564,5 +1575,14 @@ public class BulkDashboardActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Terminal nahi khul saka.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** v158: Exit Terminals row — tamam sessions ek sath band (BulkRunHelper wala hi Cancel tareeqa). */
+    private void exitAllTerminals() {
+        int n = BulkRunHelper.exitAllTerminalSessions();
+        Toast.makeText(this, n > 0
+            ? String.format(BulkStrings.t(this, BulkStrings.EXIT_TERMINALS_DONE_FMT), n)
+            : BulkStrings.t(this, BulkStrings.EXIT_TERMINALS_NONE),
+            Toast.LENGTH_SHORT).show();
     }
 }

@@ -205,7 +205,7 @@ public class BulkReadyAssetsActivity extends Activity {
         for (BulkProjects.ProjectInfo p : mProjects) {
             if (p.number <= 0) continue;
             // v158: assetsMockupsDir/assetsReadyDir folder-system
-            // projects par shared 1_Mockups/1_Ready_Wallpapers
+            // projects par shared N_Mockups/N_Ready_Wallpapers
             // dete hain, baqion par engine folders (rawaj waisa hi)
             int mockups = BulkProjects.countFiles(BulkProjects.assetsMockupsDir(p.number));
             if (mockups <= 0) continue;

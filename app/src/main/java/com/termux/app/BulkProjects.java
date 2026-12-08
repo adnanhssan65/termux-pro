@@ -759,9 +759,23 @@ public final class BulkProjects {
 
     // ------------------------------------------------------------ v158: folder-system projects
 
-    /** v158: folder-system ke shared output folders ke naam (runner khud banata hai). */
-    public static final String FOLDER_MOCKUPS_SUB = "1_Mockups";
-    public static final String FOLDER_READY_SUB = "1_Ready_Wallpapers";
+    /**
+     * v158: folder-system ke shared output folders ke NAAM
+     * project-number wale hain — Project N ke liye
+     * "N_Mockups" + "N_Ready_Wallpapers" (Project 1 ke liye
+     * 1_Mockups / 1_Ready_Wallpapers, Project 20 ke liye
+     * 20_Mockups / 20_Ready_Wallpapers). Engine folders wala
+     * hi pattern hai (mockupsDir/readyDir dekho) — koi
+     * literal "1_" kahin nahi, koi project hardcode nahi.
+     */
+    public static String folderMockupsSub(int n) {
+        return n + "_Mockups";
+    }
+
+    /** folderMockupsSub ki jori (Ready wala naam). */
+    public static String folderReadySub(int n) {
+        return n + "_Ready_Wallpapers";
+    }
 
     /** TermuxMod ke andar is project ka shared folder (Pairs wala hi parent). */
     public static File sharedProjectDir(int n) {
@@ -771,31 +785,32 @@ public final class BulkProjects {
 
     /** Folder-system: shared Mockups folder (odd-numbered outputs). */
     public static File folderMockupsDir(int n) {
-        return new File(sharedProjectDir(n), FOLDER_MOCKUPS_SUB);
+        return new File(sharedProjectDir(n), folderMockupsSub(n));
     }
 
     /** Folder-system: shared Ready Wallpapers folder (even-numbered outputs). */
     public static File folderReadyDir(int n) {
-        return new File(sharedProjectDir(n), FOLDER_READY_SUB);
+        return new File(sharedProjectDir(n), folderReadySub(n));
     }
 
     /**
-     * Folder-system ki pehchan (pure): shared folder ke andar
-     * DONO output folders (1_Mockups + 1_Ready_Wallpapers)
-     * mojood hon. Aisa project apne outputs seedha in folders
-     * me likhta hai or un ki media tartib runner ki apni scans
-     * se banti hai — app ke Pairs wale hisaab se ye bilkul
-     * alag pehchana jata hai.
+     * Folder-system ki pehchan (pure): project N ke shared
+     * folder ke andar USI number ke DONO output folders
+     * (N_Mockups + N_Ready_Wallpapers) mojood hon. Aisa
+     * project apne outputs seedha in folders me likhta hai
+     * or un ki media tartib runner ki apni scans se banti
+     * hai — app ke Pairs wale hisaab se ye bilkul alag
+     * pehchana jata hai.
      */
-    public static boolean isFolderSystem(File sharedDir) {
-        if (sharedDir == null || !sharedDir.isDirectory()) return false;
-        return new File(sharedDir, FOLDER_MOCKUPS_SUB).isDirectory()
-            && new File(sharedDir, FOLDER_READY_SUB).isDirectory();
+    public static boolean isFolderSystem(File sharedDir, int n) {
+        if (sharedDir == null || n <= 0 || !sharedDir.isDirectory()) return false;
+        return new File(sharedDir, folderMockupsSub(n)).isDirectory()
+            && new File(sharedDir, folderReadySub(n)).isDirectory();
     }
 
     /** Project number se folder-system ki pehchan. */
     public static boolean isFolderSystem(int n) {
-        return n > 0 && isFolderSystem(sharedProjectDir(n));
+        return n > 0 && isFolderSystem(sharedProjectDir(n), n);
     }
 
     /** Ek folder ki numbered image files ki ginti (pairsCounts wala hi filter). */
@@ -815,18 +830,18 @@ public final class BulkProjects {
     }
 
     /**
-     * Folder-system counts (pure): Mockups = 1_Mockups ki
-     * numbered images, Ready = 1_Ready_Wallpapers ki numbered
+     * Folder-system counts (pure): Mockups = N_Mockups ki
+     * numbered images, Ready = N_Ready_Wallpapers ki numbered
      * images. Parity yahan folder se aati hai (pairsCounts me
      * number se aati thi); file filter bilkul wahi hai.
      * Folder-system na ho to {0, 0}.
      * @return int[]{mockups, ready}
      */
-    public static int[] folderCounts(File sharedDir) {
+    public static int[] folderCounts(File sharedDir, int n) {
         int[] out = {0, 0};
-        if (!isFolderSystem(sharedDir)) return out;
-        out[0] = countNumberedImages(new File(sharedDir, FOLDER_MOCKUPS_SUB));
-        out[1] = countNumberedImages(new File(sharedDir, FOLDER_READY_SUB));
+        if (!isFolderSystem(sharedDir, n)) return out;
+        out[0] = countNumberedImages(new File(sharedDir, folderMockupsSub(n)));
+        out[1] = countNumberedImages(new File(sharedDir, folderReadySub(n)));
         return out;
     }
 
@@ -839,13 +854,13 @@ public final class BulkProjects {
      * @return int[]{mockups, ready}
      */
     public static int[] outputCounts(int n) {
-        if (isFolderSystem(n)) return folderCounts(sharedProjectDir(n));
+        if (isFolderSystem(n)) return folderCounts(sharedProjectDir(n), n);
         return pairsCounts(pairsDir(n));
     }
 
     /**
      * Ready Assets / previews ke liye ASAL Mockups folder:
-     * folder-system ho to shared 1_Mockups, warna engine ka
+     * folder-system ho to shared N_Mockups, warna engine ka
      * <N>_Mockups (purana rawaj bilkul waisa hi).
      */
     public static File assetsMockupsDir(int n) {

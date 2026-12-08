@@ -236,10 +236,19 @@ public final class BulkHomeMigration {
             try {
                 int[] counts = BulkDropFolders.ensureDropFoldersFull(known);
                 result.dropCreated = counts[0];
+                // v158 (fresh-install fix): flag SIRF tab lagao
+                // jab TermuxMod root asal me mojood ho. Pehle flag
+                // har surat lag jata tha — pehli koshish nakam ho
+                // (masalan us lamhe storage access na ho) to
+                // folders bane hi nahi thay magar setup "ho gaya"
+                // record ho jata tha, or wo pehli setup phir
+                // kabhi dobara nahi hoti thi.
+                if (BulkDropFolders.rootDir().isDirectory()) {
+                    markDropInitialized(context);
+                }
             } catch (Exception e) {
                 Logger.logError(LOG_TAG, "Drop folders setup fail: " + e.getMessage());
             }
-            markDropInitialized(context);
         }
         return result;
     }

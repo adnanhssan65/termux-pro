@@ -63,8 +63,8 @@ public final class BulkPanelSettings {
 
     // ------------------------------------------------------------ defaults
 
-    /** Owner ka tay karda default panel password (sirf hash banta hai). */
-    public static final String DEFAULT_PASSWORD = "Adnan001";
+    /** Owner ka tay karda default panel password (sirf hash banta hai). v158 me owner ke hukm par tabdeel. */
+    public static final String DEFAULT_PASSWORD = "0000";
     private static final String DEFAULT_SALT = "bulkpanel135";
 
     public static final String DEFAULT_NAME = "Termux Mod";
@@ -588,6 +588,41 @@ public final class BulkPanelSettings {
         try {
             prefs(c).edit().putString(KEY_PW_HASH, makeStored(salt, newPassword)).apply();
         } catch (Exception ignored) {}
+    }
+
+    /** v158: password migration ek dafa ho chuki — is ke baad dobara kabhi nahi. */
+    public static final String KEY_PW_MIGRATED_V158 = "panel_pw_migrated_v158";
+
+    /** v158 (PURE): migration ka faisla — flag na laga ho tab hi chalegi. */
+    public static boolean shouldMigratePasswordV158(boolean migrationDone) {
+        return !migrationDone;
+    }
+
+    /**
+     * v158: EK-DAFA password migration (owner ka hukm: panel
+     * password ab 0000 hai). Jahan pehle se koi custom hash
+     * save ho, wahan default badalna kaafi nahi hota — is
+     * liye pehli v158 launch par stored hash ko naye default
+     * ke stored roop se badal diya jata hai, or flag lag jata
+     * hai. Is ke baad Change Password ka aam flow bilkul
+     * waisa hi chalta hai (migration dobara nahi chalti).
+     * @return is call me migration hui ya nahi
+     */
+    public static boolean applyPasswordMigrationV158(Context c) {
+        if (c == null) return false;
+        try {
+            SharedPreferences p = prefs(c);
+            if (!shouldMigratePasswordV158(p.getBoolean(KEY_PW_MIGRATED_V158, false))) {
+                return false;
+            }
+            p.edit()
+                .putString(KEY_PW_HASH, defaultStored())
+                .putBoolean(KEY_PW_MIGRATED_V158, true)
+                .apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static boolean appLockEnabled(Context c) {

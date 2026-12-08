@@ -13,6 +13,7 @@ import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -50,7 +51,9 @@ public class BulkProjectsActivity extends Activity {
     private android.widget.EditText mSearchField;
 
     // v155: Status strip (Remove Project se upar) + us ka taaza data
+    // v158: strip ab boxes wali scroll row hai (andar ki row = mStatusStrip)
     private LinearLayout mStatusStrip;
+    private ScrollView mListScroll;
     private int[] mStatusNumbers = new int[0];
     private int[] mStatusReady = new int[0];
 
@@ -95,6 +98,7 @@ public class BulkProjectsActivity extends Activity {
         root.addView(buildRemoveProjectRow());
 
         ScrollView scroll = new ScrollView(this);
+        mListScroll = scroll; // v158: status box ke tap par card tak scroll
         mBody = new LinearLayout(this);
         mBody.setOrientation(LinearLayout.VERTICAL);
         mBody.setPadding(BulkTheme.dp(this, 18), BulkTheme.dp(this, 8), BulkTheme.dp(this, 18), BulkTheme.dp(this, 14));
@@ -278,6 +282,7 @@ public class BulkProjectsActivity extends Activity {
         }
         for (BulkProjects.ProjectInfo p : shown) {
             LinearLayout panel = projectPanel(p);
+            panel.setTag(p.number); // v158: status box ka scroll nishan
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, BulkTheme.dp(this, 12));
@@ -430,94 +435,11 @@ public class BulkProjectsActivity extends Activity {
             actions.addView(delete, actionLp(BulkTheme.dp(this, 8)));
 
             panel.addView(actions);
-
-            // v154: Terminal ki chhoti si row — is dafa ke liye
-            // Run/Batch/Delete seedha terminal view me. Run View
-            // ki saved setting (Popup default) is se nahi badalti.
-            LinearLayout termRow = new LinearLayout(this);
-            termRow.setOrientation(LinearLayout.HORIZONTAL);
-            termRow.setGravity(Gravity.CENTER_VERTICAL);
-            termRow.setBackground(BulkTheme.pillBg(this));
-            termRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 8),
-                BulkTheme.dp(this, 12), BulkTheme.dp(this, 8));
-            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tLp.topMargin = BulkTheme.dp(this, 10);
-            termRow.setLayoutParams(tLp);
-            termRow.setClickable(true);
-            ImageView tIcon = BulkTheme.icon(this, R.drawable.ic_bulk_terminal,
-                BulkTheme.textMain(this), 15);
-            tIcon.setLayoutParams(new LinearLayout.LayoutParams(
-                BulkTheme.dp(this, 15), BulkTheme.dp(this, 15)));
-            termRow.addView(tIcon);
-            TextView tLabel = new TextView(this);
-            tLabel.setText(BulkStrings.t(this, BulkStrings.TERMINAL));
-            tLabel.setTextSize(13);
-            tLabel.setTextColor(BulkTheme.textMain(this));
-            LinearLayout.LayoutParams tlLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            tlLp.leftMargin = BulkTheme.dp(this, 8);
-            tLabel.setLayoutParams(tlLp);
-            termRow.addView(tLabel);
-            ImageView tChev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
-                BulkTheme.textMuted(this), 13);
-            tChev.setLayoutParams(new LinearLayout.LayoutParams(
-                BulkTheme.dp(this, 13), BulkTheme.dp(this, 13)));
-            termRow.addView(tChev);
-            termRow.setOnClickListener(v -> showTerminalPopup(p));
-            panel.addView(termRow);
+            // v158: per-project Terminal row HATA di gayi (owner:
+            // ab bekaar option) — us ka popup bhi sath gaya.
+            // Dashboard wali Exit Terminals row alag cheez hai.
         }
         return panel;
-    }
-
-    /** Terminal popup: Run / Batch / Delete — teeno is dafa terminal me. */
-    private void showTerminalPopup(final BulkProjects.ProjectInfo p) {
-        if (p == null || p.number <= 0) return;
-        final Dialog dialog = new Dialog(this);
-        LinearLayout panel = BulkTheme.modalPanel(this,
-            p.name + " — " + BulkStrings.t(this, BulkStrings.TERMINAL), dialog);
-        panel.addView(terminalActionRow(BulkStrings.t(this, BulkStrings.RUN),
-            BulkProjects.effectiveCommand(p, "process") != null, () -> {
-                dialog.dismiss();
-                BulkRunHelper.startInTerminal(this, p, "process");
-            }));
-        panel.addView(terminalActionRow(BulkStrings.t(this, BulkStrings.BATCH),
-            BulkProjects.effectiveCommand(p, "batch") != null, () -> {
-                dialog.dismiss();
-                showBatchNamePopup(p, () -> BulkRunHelper.startInTerminal(this, p, "batch"));
-            }));
-        panel.addView(terminalActionRow(BulkStrings.t(this, BulkStrings.DELETE),
-            BulkProjects.effectiveCommand(p, "del") != null, () -> {
-                dialog.dismiss();
-                runInTerminal(BulkProjects.effectiveCommand(p, "del"));
-            }));
-        BulkTheme.showPanelDialog(this, panel);
-    }
-
-    private LinearLayout terminalActionRow(String label, boolean enabled,
-                                           final Runnable onTap) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 10),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = BulkTheme.dp(this, 8);
-        row.setLayoutParams(lp);
-        TextView name = new TextView(this);
-        name.setText(label);
-        name.setTextColor(BulkTheme.textMain(this));
-        name.setTextSize(13.5f);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
-        row.addView(name, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        row.setEnabled(enabled);
-        row.setAlpha(enabled ? 1f : 0.4f);
-        row.setClickable(enabled);
-        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
-        return row;
     }
 
     /**
@@ -613,7 +535,7 @@ public class BulkProjectsActivity extends Activity {
         // ke EK hi "Pairs" folder se, number ki parity par
         // (odd = Mockups, even = Ready)
         // v158: folder-system project ho to outputCounts khud
-        // us ke shared folders (1_Mockups/1_Ready_Wallpapers)
+        // us ke shared folders (N_Mockups/N_Ready_Wallpapers)
         // gin deta hai — yahan koi alag branch nahi
         int[] pairs = BulkProjects.outputCounts(n);
         int m = pairs[0];
@@ -859,30 +781,35 @@ public class BulkProjectsActivity extends Activity {
         return rows;
     }
 
+    /** v158 (PURE): status box ki chaudi — screen par ek waqt me bilkul 4 boxes. */
+    static int statusBoxWidthPx(int screenWidthPx, int sideMarginsPx, int gapPx) {
+        int avail = screenWidthPx - sideMarginsPx - 3 * gapPx;
+        return Math.max(0, avail / 4);
+    }
+
     /**
-     * v155: Status strip ka khaali dabba — ek slim si row
-     * (Remove Project wali row jesi unchai). Andar ka text
-     * refreshStatusStrip bharti hai. Tap par popup khulta
-     * hai jahan sab projects theek se dikhte hain.
+     * v158: Status ki jagah boxes wali row — horizontally
+     * scrollable, har project ka ek chhota box (naam + neeche
+     * Ready ka saada number). Ek waqt me 4 boxes dikhte hain,
+     * baqi swipe se. Purani strip + us ka popup gaya (owner ki
+     * approved design); ginti cards wali hi outputCounts hai
+     * (folder-system samet).
      */
-    private LinearLayout buildStatusStrip() {
+    private View buildStatusStrip() {
         mStatusStrip = new LinearLayout(this);
         mStatusStrip.setOrientation(LinearLayout.HORIZONTAL);
-        mStatusStrip.setGravity(Gravity.CENTER_VERTICAL);
-        mStatusStrip.setBackground(BulkTheme.pillBg(this));
-        mStatusStrip.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 8),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 8));
+        HorizontalScrollView scroller = new HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.addView(mStatusStrip);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(BulkTheme.dp(this, 18), BulkTheme.dp(this, 10),
             BulkTheme.dp(this, 18), 0);
-        mStatusStrip.setLayoutParams(lp);
-        mStatusStrip.setClickable(true);
-        mStatusStrip.setOnClickListener(v -> showStatusPopup());
-        return mStatusStrip;
+        scroller.setLayoutParams(lp);
+        return scroller;
     }
 
-    /** Strip ka text taaza karo — cards wali hi output ginti (Ready). */
+    /** Boxes taaza karo — cards wali hi output ginti (Ready). */
     private void refreshStatusStrip(List<BulkProjects.ProjectInfo> projects) {
         if (mStatusStrip == null) return;
         int size = projects != null ? projects.size() : 0;
@@ -898,94 +825,73 @@ public class BulkProjectsActivity extends Activity {
         mStatusReady = ready;
 
         mStatusStrip.removeAllViews();
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.STATUS_LABEL));
-        label.setTextSize(13.5f);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
-        label.setTextColor(BulkTheme.accent(this));
-        mStatusStrip.addView(label);
-
-        java.util.List<int[]> entries = statusEntries(numbers, ready, true);
-        TextView body = new TextView(this);
-        if (entries.isEmpty()) {
-            body.setText(BulkStrings.t(this, BulkStrings.STATUS_ALL_EMPTY));
-            body.setTextColor(BulkTheme.textMuted(this));
-        } else {
-            body.setText(statusStripText(entries));
-            body.setTextColor(BulkTheme.textMain(this));
+        // Sab projects ke boxes — khaali (0) walay bhi; koi
+        // alag "all empty" text nahi (owner ki design)
+        java.util.List<int[]> all = statusEntries(numbers, ready, false);
+        int boxW = statusBoxWidthPx(
+            getResources().getDisplayMetrics().widthPixels,
+            BulkTheme.dp(this, 36), BulkTheme.dp(this, 8));
+        for (int i = 0; i < all.size(); i++) {
+            int[] e = all.get(i);
+            mStatusStrip.addView(statusBox(e[0], e[1], boxW, i == all.size() - 1));
         }
-        body.setTextSize(13);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        blp.leftMargin = BulkTheme.dp(this, 10);
-        body.setLayoutParams(blp);
-        mStatusStrip.addView(body);
-
-        TextView caption = new TextView(this);
-        caption.setText(BulkStrings.t(this, BulkStrings.STATUS_READY_COUNT));
-        caption.setTextSize(10.5f);
-        caption.setTextColor(BulkTheme.textMuted(this));
-        mStatusStrip.addView(caption);
         BulkFonts.applyToTree(this, mStatusStrip);
     }
 
-    /**
-     * v155: Status popup — TAMAM projects owner ki text form
-     * me ("Project 1. 6"), ek line me do. Ready hi count hai
-     * (Mockups har card par wese hi dikhta hai — owner ka
-     * sketch sirf Ready wala tha). Band sirf button se
-     * (modalPanel ka X + neeche Close; bahir click band hai).
-     */
-    private void showStatusPopup() {
-        final Dialog dialog = new Dialog(this);
-        LinearLayout panel = BulkTheme.modalPanel(this,
-            BulkStrings.t(this, BulkStrings.STATUS_LABEL), dialog);
-        java.util.List<int[]> all = statusEntries(mStatusNumbers, mStatusReady, false);
-        if (all.isEmpty()) {
-            TextView none = new TextView(this);
-            none.setText(BulkStrings.t(this, BulkStrings.STATUS_ALL_EMPTY));
-            none.setTextColor(BulkTheme.textMuted(this));
-            none.setTextSize(13);
-            panel.addView(none);
-        } else {
-            ScrollView scroll = new ScrollView(this);
-            LinearLayout list = new LinearLayout(this);
-            list.setOrientation(LinearLayout.VERTICAL);
-            for (java.util.List<int[]> row : statusPairRows(all)) {
-                LinearLayout r = new LinearLayout(this);
-                r.setOrientation(LinearLayout.HORIZONTAL);
-                for (int[] e : row) {
-                    TextView cell = new TextView(this);
-                    cell.setText("Project " + e[0] + ". " + e[1]);
-                    cell.setTextSize(14);
-                    cell.setTextColor(BulkTheme.textMain(this));
-                    cell.setPadding(0, BulkTheme.dp(this, 5), 0, BulkTheme.dp(this, 5));
-                    r.addView(cell, new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                }
-                if (row.size() == 1) {
-                    // Akeli entry wali row me dusra column khaali
-                    // rakho — columns hamesha seedh me rahen
-                    r.addView(new TextView(this), new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                }
-                list.addView(r);
-            }
-            scroll.addView(list);
-            int scrollH = all.size() > 12
-                ? (int) (getResources().getDisplayMetrics().heightPixels * 0.45)
-                : ViewGroup.LayoutParams.WRAP_CONTENT;
-            panel.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, scrollH));
+    /** v158: ek status box — safed card, patli sabz border, gol konay. */
+    private View statusBox(final int number, int ready, int widthPx, boolean last) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(BulkTheme.roundedBg(this, BulkTheme.glassBg(this),
+            12, BulkTheme.accentBorder(this), 1));
+        box.setPadding(BulkTheme.dp(this, 6), BulkTheme.dp(this, 8),
+            BulkTheme.dp(this, 6), BulkTheme.dp(this, 8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            widthPx, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!last) lp.rightMargin = BulkTheme.dp(this, 8);
+        box.setLayoutParams(lp);
+        TextView name = new TextView(this);
+        name.setText("Project " + number);
+        name.setTextSize(12.5f);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setTextColor(BulkTheme.textMain(this));
+        name.setGravity(Gravity.CENTER);
+        name.setSingleLine(true);
+        box.addView(name);
+        TextView count = new TextView(this);
+        count.setText(String.valueOf(ready)); // saada number — koi bracket/label nahi
+        count.setTextSize(16);
+        count.setTypeface(Typeface.DEFAULT_BOLD);
+        count.setTextColor(BulkTheme.accent(this));
+        count.setGravity(Gravity.CENTER);
+        box.addView(count);
+        box.setClickable(true);
+        box.setOnClickListener(v -> openProjectFromStatus(number));
+        return box;
+    }
+
+    /** v158: box tap — us project ka card khol kar wahan scroll. */
+    private void openProjectFromStatus(final int number) {
+        if (number <= 0) return;
+        sExpandedNumber = number;
+        if (!sQuery.isEmpty()) {
+            // Filter laga ho to card list me ho hi na — pehle saaf
+            sQuery = "";
+            if (mSearchField != null) mSearchField.setText("");
         }
-        TextView close = BulkTheme.primaryButton(this,
-            BulkStrings.t(this, BulkStrings.CLOSE), v -> dialog.dismiss());
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = BulkTheme.dp(this, 14);
-        close.setLayoutParams(clp);
-        panel.addView(close);
-        BulkTheme.showPanelDialog(this, panel);
+        refreshList();
+        if (mListScroll == null || mBody == null) return;
+        mBody.post(() -> {
+            for (int i = 0; i < mBody.getChildCount(); i++) {
+                View child = mBody.getChildAt(i);
+                Object tag = child.getTag();
+                if (tag instanceof Integer && (Integer) tag == number) {
+                    mListScroll.smoothScrollTo(0, child.getTop());
+                    break;
+                }
+            }
+        });
     }
 
     /**

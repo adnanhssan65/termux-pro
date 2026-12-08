@@ -39,7 +39,32 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
         if (BulkRunHelper.isRunSessionName(finishedSession.mSessionName)
             && finishedSession.getExitStatus() == 0) {
             mService.noteBulkRunSessionFinishedBeforeBind(finishedSession);
+            // v153 wala rasta hi rehne do: bind hote hi
+            // activity client is session ko hata kar
+            // auto-return kar dega — yahan finish() bulane
+            // se wo record bekaar ho jata.
+            return;
         }
+        // Termux Mod v158 (owner ki report: notification me
+        // "Termux — 4 sessions" — har run ek session peeche
+        // chhor jata tha): is override ne upstream wala
+        // finish() wala qadam kahin kho diya tha. Session ka
+        // process khatam hone par jab tak termuxSession
+        // .finish() na bula jaye, TermuxService ka
+        // onTermuxSessionExited kabhi nahi chalta or session
+        // list (or notification ki ginti) se kabhi nahi
+        // hatta. Popup-view runs ka client hamesha YEHI
+        // hota hai (activity bind hi nahi hoti), is liye har
+        // khatam shuda run ek zombie session ban jata tha.
+        // Ab: khatam shuda session ka lifecycle yahin poora
+        // karo — bilkul wese hi jese activity client apne
+        // raste par karta hai. Chalti hui (abhi na mari)
+        // session par finish() khud hi ruk jata hai
+        // (isRunning check), is liye ye har khatam shuda
+        // session ke liye mehfooz hai.
+        TermuxSession termuxSession = mService.getTermuxSessionForTerminalSession(finishedSession);
+        if (termuxSession != null)
+            termuxSession.finish();
     }
 
     @Override

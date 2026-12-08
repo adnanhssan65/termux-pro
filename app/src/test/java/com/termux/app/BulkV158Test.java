@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -36,6 +37,150 @@ import java.util.List;
  *    versionCode/footer 158.
  */
 public class BulkV158Test {
+
+    // ------------------------------------------------ addition 4: status boxes
+
+    @Test
+    public void statusBoxWidthShowsExactlyFour() {
+        // 1080px screen, 36dp margins (108px @3x), 8dp gaps (24px @3x)
+        assertEquals(225, BulkProjectsActivity.statusBoxWidthPx(1080, 108, 24));
+        // 4 boxes + 3 gaps + margins = screen width, bilkul
+        assertEquals(1080, 4 * 225 + 3 * 24 + 108);
+        assertEquals(0, BulkProjectsActivity.statusBoxWidthPx(10, 108, 24));
+    }
+
+    @Test
+    public void statusBoxesRowReplacesStrip() throws Exception {
+        String src = findSource(PROJECTS_ACT);
+        assertTrue(src.contains("HorizontalScrollView"));
+        assertTrue(src.contains("statusBox("));
+        assertTrue(src.contains("\"Project \" + number"));
+        assertTrue(src.contains("String.valueOf(ready)"));
+        assertTrue(src.contains("openProjectFromStatus"));
+        assertTrue(src.contains("statusBoxWidthPx("));
+        // Ginti wahi source jo cards ki hai (folder-system samet)
+        assertTrue(src.contains("BulkProjects.outputCounts(numbers[i])[1]"));
+        // Sab boxes bante hain — khaali walay bhi (onlyPositive=false)
+        String body = region(src, "private void refreshStatusStrip",
+            "private View statusBox");
+        assertTrue(body.contains("statusEntries(numbers, ready, false)"));
+        // Purani strip + popup + "all empty" text gaya
+        assertFalse(src.contains("showStatusPopup"));
+        assertFalse(src.contains("STATUS_ALL_EMPTY"));
+        // Box tap: card expand + scroll (tag wala nishan)
+        assertTrue(src.contains("panel.setTag(p.number)"));
+        assertTrue(src.contains("mListScroll.smoothScrollTo"));
+    }
+
+    // --------------------------------------- addition 5: per-project Terminal row
+
+    @Test
+    public void projectCardTerminalRowRemoved() throws Exception {
+        String src = findSource(PROJECTS_ACT);
+        assertFalse("per-project Terminal row/popup reh gaya",
+            src.contains("showTerminalPopup"));
+        assertFalse(src.contains("terminalActionRow"));
+        assertFalse(src.contains("termRow"));
+        // Batch/Delete ke asal flows mehfooz (delete popup ka runInTerminal bhi)
+        assertTrue(src.contains("showBatchNamePopup"));
+        assertTrue(src.contains("showDeletePopup"));
+        assertTrue(src.contains("runInTerminal"));
+    }
+
+    // ------------------------------------------ addition 6: fresh-install folders
+
+    @Test
+    public void firstRunDropSetupFlagOnlyOnSuccess() throws Exception {
+        // Lifecycle gate (pure): setup sirf pehli dafa
+        assertTrue(BulkHomeMigration.mayCreateDropFolders(false));
+        assertFalse(BulkHomeMigration.mayCreateDropFolders(true));
+        // v158 fix ki wiring: flag root ke asal wujood par bandha hai
+        String mig = findSource("app/src/main/java/com/termux/app/BulkHomeMigration.java");
+        String body = region(mig, "public static Result runFirstRunPass",
+            "private static void migrateProject");
+        int guard = body.indexOf("BulkDropFolders.rootDir().isDirectory()");
+        int mark = body.indexOf("markDropInitialized(context)");
+        assertTrue("root guard ghayab", guard >= 0);
+        assertTrue("flag guard se pehle lag raha hai", guard < mark);
+        assertEquals("flag sirf ek hi jagah lagta hai",
+            mark, body.lastIndexOf("markDropInitialized(context)"));
+    }
+
+    @Test
+    public void sharedWritePointsCreateParentsDefensively() throws Exception {
+        // Run start + scan: per-project drop set pehle ensure hota hai
+        String helper = findSource(RUN_HELPER);
+        assertTrue(helper.contains("BulkDropFolders.ensureProjectFolders(p.number)"));
+        String reg = findSource(REGISTER);
+        assertTrue(reg.contains("BulkDropFolders.ensureProjectFolders(n)"));
+        // Add Project + Recycle Bin restore: poora set ensure
+        String add = findSource(
+            "app/src/main/java/com/termux/app/BulkAddProjectActivity.java");
+        assertTrue(add.contains("BulkDropFolders.ensureForProject(this, n)"));
+        String bin = findSource("app/src/main/java/com/termux/app/BulkRecycleBin.java");
+        assertTrue(bin.contains("BulkDropFolders.ensureForProject(ctx, n)"));
+        // syncNow (shared -> engine): manzil folder pehle banta hai
+        String drop = findSource(
+            "app/src/main/java/com/termux/app/BulkDropFolders.java");
+        String fetch = region(drop, "private static int fetchProject",
+            "Set<String> destNames");
+        assertTrue(fetch.contains("destDir.mkdirs()"));
+        // Settings backup: parent pehle banta hai
+        String backup = findSource(
+            "app/src/main/java/com/termux/app/BulkSettingsBackup.java");
+        assertTrue(backup.contains("getParentFile().mkdirs()"));
+    }
+
+    @Test
+    public void missingStoragePermissionSurfacesOnDashboard() throws Exception {
+        // Fresh install par permission na ho to dashboard khamosh
+        // fail nahi karta — design popup Permissions screen ki
+        // taraf bhejta hai (v129 se mojood, v158 me tasdeeq)
+        String dash = findSource(DASH);
+        assertTrue(dash.contains("maybeShowPermissionPopup()"));
+        assertTrue(dash.contains("BulkStorageAccess.hasAccess(this)"));
+        assertTrue(dash.contains("BulkPermissionsActivity.class"));
+    }
+
+    // ------------------------------------- addition 7: panel password = 0000
+
+    @Test
+    public void panelPasswordIsNow0000() {
+        // Default (kuch save na ho) — naya password qabool, ghalat reject
+        assertTrue(BulkPanelSettings.verify(null, "0000"));
+        assertTrue(BulkPanelSettings.verify("", "0000"));
+        assertTrue(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "0000"));
+        assertFalse(BulkPanelSettings.verify(null, "0001"));
+        assertFalse(BulkPanelSettings.verify(null, "1234"));
+        assertFalse(BulkPanelSettings.verify(null, ""));
+        assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "00000"));
+    }
+
+    @Test
+    public void passwordMigrationOverwritesStoredHashOnce() {
+        // Purana custom hash: 0000 qabool NAHI (migration se pehle ki halat)
+        String oldStored = BulkPanelSettings.makeStored("oldsalt42", "PuranaPass#1");
+        assertFalse(BulkPanelSettings.verify(oldStored, "0000"));
+        assertTrue(BulkPanelSettings.verify(oldStored, "PuranaPass#1"));
+        // Migration stored ko defaultStored() se badalti hai — us ke baad:
+        String migrated = BulkPanelSettings.defaultStored();
+        assertTrue(BulkPanelSettings.verify(migrated, "0000"));
+        assertFalse(BulkPanelSettings.verify(migrated, "PuranaPass#1"));
+        // Migration sirf ek dafa: flag lag jaye to dobara nahi
+        assertTrue(BulkPanelSettings.shouldMigratePasswordV158(false));
+        assertFalse(BulkPanelSettings.shouldMigratePasswordV158(true));
+        // Wiring: dashboard ki pehli launch par migration + flag key
+        try {
+            String dash = findSource(DASH);
+            assertTrue(dash.contains("BulkPanelSettings.applyPasswordMigrationV158(this)"));
+            String settings = findSource(
+                "app/src/main/java/com/termux/app/BulkPanelSettings.java");
+            assertTrue(settings.contains("KEY_PW_MIGRATED_V158"));
+            assertTrue(settings.contains("applyPasswordMigrationV158"));
+        } catch (Exception e) {
+            fail(e.getMessage());
+        }
+    }
 
     // ------------------------------------------------------------ helpers
 
@@ -105,11 +250,37 @@ public class BulkV158Test {
     @Test
     public void folderSystemNeedsBothFolders() throws Exception {
         File shared = Files.createTempDirectory("fsboth").toFile();
-        assertFalse(BulkProjects.isFolderSystem(shared));
+        assertFalse(BulkProjects.isFolderSystem(shared, 1));
         mkdir(shared, "1_Mockups");
-        assertFalse(BulkProjects.isFolderSystem(shared));
+        assertFalse(BulkProjects.isFolderSystem(shared, 1));
         mkdir(shared, "1_Ready_Wallpapers");
-        assertTrue(BulkProjects.isFolderSystem(shared));
+        assertTrue(BulkProjects.isFolderSystem(shared, 1));
+    }
+
+    @Test
+    public void folderNamesFollowProjectNumber() throws Exception {
+        // Naam hamesha project number se bante hain — Project 20
+        // ke folders 20_Mockups / 20_Ready_Wallpapers hain;
+        // kisi aur number ke folders is project ke nahi
+        assertEquals("1_Mockups", BulkProjects.folderMockupsSub(1));
+        assertEquals("1_Ready_Wallpapers", BulkProjects.folderReadySub(1));
+        assertEquals("20_Mockups", BulkProjects.folderMockupsSub(20));
+        assertEquals("20_Ready_Wallpapers", BulkProjects.folderReadySub(20));
+
+        File shared20 = Files.createTempDirectory("fs20").toFile();
+        File m = mkdir(shared20, "20_Mockups");
+        File r = mkdir(shared20, "20_Ready_Wallpapers");
+        touch(m, "1.jpg");
+        touch(m, "3.jpg");
+        touch(r, "2.jpg");
+        assertTrue(BulkProjects.isFolderSystem(shared20, 20));
+        assertFalse(BulkProjects.isFolderSystem(shared20, 1));
+        assertFalse(BulkProjects.isFolderSystem(shared20, 2));
+        assertArrayEquals(new int[]{2, 1}, BulkProjects.folderCounts(shared20, 20));
+        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(shared20, 1));
+        // Dir paths bhi number-pattern par
+        assertTrue(BulkProjects.folderMockupsDir(20).getName().equals("20_Mockups"));
+        assertTrue(BulkProjects.folderReadyDir(7).getName().equals("7_Ready_Wallpapers"));
     }
 
     @Test
@@ -117,9 +288,9 @@ public class BulkV158Test {
         File shared = Files.createTempDirectory("fsfiles").toFile();
         touch(shared, "1_Mockups");            // file hai, folder nahi
         touch(shared, "1_Ready_Wallpapers");
-        assertFalse(BulkProjects.isFolderSystem(shared));
-        assertFalse(BulkProjects.isFolderSystem((File) null));
-        assertFalse(BulkProjects.isFolderSystem(new File("/nonexistent-fs-xyz")));
+        assertFalse(BulkProjects.isFolderSystem(shared, 1));
+        assertFalse(BulkProjects.isFolderSystem((File) null, 1));
+        assertFalse(BulkProjects.isFolderSystem(new File("/nonexistent-fs-xyz"), 1));
         assertFalse(BulkProjects.isFolderSystem(0));
         assertFalse(BulkProjects.isFolderSystem(-3));
     }
@@ -142,7 +313,7 @@ public class BulkV158Test {
         touch(r, "4.jpg");
         touch(r, "6.webp");
         touch(r, ".hidden.jpg");               // hidden — numericStem -1, skip
-        assertArrayEquals(new int[]{3, 3}, BulkProjects.folderCounts(shared));
+        assertArrayEquals(new int[]{3, 3}, BulkProjects.folderCounts(shared, 1));
     }
 
     @Test
@@ -150,7 +321,7 @@ public class BulkV158Test {
         File shared = Files.createTempDirectory("fsempty").toFile();
         mkdir(shared, "1_Mockups");
         mkdir(shared, "1_Ready_Wallpapers");
-        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(shared));
+        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(shared, 1));
 
         File pairsOnly = Files.createTempDirectory("fspairs").toFile();
         File pairs = mkdir(pairsOnly, "Pairs");
@@ -158,9 +329,9 @@ public class BulkV158Test {
         touch(pairs, "2.jpg");
         // Folder-system nahi — folderCounts kuch nahi ginata,
         // or Pairs wali purani ginti apni jagah bilkul mehfooz
-        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(pairsOnly));
+        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(pairsOnly, 1));
         assertArrayEquals(new int[]{1, 1}, BulkProjects.pairsCounts(pairs));
-        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(null));
+        assertArrayEquals(new int[]{0, 0}, BulkProjects.folderCounts(null, 1));
     }
 
     @Test
@@ -179,8 +350,8 @@ public class BulkV158Test {
         touch(pairs, "3.jpg");
         touch(pairs, "5.jpg");
         touch(pairs, "7.jpg");
-        assertTrue(BulkProjects.isFolderSystem(shared));
-        assertArrayEquals(new int[]{1, 2}, BulkProjects.folderCounts(shared));
+        assertTrue(BulkProjects.isFolderSystem(shared, 1));
+        assertArrayEquals(new int[]{1, 2}, BulkProjects.folderCounts(shared, 1));
     }
 
     // ------------------------------------------------------------ 1c. wiring
@@ -232,8 +403,13 @@ public class BulkV158Test {
         String src = findSource(PROJECTS);
         String v158 = region(src, "v158: folder-system projects",
             "Batch naam ki safai");
-        assertTrue(v158.contains("\"1_Mockups\""));
-        assertTrue(v158.contains("\"1_Ready_Wallpapers\""));
+        // Folder naam number se bante hain — literal "1_..." string
+        // constant kahin nahi (comment ki misal is test se bahir hai:
+        // yahan sirf code wali lines dekhi jati hain)
+        assertTrue(v158.contains("n + \"_Mockups\""));
+        assertTrue(v158.contains("n + \"_Ready_Wallpapers\""));
+        assertFalse(v158.contains("FOLDER_MOCKUPS_SUB"));
+        assertFalse(v158.contains("FOLDER_READY_SUB"));
         assertFalse(v158.contains("n == 1"));
         assertFalse(v158.contains("sharedProjectDir(1)"));
         assertTrue(v158.contains("outputCounts(int n)"));
@@ -374,6 +550,53 @@ public class BulkV158Test {
             "private void runGalleryScan");
         assertTrue(head.contains("ic_bulk_scan"));
         assertTrue(head.contains("gearButton()"));
+    }
+
+    // ------------------------------------------------------------ 4. sessions pile-up + Exit Terminals
+
+    private static final String SERVICE_CLIENT =
+        "app/src/main/java/com/termux/app/terminal/TermuxTerminalSessionServiceClient.java";
+    private static final String RUN_HELPER =
+        "app/src/main/java/com/termux/app/BulkRunHelper.java";
+    private static final String STRINGS =
+        "app/src/main/java/com/termux/app/BulkStrings.java";
+
+    @Test
+    public void finishedSessionsAreFinishedInServiceClient() throws Exception {
+        String src = findSource(SERVICE_CLIENT);
+        String body = region(src, "public void onSessionFinished",
+            "public void setTerminalShellPid");
+        // Khatam shuda session ka lifecycle poora hota hai —
+        // yahi qadam ghayab tha, is liye sessions jama hote thay
+        assertTrue(body.contains("getTermuxSessionForTerminalSession(finishedSession)"));
+        assertTrue(body.contains("termuxSession.finish()"));
+        // v153 wala BulkRun exit-0 note rasta mehfooz hai
+        assertTrue(body.contains("noteBulkRunSessionFinishedBeforeBind(finishedSession)"));
+    }
+
+    @Test
+    public void exitAllUsesCancelKillAndSweep() throws Exception {
+        String helper = findSource(RUN_HELPER);
+        String body = region(helper, "public static int exitAllTerminalSessions",
+            "terminal launch nishan");
+        assertTrue(body.contains("mTermuxSessions"));
+        assertTrue(body.contains("killSessionTree(s)"));
+        assertTrue(body.contains("s.finish()"));
+    }
+
+    @Test
+    public void dashboardTerminalRowIsExitAll() throws Exception {
+        String dash = findSource(DASH);
+        String row = region(dash, "case BulkPanelSettings.ROW_TERMINAL:",
+            "case BulkPanelSettings.ROW_ADD:");
+        assertTrue(row.contains("BulkStrings.EXIT_TERMINALS"));
+        assertTrue(row.contains("exitAllTerminals()"));
+        assertFalse(row.contains("openTerminal()"));
+        // Terminal kholne ka rasta baqi hai (badge waghera)
+        assertTrue(dash.contains("private void openTerminal()"));
+        String strings = findSource(STRINGS);
+        assertTrue(strings.contains("EXIT_TERMINALS"));
+        assertTrue(strings.contains("\"Exit Terminals\""));
     }
 
     @Test

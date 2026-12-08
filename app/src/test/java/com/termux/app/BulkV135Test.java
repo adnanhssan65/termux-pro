@@ -27,15 +27,16 @@ public class BulkV135Test {
 
     @Test
     public void defaultPasswordVerifiesAgainstDefaultStored() {
-        assertTrue(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "Adnan001"));
-        assertTrue(BulkPanelSettings.verify("", "Adnan001"));
-        assertTrue(BulkPanelSettings.verify(null, "Adnan001"));
+        // v158: default password owner ke hukm par badal gaya (0000)
+        assertTrue(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "0000"));
+        assertTrue(BulkPanelSettings.verify("", "0000"));
+        assertTrue(BulkPanelSettings.verify(null, "0000"));
     }
 
     @Test
     public void wrongPasswordFails() {
-        assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "adnan001"));
-        assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "Adnan002"));
+        assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "0001"));
+        assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), "00000"));
         assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), ""));
         assertFalse(BulkPanelSettings.verify(BulkPanelSettings.defaultStored(), null));
     }
@@ -44,15 +45,15 @@ public class BulkV135Test {
     public void customSaltRoundTrips() {
         String stored = BulkPanelSettings.makeStored("xyz123", "MyNewPass");
         assertTrue(BulkPanelSettings.verify(stored, "MyNewPass"));
-        assertFalse(BulkPanelSettings.verify(stored, "Adnan001"));
+        assertFalse(BulkPanelSettings.verify(stored, "0000"));
         assertFalse(BulkPanelSettings.verify(stored, "mynewpass"));
     }
 
     @Test
     public void storedHashNeverContainsPlaintext() {
-        String stored = BulkPanelSettings.makeStored("salt", "Adnan001");
+        String stored = BulkPanelSettings.makeStored("salt", "SamplePass9");
         assertTrue(stored.contains("$"));
-        assertFalse(stored.contains("Adnan001"));
+        assertFalse(stored.contains("SamplePass9"));
         assertEquals(64, stored.substring(stored.indexOf('$') + 1).length());
     }
 

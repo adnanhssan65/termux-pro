@@ -65,6 +65,10 @@ public final class BulkStrings {
     public static final String GALLERY_SCAN_SUB = "gallery_scan_sub";
     public static final String GALLERY_SCAN_RUNNING = "gallery_scan_running";
     public static final String GALLERY_SCAN_DONE_FMT = "gallery_scan_done_fmt";
+    // v158 — Dashboard Terminal row ab Exit Terminals hai
+    public static final String EXIT_TERMINALS = "exit_terminals";
+    public static final String EXIT_TERMINALS_DONE_FMT = "exit_terminals_done_fmt";
+    public static final String EXIT_TERMINALS_NONE = "exit_terminals_none";
     public static final String WAIT_TIME = "wait_time";
     public static final String WAIT_TIME_SUB_FMT = "wait_time_sub_fmt";
     public static final String WAIT_TIME_HINT = "wait_time_hint";
@@ -497,6 +501,11 @@ public final class BulkStrings {
         put(GALLERY_SCAN_RUNNING, "Gallery scan is running…", "Gallery scan chal raha hai…");
         put(GALLERY_SCAN_DONE_FMT, "Gallery scan done — %d files registered",
             "Gallery scan ho gaya — %d files register huin");
+        put(EXIT_TERMINALS, "Exit Terminals", "Exit Terminals");
+        put(EXIT_TERMINALS_DONE_FMT, "Terminals closed — %d",
+            "Terminals band ho gaye — %d");
+        put(EXIT_TERMINALS_NONE, "No terminal session is open",
+            "Koi terminal session khula nahi hai");
         put(WAIT_TIME, "Wait Time", "Wait Time");
         put(WAIT_TIME_SUB_FMT, "%d seconds", "%d seconds");
         put(WAIT_TIME_HINT, "Seconds (0 = no wait)", "Seconds likho (0 = koi intezar nahi)");
