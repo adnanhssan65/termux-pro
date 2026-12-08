@@ -17,14 +17,9 @@ import java.nio.file.Files;
  */
 public class BulkV154Test {
 
-    // ------------------------------------------------------------ Auto Scan + Wait Time
-
-    @Test
-    public void autoScanDefaultOn() {
-        assertTrue(BulkMediaRegister.resolveAutoScan(null));
-        assertTrue(BulkMediaRegister.resolveAutoScan(Boolean.TRUE));
-        assertFalse(BulkMediaRegister.resolveAutoScan(Boolean.FALSE));
-    }
+    // ------------------------------------------------------------ Wait Time
+    // (v161: Auto Scan resolver khatam — option hi owner ne
+    // hata di; removals ki source-level tests BulkV161Test me.)
 
     @Test
     public void waitSecondsDefaultAndClamp() {

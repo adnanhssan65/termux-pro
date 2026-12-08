@@ -2,10 +2,16 @@ package com.termux.app;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -96,30 +102,49 @@ public class BulkV155Test {
         assertArrayEquals(new int[]{0, 0}, BulkDropFolders.ensureProjectFolders(-7));
     }
 
-    // ------------------------------------------------------------ Time Mode
+    // ------------------------------------------------------------ Time Mode (v161: khatam)
 
-    @Test
-    public void timeModeResolveDefaultsToPast() {
-        assertEquals(BulkTimeMode.MODE_PAST, BulkTimeMode.resolveMode(null));
-        assertEquals(BulkTimeMode.MODE_PAST, BulkTimeMode.resolveMode(""));
-        assertEquals(BulkTimeMode.MODE_PAST, BulkTimeMode.resolveMode("garbage"));
-        assertEquals(BulkTimeMode.MODE_PAST, BulkTimeMode.resolveMode("past"));
-        // "current" mode khatam (owner ka faisla) — ye value
-        // ab ghalat value ki tarah PAST hi banti hai, taake
-        // marker me kabhi current ja hi na sake
-        assertEquals(BulkTimeMode.MODE_PAST, BulkTimeMode.resolveMode("current"));
-        assertEquals(BulkTimeMode.MODE_FUTURE, BulkTimeMode.resolveMode("future"));
+    private static final String TIME_MODE_SRC =
+        "app/src/main/java/com/termux/app/BulkTimeMode.java";
+    private static final String MORE_SETTINGS_SRC =
+        "app/src/main/java/com/termux/app/BulkMoreSettingsActivity.java";
+    private static final String DASH_SRC =
+        "app/src/main/java/com/termux/app/BulkDashboardActivity.java";
+
+    private static File findFileV155(String relative) {
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        for (int i = 0; i < 8 && dir != null; i++) {
+            File a = new File(dir, relative);
+            if (a.isFile()) return a;
+            File b = new File(dir, "bulk_mockup_fork/termux-app/" + relative);
+            if (b.isFile()) return b;
+            File c = new File(dir, "workspace/bulk_mockup_fork/termux-app/" + relative);
+            if (c.isFile()) return c;
+            dir = dir.getParentFile();
+        }
+        return null;
+    }
+
+    private static String findSourceV155(String relative) throws Exception {
+        File f = findFileV155(relative);
+        if (f == null) return null;
+        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
     }
 
     @Test
-    public void timeModeMarkerContentIsResolvedMode() {
-        assertEquals("past", BulkTimeMode.markerContent(null));
-        assertEquals("past", BulkTimeMode.markerContent("xyz"));
-        assertEquals("past", BulkTimeMode.markerContent("current"));
-        assertEquals("future", BulkTimeMode.markerContent("future"));
-        assertEquals(".time_mode", BulkTimeMode.markerFile().getName());
-        assertEquals("TermuxMod", BulkTimeMode.markerFile().getParentFile().getName());
-        assertEquals(".mockup_time_tracker.txt", BulkTimeMode.trackerFile().getName());
+    public void timeModeRemovedInV161() throws Exception {
+        // v161 (owner ka hukm): Time Mode option + app ki
+        // .time_mode marker writing khatam — class hi nahi
+        // rahi, row nahi rahi, dashboard sync nahi raha
+        assertNull(findSourceV155(TIME_MODE_SRC));
+        String more = findSourceV155(MORE_SETTINGS_SRC);
+        assertNotNull(more);
+        assertFalse(more.contains("timeModeRow"));
+        assertFalse(more.contains("BulkTimeMode"));
+        String dash = findSourceV155(DASH_SRC);
+        assertNotNull(dash);
+        assertFalse(dash.contains("BulkTimeMode"));
+        assertFalse(dash.contains("syncMarker"));
     }
 
     // ------------------------------------------------------------ Recreate count fix

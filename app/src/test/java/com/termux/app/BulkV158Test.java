@@ -3,6 +3,7 @@ package com.termux.app;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -239,6 +240,8 @@ public class BulkV158Test {
         "app/src/main/java/com/termux/app/BulkMediaRegister.java";
     private static final String GALLERY_ACT =
         "app/src/main/java/com/termux/app/BulkGalleryActivity.java";
+    private static final String GALLERY_STATE =
+        "app/src/main/java/com/termux/app/BulkGalleryState.java";
     private static final String STAGE_ACT =
         "app/src/main/java/com/termux/app/BulkStageActivity.java";
     private static final String GRADLE = "app/build.gradle";
@@ -385,13 +388,13 @@ public class BulkV158Test {
     public void registerPassSkipsFolderSystem() throws Exception {
         String reg = findSource(REGISTER);
         String body = region(reg,
-            "public static int registerProject(Context ctx, int n, boolean force)",
+            "public static int registerProject(Context ctx, int n)",
             "BulkDropFolders.ensureProjectFolders(n);");
         assertTrue(body.contains("BulkProjects.isFolderSystem(n)"));
         assertTrue(body.contains("return 0"));
         // Guard collectMedia se pehle hai (poora body yahi parakhta hai)
         String whole = region(reg,
-            "public static int registerProject(Context ctx, int n, boolean force)",
+            "public static int registerProject(Context ctx, int n)",
             "public static int registerAllProjects");
         assertTrue(whole.indexOf("isFolderSystem") < whole.indexOf("collectMedia"));
         // Register pass ki collection sirf Pairs folder par hai
@@ -486,8 +489,10 @@ public class BulkV158Test {
         String gallery = findSource(GALLERY_ACT);
         String decode = region(gallery, "private Bitmap decodeThumb",
             "private static int sampleSize");
-        assertTrue(decode.contains("BulkExif.orientationOf"));
-        assertTrue(decode.contains("BulkExif.applyOrientation"));
+        // v161: Gallery v157 wali wapas (owner ka hukm) — picker
+        // thumbnails me BulkExif NAHI raha; Stage loader wala
+        // EXIF waisa hi hai (wo Gallery nahi hai)
+        assertFalse(decode.contains("BulkExif"));
         String stage = findSource(STAGE_ACT);
         String decode2 = region(stage, "private Bitmap decodeUriThumb",
             "private static int sampleSize");
@@ -498,58 +503,39 @@ public class BulkV158Test {
     // ------------------------------------------------------------ 3. gallery tartib
 
     @Test
-    public void galleryOrderUsesModifiedDescThenIdDesc() {
-        long future = 4102444800L; // 2100-01-01 — runner ki future ladder wali file
-        List<BulkGalleryState.MediaRow> rows = new ArrayList<>(Arrays.asList(
-            // id, added, taken, modified
-            new BulkGalleryState.MediaRow(11, 5000, 800, 500),     // abhi scan hui purani file: added sab se naya, modified sab se purana
-            new BulkGalleryState.MediaRow(14, 2000, 9999, 2000),   // taken aage, modified darmiyana
-            new BulkGalleryState.MediaRow(12, 3000, 3000, future), // future-modified runner output
-            new BulkGalleryState.MediaRow(10, 1000, 900, 1000),    // aam purani photo
-            new BulkGalleryState.MediaRow(13, 3100, 3100, future)  // wohi future modified, bari id — tie par pehle
-        ));
-        List<Long> order = BulkGalleryState.galleryOrderIds(rows);
-        assertEquals(Arrays.asList(13L, 12L, 14L, 10L, 11L), order);
-
-        // Purani picker tartib (DATE_ADDED DESC, _ID DESC) is
-        // set par mukhtalif thi — yahi owner ki shikayat thi
-        List<BulkGalleryState.MediaRow> byAdded = new ArrayList<>(rows);
-        byAdded.sort((a, b) -> {
-            int d = Long.compare(b.dateAdded, a.dateAdded);
-            return d != 0 ? d : Long.compare(b.id, a.id);
-        });
-        List<Long> addedOrder = new ArrayList<>();
-        for (BulkGalleryState.MediaRow r : byAdded) addedOrder.add(r.id);
-        assertEquals(Arrays.asList(11L, 13L, 12L, 14L, 10L), addedOrder);
-        assertFalse(order.equals(addedOrder));
-    }
-
-    @Test
-    public void gallerySortSqlMatchesComparatorRule() throws Exception {
-        assertEquals("datemodified DESC, _id DESC",
-            BulkGalleryState.gallerySortOrderSql());
+    public void galleryUsesProvenDateAddedSortAfterV161Revert() throws Exception {
+        // v161 (owner ka hukm): Gallery bilkul v157 wali —
+        // dono main queries proven DATE_ADDED DESC par,
+        // datemodified wali SQL tartib hamesha ke liye gayi
         String gallery = findSource(GALLERY_ACT);
-        assertTrue(gallery.contains("BulkGalleryState.gallerySortOrderSql()"));
-        // Projection v130 wale sabak par bilkul waisa hi — sirf sort badla
+        assertTrue(gallery.contains(
+            "MediaStore.Images.Media.DATE_ADDED + \" DESC\""));
+        assertFalse(gallery.contains("gallerySortOrderSql"));
+        assertFalse(gallery.contains("datemodified"));
+        String state = findSource(GALLERY_STATE);
+        assertNotNull(state);
+        assertFalse(state.contains("gallerySortOrderSql"));
+        assertFalse(state.contains("MediaRow"));
+        assertFalse(state.contains("galleryOrderIds"));
+        // Projection freeze (v130 sabak) waisa hi — loadIds
+        // region me sort DATE_ADDED hi hai
         String loadIds = region(gallery, "private List<Long> loadIds",
             "private void fetchNamesAsync");
-        assertTrue(loadIds.contains("GALLERY_SORT"));
-        assertFalse(loadIds.contains("DATE_ADDED"));
+        assertTrue(loadIds.contains("DATE_ADDED"));
     }
 
-    // ------------------------------------------------------------ picker scan icon + version
+    // ------------------------------------------------------------ picker header (v161: v157 form)
 
     @Test
-    public void pickerHeaderHasGalleryScanIconWiredToExistingAction() throws Exception {
+    public void pickerHeaderIsV157FormAfterV161Revert() throws Exception {
+        // v158 wala Gallery Scan icon picker se gaya — header
+        // me sirf gear (v157 wali shakal); Gallery Scan More
+        // Settings me baqi hai (BulkV161Test)
         String gallery = findSource(GALLERY_ACT);
-        assertTrue(gallery.contains("R.drawable.ic_bulk_scan"));
-        assertTrue(gallery.contains("BulkDropFolders.galleryScanNow(this)"));
-        assertTrue(gallery.contains("headerButtons()"));
-        // Header me scan + gear dono — sirf ek right button nahi
-        String head = region(gallery, "private View headerButtons",
-            "private void runGalleryScan");
-        assertTrue(head.contains("ic_bulk_scan"));
-        assertTrue(head.contains("gearButton()"));
+        assertFalse(gallery.contains("R.drawable.ic_bulk_scan"));
+        assertFalse(gallery.contains("headerButtons()"));
+        assertFalse(gallery.contains("runGalleryScan"));
+        assertTrue(gallery.contains("gearButton()"));
     }
 
     // ------------------------------------------------------------ 4. sessions pile-up + Exit Terminals
@@ -602,8 +588,8 @@ public class BulkV158Test {
     @Test
     public void versionIs158() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 159"));
+        assertTrue(gradle.contains("versionCode 161"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v159"));
+        assertTrue(dash.contains("Termux Mod v161"));
     }
 }

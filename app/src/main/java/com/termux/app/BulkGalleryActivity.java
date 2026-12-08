@@ -27,7 +27,6 @@ import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.termux.R;
 import com.termux.shared.logger.Logger;
@@ -104,9 +103,8 @@ public class BulkGalleryActivity extends Activity {
     private final List<Bucket> mBuckets = new ArrayList<>();
     private int mTotalCount = 0;
     // v132: "All Images" row ka cover — gallery ki sab se pehli
-    // (sab se nayi) image; buckets query GALLERY_SORT par hai
-    // (v158 se DATE_MODIFIED DESC), is liye pehli row hi asal
-    // cover hai
+    // (sab se nayi) image; buckets query DATE_ADDED DESC hai, is
+    // liye pehli row hi asal cover hai
     private long mAllCoverId = -1;
 
     // Grid state — v131 (Defect 2 fix): ids LOAD order me (Newest
@@ -229,15 +227,6 @@ public class BulkGalleryActivity extends Activity {
 
     // ------------------------------------------------------------ MediaStore
 
-    /**
-     * v158: gallery ki ASAL tartib — BulkGalleryState wali
-     * system-gallery sort (DATE_MODIFIED DESC, _ID DESC);
-     * tafseel or wajah wahan likhi hai. Projection bilkul
-     * waisa hi hai (v130 wala sabak: projection badalna
-     * mana hai — sirf sort key badli hai).
-     */
-    private static final String GALLERY_SORT = BulkGalleryState.gallerySortOrderSql();
-
     private boolean loadBuckets() {
         Cursor c = null;
         try {
@@ -246,13 +235,13 @@ public class BulkGalleryActivity extends Activity {
                 new String[]{MediaStore.Images.Media._ID,
                     MediaStore.Images.Media.BUCKET_ID,
                     MediaStore.Images.Media.BUCKET_DISPLAY_NAME},
-                null, null, GALLERY_SORT);
+                null, null, MediaStore.Images.Media.DATE_ADDED + " DESC");
             if (c == null) return false;
             Map<String, Bucket> map = new LinkedHashMap<>();
             while (c.moveToNext()) {
                 long id = c.getLong(0);
-                // v132: sab se pehli row (sort ki sab se nayi
-                // image) hi "All Images" ka cover hai
+                // v132: sab se pehli row (DATE_ADDED DESC = sab se
+                // nayi image) hi "All Images" ka cover hai
                 if (mAllCoverId < 0) mAllCoverId = id;
                 String bid = c.getString(1);
                 String name = c.getString(2);
@@ -280,15 +269,13 @@ public class BulkGalleryActivity extends Activity {
     }
 
     /**
-     * v131 (Defect 2 fix): v129 wala PROVEN query — projection
-     * SIRF {_ID}. v130 ne projection me DISPLAY_NAME/DATE_ADDED
+     * v131 (Defect 2 fix): v129 wala PROVEN query bilkul waisa hi —
+     * projection SIRF {_ID}, order DATE_ADDED DESC (load order =
+     * Newest pehle). v130 ne projection me DISPLAY_NAME/DATE_ADDED
      * jor kar Entry list bana di thi; owner ke phone par usi tabdeeli
      * ke baad gallery khaali ho gayi (v129 me yahi screen bhari hui
      * chalti thi). Display order BulkGalleryState.orderIds se banta
      * hai; naam Name-sort ke waqt alag query se ate hain (fetchNames).
-     * v158: sort key DATE_ADDED se badal kar GALLERY_SORT
-     * (DATE_MODIFIED DESC, _ID DESC) — phone ki real Gallery
-     * wali tartib; projection bilkul nahi badli.
      */
     private List<Long> loadIds(String bucketId) {
         List<Long> out = new ArrayList<>();
@@ -303,7 +290,7 @@ public class BulkGalleryActivity extends Activity {
             c = getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Images.Media._ID},
-                sel, args, GALLERY_SORT);
+                sel, args, MediaStore.Images.Media.DATE_ADDED + " DESC");
             if (c != null) {
                 while (c.moveToNext()) {
                     out.add(c.getLong(0));
@@ -648,7 +635,7 @@ public class BulkGalleryActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BulkTheme.appBg(this));
         root.addView(BulkTheme.subHeader(this, mGridTitle,
-            BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE), headerButtons()));
+            BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE), gearButton()));
 
         // v131 (Defect 2 fix): toolbar EK hi block ki surat me header
         // ke foran neeche — kisi scrollable/weighted container ke
@@ -1351,41 +1338,6 @@ public class BulkGalleryActivity extends Activity {
             v -> showAddModeMenu());
     }
 
-    /**
-     * v158: header ke dayein taraf ke buttons ek row me —
-     * Gallery Scan (icon-only) + gear. Scan wala button
-     * More Settings ke Gallery Scan wala HI action hai
-     * (BulkDropFolders.galleryScanNow — koi naya scan logic
-     * nahi): pehle "chal raha hai" toast, background thread
-     * me scan, aakhir me registered files ki count ka toast.
-     */
-    private View headerButtons() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        View scan = BulkTheme.circleButton(this, R.drawable.ic_bulk_scan, 34,
-            v -> runGalleryScan());
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.setMarginEnd(BulkTheme.dp(this, 8));
-        scan.setLayoutParams(slp);
-        row.addView(scan);
-        row.addView(gearButton());
-        return row;
-    }
-
-    /** Gallery Scan — More Settings wali hi call + toasts. */
-    private void runGalleryScan() {
-        Toast.makeText(this, BulkStrings.t(this, BulkStrings.GALLERY_SCAN_RUNNING),
-            Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            final int done = BulkDropFolders.galleryScanNow(this);
-            runOnUiThread(() -> Toast.makeText(this,
-                String.format(BulkStrings.t(this, BulkStrings.GALLERY_SCAN_DONE_FMT), done),
-                Toast.LENGTH_SHORT).show());
-        }).start();
-    }
-
 
 
     // ------------------------------------------------------------ adapter + thumbs
@@ -1478,18 +1430,6 @@ public class BulkGalleryActivity extends Activity {
             if (in == null) return null;
             Bitmap bmp = BitmapFactory.decodeStream(in, null, opts);
             in.close();
-            // v158: EXIF orientation — camera photos ki seedhi
-            // rakh aksar sirf EXIF tag me hoti hai; tag na lago
-            // to thumbnail ulta/tercha dikhta tha (owner ki
-            // report). Orientation alag stream se parho.
-            if (bmp != null) {
-                InputStream exifIn = getContentResolver().openInputStream(uri);
-                if (exifIn != null) {
-                    int orientation = BulkExif.orientationOf(exifIn);
-                    exifIn.close();
-                    bmp = BulkExif.applyOrientation(bmp, orientation);
-                }
-            }
             return bmp;
         } catch (Exception e) {
             return null;

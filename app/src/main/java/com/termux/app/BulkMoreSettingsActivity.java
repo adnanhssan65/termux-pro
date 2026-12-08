@@ -82,12 +82,10 @@ public class BulkMoreSettingsActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
             }
         }));
-        body.addView(autoScanRow());
+        body.addView(galleryScanRow());
         body.addView(waitTimeRow());
-        body.addView(timeModeRow());
         body.addView(moveDeleteRow());
         body.addView(pendingDeleteRow());
-        body.addView(scanWaqfaRow());
         body.addView(runViewRow());
         body.addView(showpieceEditRow());
         return root;
@@ -333,14 +331,14 @@ public class BulkMoreSettingsActivity extends Activity {
     }
 
     /**
-     * v149 revision — Scan Waqfa ki switch wali chhoti row
-     * (Order Fix wali row ki hi shakal). Halat BulkScanWaqfa ki
-     * persisted setting hai (default ON); switch badalte hi
-     * TermuxMod/.scan_waqfa marker taaza ho jata hai, taake
-     * runners agle run se nayi speed par chalen. OFF = terminal
-     * purani tez speed par, order fix app ke zimme.
+     * v161 — Gallery Scan ki apni chhoti row (v154-v160 me ye
+     * Auto Scan wale box ke andar thi; v161 me Auto Scan khatam
+     * ho gaya — owner ka hukm — lekin Gallery Scan bilkul waisa
+     * hi chalta rahe ga: ek dafa ka manual pass
+     * (BulkDropFolders.galleryScanNow), koi automatic trigger
+     * nahi raha.
      */
-    private LinearLayout scanWaqfaRow() {
+    private LinearLayout galleryScanRow() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -356,13 +354,13 @@ public class BulkMoreSettingsActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.SCAN_WAQFA));
+        label.setText(BulkStrings.t(this, BulkStrings.GALLERY_SCAN));
         label.setTextSize(14);
         label.setTypeface(medium());
         label.setTextColor(BulkTheme.textMain(this));
         texts.addView(label);
         TextView sub = new TextView(this);
-        sub.setText(BulkStrings.t(this, BulkStrings.SCAN_WAQFA_SUB));
+        sub.setText(BulkStrings.t(this, BulkStrings.GALLERY_SCAN_SUB));
         sub.setTextSize(11.5f);
         sub.setTextColor(BulkTheme.textMuted(this));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -372,101 +370,12 @@ public class BulkMoreSettingsActivity extends Activity {
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-        final Switch sw = new Switch(this);
-        sw.setChecked(BulkScanWaqfa.isEnabled(this));
-        sw.setOnCheckedChangeListener((button, on) ->
-            BulkScanWaqfa.setEnabled(this, on));
-        row.addView(sw);
-        row.setOnClickListener(v -> sw.toggle());
-        return row;
-    }
-
-    /**
-     * v154 — Auto Scan ki option: switch wali chhoti row or USI
-     * ke andar (neeche, divider ke baad) ek-dafa wala "Gallery
-     * Scan" button. Switch OFF ho to runs ke baad ki automatic
-     * registration ruk jati hai; Gallery Scan phir bhi ek dafa
-     * ka manual pass chala deta hai. Default ON.
-     */
-    private LinearLayout autoScanRow() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(BulkTheme.pillBg(this));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.setMargins(0, 0, 0, BulkTheme.dp(this, 10));
-        box.setLayoutParams(blp);
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 12),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 12));
-        top.setClickable(true);
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.AUTO_SCAN));
-        label.setTextSize(14);
-        label.setTypeface(medium());
-        label.setTextColor(BulkTheme.textMain(this));
-        texts.addView(label);
-        TextView sub = new TextView(this);
-        sub.setText(BulkStrings.t(this, BulkStrings.AUTO_SCAN_SUB));
-        sub.setTextSize(11.5f);
-        sub.setTextColor(BulkTheme.textMuted(this));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 2);
-        sub.setLayoutParams(slp);
-        texts.addView(sub);
-        top.addView(texts, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        final Switch sw = new Switch(this);
-        sw.setChecked(BulkMediaRegister.isAutoScanEnabled(this));
-        sw.setOnCheckedChangeListener((button, on) ->
-            BulkMediaRegister.setAutoScanEnabled(this, on));
-        top.addView(sw);
-        top.setOnClickListener(v -> sw.toggle());
-        box.addView(top);
-
-        View divider = new View(this);
-        divider.setBackground(BulkTheme.hLine(this));
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        dlp.leftMargin = BulkTheme.dp(this, 14);
-        dlp.rightMargin = BulkTheme.dp(this, 14);
-        divider.setLayoutParams(dlp);
-        box.addView(divider);
-
-        LinearLayout scan = new LinearLayout(this);
-        scan.setOrientation(LinearLayout.HORIZONTAL);
-        scan.setGravity(Gravity.CENTER_VERTICAL);
-        scan.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 10),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 12));
-        scan.setClickable(true);
-        LinearLayout scanTexts = new LinearLayout(this);
-        scanTexts.setOrientation(LinearLayout.VERTICAL);
-        TextView scanLabel = new TextView(this);
-        scanLabel.setText(BulkStrings.t(this, BulkStrings.GALLERY_SCAN));
-        scanLabel.setTextSize(13.5f);
-        scanLabel.setTypeface(medium());
-        scanLabel.setTextColor(BulkTheme.textMain(this));
-        scanTexts.addView(scanLabel);
-        TextView scanSub = new TextView(this);
-        scanSub.setText(BulkStrings.t(this, BulkStrings.GALLERY_SCAN_SUB));
-        scanSub.setTextSize(11.5f);
-        scanSub.setTextColor(BulkTheme.textMuted(this));
-        scanTexts.addView(scanSub);
-        scan.addView(scanTexts, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         android.widget.ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
             BulkTheme.textMuted(this), 14);
         chev.setLayoutParams(new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
-        scan.addView(chev);
-        scan.setOnClickListener(v -> {
+        row.addView(chev);
+        row.setOnClickListener(v -> {
             Toast.makeText(this, BulkStrings.t(this, BulkStrings.GALLERY_SCAN_RUNNING),
                 Toast.LENGTH_SHORT).show();
             new Thread(() -> {
@@ -476,8 +385,7 @@ public class BulkMoreSettingsActivity extends Activity {
                     Toast.LENGTH_SHORT).show());
             }).start();
         });
-        box.addView(scan);
-        return box;
+        return row;
     }
 
     /**
@@ -526,136 +434,6 @@ public class BulkMoreSettingsActivity extends Activity {
         row.addView(chev);
         row.setOnClickListener(v -> showWaitTimeEditor(sub));
         return row;
-    }
-
-    /**
-     * v155 — Time Mode ki chhoti row: mojooda mode sub me
-     * dikhta hai; click par popup — do choices (Past
-     * default / Future) or USI popup ke andar Time Reset.
-     * Halat BulkTimeMode me save hoti hai or
-     * TermuxMod/.time_mode marker se runners tak jati hai.
-     */
-    private LinearLayout timeModeRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 12),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, BulkTheme.dp(this, 10));
-        row.setLayoutParams(lp);
-        row.setClickable(true);
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.TIME_MODE));
-        label.setTextSize(14);
-        label.setTypeface(medium());
-        label.setTextColor(BulkTheme.textMain(this));
-        texts.addView(label);
-        final TextView sub = new TextView(this);
-        sub.setText(String.format(BulkStrings.t(this, BulkStrings.TIME_MODE_SUB_FMT),
-            timeModeLabel(BulkTimeMode.currentMode(this))));
-        sub.setTextSize(11.5f);
-        sub.setTextColor(BulkTheme.textMuted(this));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 2);
-        sub.setLayoutParams(slp);
-        texts.addView(sub);
-        row.addView(texts, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        android.widget.ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
-            BulkTheme.textMuted(this), 14);
-        chev.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
-        row.addView(chev);
-        row.setOnClickListener(v -> showTimeModePopup(sub));
-        return row;
-    }
-
-    /** Mode ki label (dono zubano me mode ka naam waisa hi rehta hai). */
-    private String timeModeLabel(String mode) {
-        if (BulkTimeMode.MODE_FUTURE.equals(mode)) {
-            return BulkStrings.t(this, BulkStrings.TIME_MODE_FUTURE);
-        }
-        return BulkStrings.t(this, BulkStrings.TIME_MODE_PAST);
-    }
-
-    /**
-     * Time Mode popup: do radio choices (Past / Future —
-     * owner ka faisla, Current mode khatam) + neeche Time
-     * Reset ki chhoti row (shared tracker delete + toast).
-     * Band sirf button se (showPanelDialog ka lock).
-     */
-    private void showTimeModePopup(final TextView subView) {
-        final android.app.Dialog dialog = new android.app.Dialog(this);
-        LinearLayout panel = BulkTheme.modalPanel(this,
-            BulkStrings.t(this, BulkStrings.TIME_MODE), dialog);
-        final String current = BulkTimeMode.currentMode(this);
-        String[] modes = {BulkTimeMode.MODE_PAST, BulkTimeMode.MODE_FUTURE};
-        for (final String mode : modes) {
-            TextView opt = new TextView(this);
-            opt.setText((mode.equals(current) ? "●  " : "○  ") + timeModeLabel(mode));
-            opt.setTextSize(14);
-            opt.setTypeface(medium());
-            opt.setTextColor(mode.equals(current)
-                ? BulkTheme.accent(this) : BulkTheme.textMain(this));
-            opt.setPadding(BulkTheme.dp(this, 4), BulkTheme.dp(this, 11),
-                BulkTheme.dp(this, 4), BulkTheme.dp(this, 11));
-            opt.setClickable(true);
-            opt.setOnClickListener(v -> {
-                BulkTimeMode.setMode(this, mode);
-                subView.setText(String.format(
-                    BulkStrings.t(this, BulkStrings.TIME_MODE_SUB_FMT),
-                    timeModeLabel(mode)));
-                dialog.dismiss();
-            });
-            panel.addView(opt, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
-        View line = new View(this);
-        line.setBackground(BulkTheme.hLine(this));
-        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, BulkTheme.dp(this, 0.6f)));
-        lineLp.setMargins(0, BulkTheme.dp(this, 8), 0, BulkTheme.dp(this, 4));
-        line.setLayoutParams(lineLp);
-        panel.addView(line);
-
-        // Time Reset — usi popup ke andar: shared tracker
-        // delete, toast, popup band (Wait Time wale reset
-        // ki hi surat)
-        TextView reset = new TextView(this);
-        reset.setText("↺  " + BulkStrings.t(this, BulkStrings.TIME_RESET));
-        reset.setTextSize(13.5f);
-        reset.setTypeface(medium());
-        reset.setTextColor(BulkTheme.danger(this));
-        reset.setGravity(Gravity.CENTER);
-        reset.setClickable(true);
-        reset.setPadding(0, BulkTheme.dp(this, 10), 0, 0);
-        panel.addView(reset);
-        TextView resetSub = new TextView(this);
-        resetSub.setText(BulkStrings.t(this, BulkStrings.TIME_RESET_SUB));
-        resetSub.setTextSize(11f);
-        resetSub.setTextColor(BulkTheme.textMuted(this));
-        resetSub.setGravity(Gravity.CENTER);
-        resetSub.setPadding(0, BulkTheme.dp(this, 3), 0, BulkTheme.dp(this, 2));
-        panel.addView(resetSub);
-        reset.setOnClickListener(v -> new Thread(() -> {
-            BulkTimeMode.resetTracker();
-            runOnUiThread(() -> {
-                Toast.makeText(this, BulkStrings.t(this, BulkStrings.TIME_RESET_DONE),
-                    Toast.LENGTH_SHORT).show();
-                dialog.dismiss();
-            });
-        }).start());
-
-        BulkTheme.showPanelDialog(this, panel);
     }
 
     /**

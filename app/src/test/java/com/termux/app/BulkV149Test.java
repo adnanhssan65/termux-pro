@@ -323,9 +323,11 @@ public class BulkV149Test {
     public void mediaRegisterWiringForV149() throws Exception {
         String src = findSource(REGISTER);
         assertNotNull(src);
-        // v154: gate ab Auto Scan switch hai (force = manual scan)
-        assertTrue(src.contains("if (!force && !isAutoScanEnabled(ctx)) return 0;"));
-        assertTrue(src.contains("KEY_AUTO_SCAN = \"auto_scan_enabled\""));
+        // v154: gate Auto Scan switch tha. v161: Auto Scan
+        // khatam — gate or switch key dono gaye, pass sirf
+        // manual Gallery Scan se chalta hai
+        assertFalse(src.contains("if (!force && !isAutoScanEnabled(ctx)) return 0;"));
+        assertFalse(src.contains("KEY_AUTO_SCAN = \"auto_scan_enabled\""));
         assertTrue(src.contains("KEY_WAIT_SECONDS = \"register_wait_seconds\""));
         assertTrue(src.contains("MediaScannerConnection"));
         // legacy pref key mehfooz (purani values ki compatibility)
@@ -338,13 +340,16 @@ public class BulkV149Test {
         String src = findSource(MORE_SETTINGS);
         assertNotNull(src);
         // v154: Order Fix / Sequence Fix / Alag Second rows KHATAM;
-        // un ki jagah Auto Scan (Gallery Scan ke sath) + Wait Time
+        // un ki jagah Auto Scan (Gallery Scan ke sath) + Wait Time.
+        // v161: Auto Scan bhi KHATAM — Gallery Scan apni alag
+        // row (galleryScanRow) me baqi hai
         assertFalse(src.contains("orderFixRow"));
         assertFalse(src.contains("sequenceFixRow"));
         assertFalse(src.contains("alagSecondRow"));
-        assertTrue(src.contains("autoScanRow"));
+        assertFalse(src.contains("autoScanRow"));
+        assertTrue(src.contains("galleryScanRow"));
         assertTrue(src.contains("waitTimeRow"));
-        assertTrue(src.contains("BulkMediaRegister.setAutoScanEnabled"));
+        assertFalse(src.contains("BulkMediaRegister.setAutoScanEnabled"));
         assertTrue(src.contains("BulkDropFolders.galleryScanNow"));
         assertTrue(src.contains("BulkMediaRegister.setWaitSeconds"));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.AUTO_SCAN));
@@ -474,9 +479,9 @@ public class BulkV149Test {
     public void versionIs150() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 159"));
+        assertTrue(gradle.contains("versionCode 161"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v159"));
+        assertTrue(dash.contains("Termux Mod v161"));
     }
 }

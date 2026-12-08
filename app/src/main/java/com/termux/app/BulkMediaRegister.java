@@ -100,11 +100,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * nayi files) ek dafa scan hoti hain — pehle se register
  * shuda file dobara KABHI scan nahi hoti, is liye owner ki
  * delete ki hui image is pass se wapas zinda nahi hoti.
- * Scope ab SIRF "Pairs" subfolder hai. More Settings me
- * "Auto Scan" switch (default ON) is pass ko band kar
- * sakta hai; usi option ke andar "Gallery Scan" button ek
- * dafa ka manual pass chalata hai. "Wait Time" (seconds,
- * default 0) auto pass se pehle ka settle waqfa hai. Tamam kaam caller ke
+ * Scope ab SIRF "Pairs" subfolder hai. v161 se ye pass
+ * SIRF manual chalta hai: More Settings ke "Gallery Scan"
+ * button se ek dafa ka pass (Auto Scan option or us ka
+ * automatic trigger owner ke hukm par khatam ho gaya).
+ * Tamam kaam caller ke
  * background thread par hota hai; UI ya run kabhi nahi rukta;
  * har exception khamoshi se nigal jata hai.
  *
@@ -118,8 +118,6 @@ public final class BulkMediaRegister {
 
     private static final String PREFS = "bulk_media_register";
     private static final String KEY_PREFIX = "registered_";
-    /** v154: Auto Scan switch (More Settings) — default ON. */
-    private static final String KEY_AUTO_SCAN = "auto_scan_enabled";
     /** v154: Wait Time (seconds) — auto pass se pehle ka settle waqfa. */
     private static final String KEY_WAIT_SECONDS = "register_wait_seconds";
     /** v154: Wait Time ki shipped default (seconds) — reset isi par jata hai. */
@@ -677,41 +675,13 @@ public final class BulkMediaRegister {
         } catch (Exception ignored) {}
     }
 
-    // ------------------------------------------------------------ v154: auto scan + wait
-
-    /** v154: Auto Scan ka faisla (pure) — saved value na ho to ON (purana rawaiya). */
-    public static boolean resolveAutoScan(Boolean stored) {
-        return stored == null || stored;
-    }
+    // ------------------------------------------------------------ v154: wait time
 
     /** v154: Wait Time ka faisla (pure) — default 0, hadd 0..MAX_WAIT_SECONDS. */
     public static int resolveWaitSeconds(Integer stored) {
         if (stored == null) return DEFAULT_WAIT_SECONDS;
         if (stored < 0) return 0;
         return Math.min(stored, MAX_WAIT_SECONDS);
-    }
-
-    /** v154: Auto Scan switch abhi ON hai? (default ON) */
-    public static boolean isAutoScanEnabled(Context ctx) {
-        if (ctx == null) return true;
-        try {
-            SharedPreferences prefs =
-                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            Boolean stored = prefs.contains(KEY_AUTO_SCAN)
-                ? prefs.getBoolean(KEY_AUTO_SCAN, true) : null;
-            return resolveAutoScan(stored);
-        } catch (Exception e) {
-            return true;
-        }
-    }
-
-    /** v154: Auto Scan switch save karo (More Settings row). */
-    public static void setAutoScanEnabled(Context ctx, boolean on) {
-        if (ctx == null) return;
-        try {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putBoolean(KEY_AUTO_SCAN, on).apply();
-        } catch (Exception ignored) {}
     }
 
     /** v154: Wait Time (seconds) — shipped default DEFAULT_WAIT_SECONDS. */
@@ -747,18 +717,13 @@ public final class BulkMediaRegister {
      * production (numeric) hi rehti hai — runner ki past-ladder
      * mtimes hi asal order hain, app koi date nahi badalta.
      *
-     * Auto Scan OFF ho to (force=false par) pass bilkul idle.
-     * Wait Time sirf auto pass par lagu hai (manual Gallery
-     * Scan foran chalta hai). Caller ke background thread par
-     * chalana hai (scan callbacks ka intezar hota hai).
+     * v161: ye pass ab SIRF manual Gallery Scan se chalta hai
+     * (Auto Scan ka automatic trigger khatam). Caller ke
+     * background thread par chalana hai (scan callbacks ka
+     * intezar hota hai).
      * @return is pass me register hui files ki tadaad
      */
     public static int registerProject(Context ctx, int n) {
-        return registerProject(ctx, n, false);
-    }
-
-    /** registerProject — force=true = manual Gallery Scan (Auto Scan OFF bhi ho to chalega). */
-    public static int registerProject(Context ctx, int n, boolean force) {
         if (ctx == null || n <= 0) return 0;
         // v158: folder-system project ke outputs app kabhi
         // register NAHI karta — un ki media tartib runner ki
@@ -768,19 +733,7 @@ public final class BulkMediaRegister {
         // kabhi parhta nahi tha — ab skip wazeh or pakka hai,
         // manual Gallery Scan par bhi.)
         if (BulkProjects.isFolderSystem(n)) return 0;
-        if (!force && !isAutoScanEnabled(ctx)) return 0;
         try {
-            if (!force) {
-                int wait = waitSeconds(ctx);
-                if (wait > 0) {
-                    try {
-                        Thread.sleep(wait * 1000L);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        return 0;
-                    }
-                }
-            }
             // v155 Auto Recreate: scan se pehle is project ka
             // drop set ensure karo — folder ghayab ho to khud
             // ban jata hai, warna pass khamoshi se 0 de kar
@@ -829,13 +782,12 @@ public final class BulkMediaRegister {
         }
     }
 
-    /** Tamam projects ka ek pass (syncNow + manual Gallery Scan yahi bulate hain). */
-    public static int registerAllProjects(Context ctx, java.util.Set<Integer> numbers,
-                                          boolean force) {
+    /** Tamam projects ka ek pass (sirf manual Gallery Scan yahi bulata hai). */
+    public static int registerAllProjects(Context ctx, java.util.Set<Integer> numbers) {
         if (ctx == null || numbers == null) return 0;
         int total = 0;
         for (Integer n : numbers) {
-            if (n != null && n > 0) total += registerProject(ctx, n, force);
+            if (n != null && n > 0) total += registerProject(ctx, n);
         }
         return total;
     }

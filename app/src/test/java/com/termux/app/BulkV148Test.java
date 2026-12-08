@@ -240,22 +240,24 @@ public class BulkV148Test {
     public void registerHookedAfterMirrorSync() throws Exception {
         String drop = findSource("app/src/main/java/com/termux/app/BulkDropFolders.java");
         assertNotNull("BulkDropFolders source milna chahiye", drop);
-        // v154: mirror BAND — syncNow ke andar plain registration
-        // (registerAllProjects) hook hai; purana mirror rasta gayab
-        assertTrue(drop.contains("BulkMediaRegister.registerAllProjects(ctx, known, false)"));
+        // v154: mirror BAND. v161: syncNow ke andar ki AUTOMATIC
+        // registration bhi gayi (Auto Scan khatam) — registration
+        // sirf manual galleryScanNow se; purana mirror rasta gayab
+        assertFalse(drop.contains("BulkMediaRegister.registerAllProjects(ctx, known, false)"));
+        assertTrue(drop.contains("BulkMediaRegister.registerAllProjects(ctx, knownNumbers())"));
         assertFalse(drop.contains("syncOneMirror"));
         String reg = findSource("app/src/main/java/com/termux/app/BulkMediaRegister.java");
         assertNotNull(reg);
-        assertTrue(reg.contains("total += registerProject(ctx, n, force)"));
+        assertTrue(reg.contains("total += registerProject(ctx, n);"));
     }
 
     @Test
     public void versionBumpedTo150() throws Exception {
         String dash = findSource("app/src/main/java/com/termux/app/BulkDashboardActivity.java");
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v159"));
+        assertTrue(dash.contains("Termux Mod v161"));
         String gradle = findSource("app/build.gradle");
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 159"));
+        assertTrue(gradle.contains("versionCode 161"));
     }
 }

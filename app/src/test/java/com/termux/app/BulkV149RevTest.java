@@ -3,6 +3,7 @@ package com.termux.app;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -277,7 +278,7 @@ public class BulkV149RevTest {
         // v154: pass ab PLAIN REGISTRATION hai — Pairs folder ki
         // sirf na-registered files, signature plan ke sath; purani
         // tie-suffix/queryRows/DATE_ADDED wiring superseded
-        assertTrue(src.contains("public static int registerProject(Context ctx, int n, boolean force)"));
+        assertTrue(src.contains("public static int registerProject(Context ctx, int n)"));
         assertTrue(src.contains("BulkMirror.PAIRS_SUB"));
         assertTrue(src.contains("plan(ordered, sigs, registered)"));
         assertFalse(src.contains("sequenceFixPass"));
@@ -287,37 +288,26 @@ public class BulkV149RevTest {
     // ------------------------------------------------------------ R2
 
     @Test
-    public void waqfaSettingDefaultsAndContent() {
-        assertTrue(BulkScanWaqfa.resolveEnabled(null));
-        assertTrue(BulkScanWaqfa.resolveEnabled(Boolean.TRUE));
-        assertFalse(BulkScanWaqfa.resolveEnabled(Boolean.FALSE));
-        assertEquals("on", BulkScanWaqfa.markerContent(true));
-        assertEquals("off", BulkScanWaqfa.markerContent(false));
-        assertEquals(".scan_waqfa", BulkScanWaqfa.MARKER_NAME);
-    }
-
-    @Test
-    public void waqfaRowAndMarkerWiring() throws Exception {
+    public void waqfaRemovedInV161() throws Exception {
+        // v161 (owner ka hukm): Scan Waqfa option + app ki
+        // .scan_waqfa marker writing khatam — class hi nahi rahi,
+        // row nahi rahi, dashboard sync nahi raha. (Fixer ka
+        // runner-side template — jo marker PARHTA hai — is se
+        // alag hai or baqi hai; upar wale R2 fixer tests usi ke
+        // hain.)
+        assertNull(findSource(WAQFA));
         String more = findSource(MORE_SETTINGS);
         assertNotNull(more);
-        assertTrue(more.contains("scanWaqfaRow"));
-        assertTrue(more.contains("BulkStrings.SCAN_WAQFA"));
-        assertTrue(more.contains("BulkStrings.SCAN_WAQFA_SUB"));
-        assertTrue(more.contains("BulkScanWaqfa.setEnabled"));
-        assertTrue(more.contains("BulkScanWaqfa.isEnabled"));
+        assertFalse(more.contains("scanWaqfaRow"));
+        assertFalse(more.contains("BulkScanWaqfa"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("BulkScanWaqfa.syncMarker"));
-        String waqfa = findSource(WAQFA);
-        assertNotNull(waqfa);
-        assertTrue(waqfa.contains("KEY_ENABLED = \"scan_waqfa_enabled\""));
-        assertTrue(waqfa.contains("markerContent"));
+        assertFalse(dash.contains("BulkScanWaqfa"));
+        assertFalse(dash.contains("syncMarker"));
+        // Strings baqi hain (koi nuqsan nahi) — dono zubano me mojood
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.SCAN_WAQFA));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.SCAN_WAQFA_SUB));
         assertEquals("Scan Waqfa", BulkStrings.get(BulkStrings.SCAN_WAQFA, false));
-        assertEquals(
-            "OFF karne par terminal purani tez speed par chalta hai, order fix app kare ga",
-            BulkStrings.get(BulkStrings.SCAN_WAQFA_SUB, true));
     }
 
     // ------------------------------------------------------------ Item H

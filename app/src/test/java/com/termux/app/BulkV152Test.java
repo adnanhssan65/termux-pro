@@ -367,7 +367,7 @@ public class BulkV152Test {
         assertFalse(src.contains("sequenceFixPass"));
         assertFalse(src.contains("deleteRows"));
         assertFalse(src.contains("ContentProviderOperation"));
-        int from = src.indexOf("public static int registerProject(Context ctx, int n, boolean force)");
+        int from = src.indexOf("public static int registerProject(Context ctx, int n)");
         int to = src.indexOf("public static int registerAllProjects");
         assertTrue(from >= 0 && to > from);
         String pass = src.substring(from, to);
@@ -396,10 +396,12 @@ public class BulkV152Test {
         String src = findSource(MORE_SETTINGS);
         assertNotNull(src);
         // family rows body me lagti hain (v154: sequence/alag ki
-        // jagah autoScan + waitTime)
+        // jagah autoScan + waitTime; v161: autoScan gaya,
+        // Gallery Scan apni galleryScanRow me baqi)
         assertTrue(src.contains("body.addView(runViewRow());"));
         assertTrue(src.contains("body.addView(showpieceEditRow());"));
-        assertTrue(src.contains("body.addView(autoScanRow());"));
+        assertFalse(src.contains("body.addView(autoScanRow());"));
+        assertTrue(src.contains("body.addView(galleryScanRow());"));
         assertTrue(src.contains("body.addView(waitTimeRow());"));
         assertFalse(src.contains("body.addView(sequenceFixRow());"));
         assertFalse(src.contains("body.addView(alagSecondRow());"));
@@ -407,8 +409,8 @@ public class BulkV152Test {
         assertTrue(src.contains("BulkRunSettings.setShowpieceName"));
         assertTrue(src.contains("BulkRunSettings.setShowpieceLoading"));
         assertTrue(src.contains("BulkRunSettings.setShowpieceDone"));
-        // nayi settings apni apni jagah par
-        assertTrue(src.contains("BulkMediaRegister.setAutoScanEnabled"));
+        // settings apni apni jagah par (v161: Auto Scan setter gaya)
+        assertFalse(src.contains("BulkMediaRegister.setAutoScanEnabled"));
         assertTrue(src.contains("BulkMediaRegister.setWaitSeconds"));
     }
 
@@ -428,10 +430,10 @@ public class BulkV152Test {
     public void versionIs152() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 159"));
+        assertTrue(gradle.contains("versionCode 161"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v159"));
+        assertTrue(dash.contains("Termux Mod v161"));
         assertFalse(dash.contains("Termux Mod v151"));
     }
 }

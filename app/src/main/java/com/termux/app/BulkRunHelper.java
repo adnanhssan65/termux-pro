@@ -1396,12 +1396,9 @@ public final class BulkRunHelper {
             }
             BulkLog.setStatus(null);
             BulkLog.add(doneMsg);
-            // v154: run ke baad sirf gallery registration —
-            // Pairs ki nayi files ek dafa scan (mirror band hai;
-            // copies runner khud Pairs me deta hai). Background
-            // thread par, run ki completion is par nahi rukti
-            final int mirrorProject = p.number;
-            new Thread(() -> BulkMediaRegister.registerProject(a, mirrorProject)).start();
+            // v161: run ke baad ki AUTOMATIC gallery registration
+            // khatam (Auto Scan option hi owner ne hata di) —
+            // registration sirf manual Gallery Scan se hoti hai.
             final int fExit = exit;
             a.runOnUiThread(() -> {
                 if (!shown.isShowing()) return;

@@ -93,13 +93,8 @@ public class BulkDashboardActivity extends Activity {
         // (owner ka hukm — password ab 0000); flag lag jane ke
         // baad ye call hamesha no-op hai
         BulkPanelSettings.applyPasswordMigrationV158(this);
-        // v149 revision: Scan Waqfa marker (TermuxMod/.scan_waqfa)
-        // har app start par saved setting se taaza — runners ko
-        // hamesha mojooda halat mile. Best-effort, kabhi crash nahi.
-        BulkScanWaqfa.syncMarker(this);
-        // v155: Time Mode marker (TermuxMod/.time_mode) bhi har
-        // app start par saved setting se taaza
-        BulkTimeMode.syncMarker(this);
+        // v161: Scan Waqfa / Time Mode khatam (owner ka hukm) —
+        // .scan_waqfa / .time_mode markers ab app kahin nahi likhta.
         setTitle(BulkPanelSettings.appName(this));
 
         if (!BulkMockupSetup.isSetupDone()) {
@@ -1211,7 +1206,7 @@ public class BulkDashboardActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView version = new TextView(this);
-        version.setText("Termux Mod v159");
+        version.setText("Termux Mod v161");
         version.setTextSize(11);
         version.setTextColor(BulkTheme.textMuted(this));
         footer.addView(version, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

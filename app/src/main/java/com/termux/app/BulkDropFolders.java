@@ -640,9 +640,10 @@ public final class BulkDropFolders {
 
     /**
      * Ek pass: folder check + preview videos (sirf mojooda
-     * folders me), phir fetch + registration. Dashboard / Add /
+     * folders me), phir fetch. Dashboard / Add /
      * Projects ke khulne par background thread se chalaya
-     * jata hai.
+     * jata hai. (v161: registration is pass me nahi — sirf
+     * manual Gallery Scan se hoti hai.)
      * v155 LIFECYCLE (owner ka naya final rule — v136/v138 wala
      * "delete kiya folder wapas nahi banta" usool khatam):
      * AUTO RECREATE DEFAULT hai — jahan folder chahiye wahan
@@ -669,11 +670,9 @@ public final class BulkDropFolders {
             ensurePreviewVideos(ctx, known);
         }
         int fetched = fetchAll(ctx, known);
-        // v154: output mirror BAND — runners apni gallery copies
-        // khud Pairs folder me dete hain. Ab har pass me sirf
-        // PLAIN REGISTRATION hota hai (BulkMediaRegister: Pairs
-        // ki sirf nayi files, Auto Scan switch ke neeche).
-        BulkMediaRegister.registerAllProjects(ctx, known, false);
+        // v161: syncNow me AUTOMATIC registration khatam (Auto
+        // Scan option hi owner ne hata di) — registration sirf
+        // manual Gallery Scan (galleryScanNow) se hoti hai.
         return fetched;
     }
 
@@ -683,12 +682,12 @@ public final class BulkDropFolders {
      * v154 — More Settings ke "Gallery Scan" button ka ek-dafa
      * ka manual pass: tamam known projects ki Pairs files jo
      * abhi register nahi huin, ek dafa register ho jati hain.
-     * Auto Scan OFF ho tab bhi chalta hai (yehi is ka maqsad
-     * hai). Caller background thread par bulaye.
+     * v161 se yehi EK wahid registration rasta hai (automatic
+     * Auto Scan khatam). Caller background thread par bulaye.
      * @return register hui kul files
      */
     public static int galleryScanNow(Context ctx) {
         if (ctx == null) return 0;
-        return BulkMediaRegister.registerAllProjects(ctx, knownNumbers(), true);
+        return BulkMediaRegister.registerAllProjects(ctx, knownNumbers());
     }
 }
