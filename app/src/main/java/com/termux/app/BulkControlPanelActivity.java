@@ -3,6 +3,7 @@ package com.termux.app;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -939,17 +940,23 @@ public class BulkControlPanelActivity extends Activity {
     // ------------------------------------------------------------ launcher name & icon
 
     private String launcherLabel(String id) {
+        if (BulkPanelSettings.ICON_WALLFRAME.equals(id)) return S(BulkStrings.CP_ICON_WALLFRAME);
+        if (BulkPanelSettings.ICON_MOCKSTUDIO.equals(id)) return S(BulkStrings.CP_ICON_MOCKSTUDIO);
+        if (BulkPanelSettings.ICON_FRAMELAB.equals(id)) return S(BulkStrings.CP_ICON_FRAMELAB);
         if (BulkPanelSettings.ICON_TILE.equals(id)) return S(BulkStrings.CP_ICON_TILE);
-        if (BulkPanelSettings.ICON_GLYPH.equals(id)) return S(BulkStrings.CP_ICON_GLYPH);
-        if (BulkPanelSettings.ICON_LIGHT.equals(id)) return S(BulkStrings.CP_ICON_LIGHT);
-        return S(BulkStrings.CP_ICON_PRO);
+        if (BulkPanelSettings.ICON_PRO.equals(id)) return S(BulkStrings.CP_ICON_PRO);
+        if (BulkPanelSettings.ICON_MEHAR.equals(id)) return S(BulkStrings.CP_ICON_MEHAR);
+        return S(BulkStrings.CP_ICON_ADNANX);
     }
 
     private static int launcherIconRes(String id) {
+        if (BulkPanelSettings.ICON_WALLFRAME.equals(id)) return R.mipmap.ic_launcher_wallframe;
+        if (BulkPanelSettings.ICON_MOCKSTUDIO.equals(id)) return R.mipmap.ic_launcher_mockstudio;
+        if (BulkPanelSettings.ICON_FRAMELAB.equals(id)) return R.mipmap.ic_launcher_framelab;
         if (BulkPanelSettings.ICON_TILE.equals(id)) return R.mipmap.ic_launcher;
-        if (BulkPanelSettings.ICON_GLYPH.equals(id)) return R.mipmap.ic_launcher_glyph;
-        if (BulkPanelSettings.ICON_LIGHT.equals(id)) return R.mipmap.ic_launcher_light;
-        return R.mipmap.ic_launcher_pro;
+        if (BulkPanelSettings.ICON_PRO.equals(id)) return R.mipmap.ic_launcher_pro;
+        if (BulkPanelSettings.ICON_MEHAR.equals(id)) return R.mipmap.ic_launcher_mehar;
+        return R.mipmap.ic_launcher_adnanx;
     }
 
     private void showLauncherPopup() {
@@ -999,13 +1006,18 @@ public class BulkControlPanelActivity extends Activity {
         BulkTheme.showPanelDialog(this, panel);
     }
 
-    /** Chuna hua alias ENABLED, baqi teen DISABLED (label + icon usi ka). */
+    /** Chuna hua alias ENABLED, baqi sab DISABLED (label + icon usi ka). */
     public static void applyIconAliases(Activity a, String iconId) {
+        applyIconAliases((Context) a, iconId);
+    }
+
+    /** Context wala roop — update receiver bhi yahi istemal karta hai. */
+    public static void applyIconAliases(Context ctx, String iconId) {
         try {
-            PackageManager pm = a.getPackageManager();
+            PackageManager pm = ctx.getPackageManager();
             int chosen = BulkPanelSettings.iconIndex(iconId);
             for (int i = 0; i < BulkPanelSettings.ICON_ALIASES.length; i++) {
-                ComponentName comp = new ComponentName(a, BulkPanelSettings.ICON_ALIASES[i]);
+                ComponentName comp = new ComponentName(ctx, BulkPanelSettings.ICON_ALIASES[i]);
                 pm.setComponentEnabledSetting(comp,
                     i == chosen
                         ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED

@@ -249,14 +249,65 @@
             android:label="Check for updates" />
 
         <!-- v124: Dashboard hi app ka front door hai (LAUNCHER) -->
-        <!-- v135: LAUNCHER entry ab 4 activity-alias presets me hai
+        <!-- v135: LAUNCHER entry activity-alias presets me hai
              (Control Panel -> Launcher Name & Icon). Har alias apna
              label + icon rakhta hai; DEFAULT enabled = Termux Mod (v139).
-             Dashboard activity khud bina intent-filter ke rehti hai. -->
+             Dashboard activity khud bina intent-filter ke rehti hai.
+             v163: presets ab 7 hain — har ek ke sath owner ka apna
+             asal logo (Wall Frame, Mock Studio, FrameLab, Termux Mod,
+             Termux Pro, Mehar Design, Adnan x Designs). Purane
+             Bulk Mockup / Mockup Studio aliases khatam; un ke
+             selected installs ko BulkIconReconcileReceiver update
+             ke baad Termux Mod par le ata hai. -->
         <activity
             android:name=".app.BulkDashboardActivity"
             android:exported="true"
             android:label="@string/application_name" />
+
+        <activity-alias
+            android:name=".app.BulkIconWallFrame"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_wallframe"
+            android:roundIcon="@mipmap/ic_launcher_wallframe_round"
+            android:label="@string/launcher_name_wall_frame"
+            android:targetActivity=".app.BulkDashboardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.BulkIconMockStudio"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mockstudio"
+            android:roundIcon="@mipmap/ic_launcher_mockstudio_round"
+            android:label="@string/launcher_name_mock_studio"
+            android:targetActivity=".app.BulkDashboardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.BulkIconFrameLab"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_framelab"
+            android:roundIcon="@mipmap/ic_launcher_framelab_round"
+            android:label="@string/launcher_name_framelab"
+            android:targetActivity=".app.BulkDashboardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity-alias
             android:name=".app.BulkIconTermuxMod"
@@ -265,36 +316,6 @@
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/launcher_name_termux_mod"
-            android:targetActivity=".app.BulkDashboardActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".app.BulkIconBulkMockup"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_glyph"
-            android:roundIcon="@mipmap/ic_launcher_glyph_round"
-            android:label="@string/launcher_name_bulk_mockup"
-            android:targetActivity=".app.BulkDashboardActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".app.BulkIconMockupStudio"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_light"
-            android:roundIcon="@mipmap/ic_launcher_light_round"
-            android:label="@string/launcher_name_mockup_studio"
             android:targetActivity=".app.BulkDashboardActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -317,6 +338,46 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <activity-alias
+            android:name=".app.BulkIconMeharDesign"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mehar"
+            android:roundIcon="@mipmap/ic_launcher_mehar_round"
+            android:label="@string/launcher_name_mehar_design"
+            android:targetActivity=".app.BulkDashboardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.BulkIconAdnanXDesigns"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_adnanx"
+            android:roundIcon="@mipmap/ic_launcher_adnanx_round"
+            android:label="@string/launcher_name_adnan_x_designs"
+            android:targetActivity=".app.BulkDashboardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- v163: update ke baad launcher aliases ki khud-kar
+             durustagi (purani removed selection -> Termux Mod) -->
+        <receiver
+            android:name=".app.BulkIconReconcileReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- v135: Control Panel (password gate andar khud hai) -->
         <activity

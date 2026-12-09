@@ -273,12 +273,19 @@ public final class BulkPanelSettings {
 
     // ------------------------------------------------------------ launcher icon (pure)
 
-    public static final String ICON_TILE = "tile";   // Termux Mod — full tile (v139: DEFAULT)
-    public static final String ICON_GLYPH = "glyph"; // Bulk Mockup — glyph on navy
-    public static final String ICON_LIGHT = "light"; // Mockup Studio — light
-    public static final String ICON_PRO = "pro";     // Termux Pro — glyph+glow
+    // v163: popup ke 7 presets — har ek ka apna asal logo. Order =
+    // popup ki order (Wall Frame, Mock Studio, FrameLab, Termux Mod,
+    // Termux Pro, Mehar Design, Adnan x Designs).
+    public static final String ICON_WALLFRAME = "wallframe"; // Wall Frame
+    public static final String ICON_MOCKSTUDIO = "mockstudio"; // Mock Studio
+    public static final String ICON_FRAMELAB = "framelab";   // FrameLab
+    public static final String ICON_TILE = "tile";   // Termux Mod — gear logo (v139: DEFAULT)
+    public static final String ICON_PRO = "pro";     // Termux Pro — crown logo
+    public static final String ICON_MEHAR = "mehar"; // Mehar Design
+    public static final String ICON_ADNANX = "adnanx"; // Adnan x Designs
     public static final List<String> ICON_IDS = Arrays.asList(
-        ICON_TILE, ICON_GLYPH, ICON_LIGHT, ICON_PRO);
+        ICON_WALLFRAME, ICON_MOCKSTUDIO, ICON_FRAMELAB, ICON_TILE,
+        ICON_PRO, ICON_MEHAR, ICON_ADNANX);
     public static final String DEFAULT_ICON = ICON_TILE;
 
     /**
@@ -296,12 +303,22 @@ public final class BulkPanelSettings {
         return explicit ? sanitizeIconId(stored) : DEFAULT_ICON;
     }
 
-    /** Har icon id ki activity-alias class (manifest se match lazmi). */
+    /**
+     * Har icon id ki activity-alias class (manifest se match lazmi,
+     * ICON_IDS wali hi order). v163: purane "glyph" (Bulk Mockup) or
+     * "light" (Mockup Studio) presets khatam — un ki stored value
+     * sanitizeIconId se khud DEFAULT_ICON (Termux Mod) ban jati hai,
+     * or update ke baad BulkIconReconcileReceiver aliases bhi usi
+     * par laga deta hai (koi missing-icon state nahi).
+     */
     public static final String[] ICON_ALIASES = {
+        "com.termux.app.BulkIconWallFrame",
+        "com.termux.app.BulkIconMockStudio",
+        "com.termux.app.BulkIconFrameLab",
         "com.termux.app.BulkIconTermuxMod",
-        "com.termux.app.BulkIconBulkMockup",
-        "com.termux.app.BulkIconMockupStudio",
         "com.termux.app.BulkIconTermuxPro",
+        "com.termux.app.BulkIconMeharDesign",
+        "com.termux.app.BulkIconAdnanXDesigns",
     };
 
     public static String sanitizeIconId(String id) {

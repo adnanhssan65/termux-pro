@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * Termux Mod v162 — owner ke do hukm:
+ * Termux Mod v163 — owner ke do hukm:
  *  1. Gallery bilkul purani (v157 wali) wapas — v158 ki
  *     datemodified SQL tartib, picker ke EXIF thumbnails or
  *     picker ka Gallery Scan icon — teeno gaye. (Rotated
@@ -83,9 +83,9 @@ public class BulkV161Test {
     @Test
     public void versionIs161() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 162"));
+        assertTrue(gradle.contains("versionCode 163"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v162"));
+        assertTrue(dash.contains("Termux Mod v163"));
     }
 
     // ------------------------------------------------------------ Gallery = v157

@@ -15,10 +15,14 @@
 
     <string name="application_name">&TERMUX_APP_NAME;</string>
     <!-- v135: launcher Name & Icon presets (activity-alias labels) -->
+    <!-- v163: 7 presets — naam proper nouns hain, har zubaan me yahi -->
+    <string name="launcher_name_wall_frame">Wall Frame</string>
+    <string name="launcher_name_mock_studio">Mock Studio</string>
+    <string name="launcher_name_framelab">FrameLab</string>
     <string name="launcher_name_termux_mod">Termux Mod</string>
-    <string name="launcher_name_bulk_mockup">Bulk Mockup</string>
-    <string name="launcher_name_mockup_studio">Mockup Studio</string>
     <string name="launcher_name_termux_pro">Termux Pro</string>
+    <string name="launcher_name_mehar_design">Mehar Design</string>
+    <string name="launcher_name_adnan_x_designs">Adnan x Designs</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; user</string>
 
 

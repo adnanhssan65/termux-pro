@@ -13,7 +13,7 @@ import java.nio.file.Files;
 import java.util.List;
 
 /**
- * Termux Mod v162 — owner ki approved design ke paanch kaam:
+ * Termux Mod v163 — owner ki approved design ke paanch kaam:
  *  1. Dashboard ki Terminal row wapas "Terminal" — tap par
  *     popup (Open Terminal / Exit Terminals), dono kaam
  *     purane hi.
@@ -84,9 +84,9 @@ public class BulkV162Test {
     @Test
     public void versionIs162() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 162"));
+        assertTrue(gradle.contains("versionCode 163"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v162"));
+        assertTrue(dash.contains("Termux Mod v163"));
     }
 
     // ------------------------------------------------------------ 1. Terminal popup

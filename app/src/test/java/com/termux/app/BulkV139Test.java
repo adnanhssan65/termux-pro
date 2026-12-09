@@ -122,20 +122,23 @@ public class BulkV139Test {
     @Test
     public void effectiveIconPreservesExplicitChoice() {
         assertEquals("pro", BulkPanelSettings.effectiveIconId("pro", true));
-        assertEquals("glyph", BulkPanelSettings.effectiveIconId("glyph", true));
-        assertEquals("light", BulkPanelSettings.effectiveIconId("light", true));
         assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", true));
+        // v163: "glyph"/"light" presets khatam — explicit purani
+        // selection bhi sanitize hokar Termux Mod par girti hai
+        assertEquals("tile", BulkPanelSettings.effectiveIconId("glyph", true));
+        assertEquals("tile", BulkPanelSettings.effectiveIconId("light", true));
         // Explicit ho lekin value kharab ho to sanitize -> default
         assertEquals("tile", BulkPanelSettings.effectiveIconId("bogus", true));
     }
 
     @Test
     public void termuxModAliasIsFirstInTable() {
-        // Manifest: BulkIconTermuxMod enabled=true (default) — table ka
-        // pehla alias wahi hai or iconIndex tile ko usi par le jata hai
-        assertEquals("com.termux.app.BulkIconTermuxMod", BulkPanelSettings.ICON_ALIASES[0]);
-        assertEquals(0, BulkPanelSettings.iconIndex("tile"));
-        assertEquals(3, BulkPanelSettings.iconIndex("pro"));
+        // v163: table popup order me hai — Termux Mod (manifest me
+        // enabled=true wala DEFAULT alias) ab index 3 par hai, or
+        // iconIndex tile ko usi par le jata hai
+        assertEquals("com.termux.app.BulkIconTermuxMod", BulkPanelSettings.ICON_ALIASES[3]);
+        assertEquals(3, BulkPanelSettings.iconIndex("tile"));
+        assertEquals(4, BulkPanelSettings.iconIndex("pro"));
     }
 
     // ------------------------------------------------------------ (3) console style — v140 REVERT

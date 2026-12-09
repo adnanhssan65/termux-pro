@@ -396,10 +396,10 @@ public class BulkV153Test {
     public void versionIs153() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 162"));
+        assertTrue(gradle.contains("versionCode 163"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v162"));
+        assertTrue(dash.contains("Termux Mod v163"));
         assertFalse(dash.contains("Termux Mod v153"));
     }
 }
