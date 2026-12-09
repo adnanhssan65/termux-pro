@@ -7,14 +7,11 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
-
-import javax.imageio.ImageIO;
 
 /**
  * Termux Mod v163 — Launcher identity wali tabdeeliyan:
@@ -412,9 +409,9 @@ public class BulkV163Test {
 
     /**
      * Har bundled project (1..24) ki preview asset maujood, sahi
-     * path par referenced, or asal decodable JPEG ho — koi project
-     * bina preview ke na rahe. (APK taraf CI ka asset check bhi
-     * yahi verify karta hai.)
+     * path par referenced, or asal JPEG (SOI/EOI + asal dimensions)
+     * ho — koi project bina preview ke na rahe. (APK taraf CI ka
+     * asset check bhi yahi verify karta hai.)
      */
     @Test
     public void everyBundledProjectHasDecodablePreviewAsset() throws Exception {
@@ -428,12 +425,47 @@ public class BulkV163Test {
             assertNotNull("preview asset missing: p" + n + ".jpg", f);
             assertTrue("preview asset bohat chhoti: p" + n + ".jpg",
                 f.length() >= 10000);
-            BufferedImage img = ImageIO.read(f);
-            assertNotNull("preview asset decode nahi hoti: p" + n + ".jpg", img);
+            // Asal JPEG ki structural parakh (SOI/EOI + SOF dimensions) —
+            // Android unit-test classpath par java.awt/javax.imageio
+            // nahi hote, is liye byte-level check (CI bhi yehi karti hai).
+            byte[] data = Files.readAllBytes(f.toPath());
+            int[] dims = jpegDimensions(data);
+            assertNotNull("preview asset asal JPEG nahi: p" + n + ".jpg", dims);
             assertTrue("preview asset khaali: p" + n + ".jpg",
-                img.getWidth() > 0 && img.getHeight() > 0);
+                dims[0] > 0 && dims[1] > 0);
         }
         assertFalse(BulkPreviewSource.hasBundledRange(25));
+    }
+
+    /**
+     * JPEG bytes se (width, height) — SOI (FFD8) se shuru, EOI
+     * (FFD9) par khatam, beech me SOF0/SOF2 segment se asal
+     * dimensions. Kharab ho to null.
+     */
+    private static int[] jpegDimensions(byte[] d) {
+        if (d == null || d.length < 4) return null;
+        if ((d[0] & 0xFF) != 0xFF || (d[1] & 0xFF) != 0xD8) return null;
+        if ((d[d.length - 2] & 0xFF) != 0xFF
+            || (d[d.length - 1] & 0xFF) != 0xD9) return null;
+        int i = 2;
+        while (i + 9 < d.length) {
+            if ((d[i] & 0xFF) != 0xFF) return null;
+            int marker = d[i + 1] & 0xFF;
+            if (marker == 0xC0 || marker == 0xC2) {
+                int h = ((d[i + 5] & 0xFF) << 8) | (d[i + 6] & 0xFF);
+                int w = ((d[i + 7] & 0xFF) << 8) | (d[i + 8] & 0xFF);
+                return new int[]{w, h};
+            }
+            if (marker == 0xD8 || marker == 0x01
+                || (marker >= 0xD0 && marker <= 0xD9)) {
+                i += 2;
+                continue;
+            }
+            int len = ((d[i + 2] & 0xFF) << 8) | (d[i + 3] & 0xFF);
+            if (len < 2) return null;
+            i += 2 + len;
+        }
+        return null;
     }
 
     /** REAL decode fail ho to BUNDLED par giro — placeholder dead-end khatam. */
