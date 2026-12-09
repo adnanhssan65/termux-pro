@@ -5,11 +5,14 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * v163: app update ke foran baad (MY_PACKAGE_REPLACED) do kaam:
+ * v163: app update ke foran baad (MY_PACKAGE_REPLACED) teen kaam:
  *  1. One-time migration — selection Wall Frame par reset (owner
  *     ka hukm: app ka chehra ab Wall Frame hai; flag lagne ke
  *     baad dobara kabhi reset nahi hoti).
  *  2. Launcher aliases ko mojooda selection par dobara lagana.
+ *  3. One-time preview safai — bundled projects (1..24) ki
+ *     template-bani saved previews delete (flag-guarded), taake
+ *     har project ki asal preview dikhe.
  *
  * (2) ki zaroorat is liye bhi hai: v163 me purane "glyph"
  * (Bulk Mockup) or "light" (Mockup Studio) aliases manifest se
@@ -30,5 +33,10 @@ public class BulkIconReconcileReceiver extends BroadcastReceiver {
         BulkPanelSettings.applyV163IconMigration(context);
         BulkControlPanelActivity.applyIconAliases(context,
             BulkPanelSettings.iconChoice(context));
+        if (BulkPanelSettings.shouldRunV163PreviewCleanup(
+                BulkPanelSettings.v163PreviewCleanupDone(context))) {
+            BulkPreviewUi.clearSavedPreviewsForBundled(context);
+            BulkPanelSettings.markV163PreviewCleanupDone(context);
+        }
     }
 }

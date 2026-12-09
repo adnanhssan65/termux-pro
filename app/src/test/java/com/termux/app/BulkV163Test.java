@@ -7,11 +7,14 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 
 /**
  * Termux Mod v163 — Launcher identity wali tabdeeliyan:
@@ -35,6 +38,15 @@ import java.util.List;
  *     selection se bante hain (naam ka wahid source
  *     BulkStrings.iconNameKey). Slogan, footer credit, themes
  *     or baqi screens bilkul waisi hi.
+ *  4. Previews (owner addition #2): har bundled project 1..24
+ *     ki preview lazmi dikhe. Asal wajah: install par ZIP ke raw
+ *     template (P1/P3/P4/P6/P7/P11/P12/P13/P21 ke khaali frame)
+ *     se bani saved preview asal preview par hamesha haavi thi,
+ *     or REAL decode fail par BUNDLED fallback list me hi nahi
+ *     tha. Fix: template-seed bundled range me band, loadOrder
+ *     me REAL ke baad BUNDLED fallback, upgrade par one-time
+ *     saved-preview safai. Har project ki preview asset ki
+ *     maujoodgi + decode is test me assert hoti hai.
  * Baqi sab v162 wala hi hai.
  */
 public class BulkV163Test {
@@ -391,5 +403,80 @@ public class BulkV163Test {
         assertFalse(ids.contains("light"));
         assertTrue(ps.contains("ICON_WALLFRAME"));
         assertTrue(ps.contains("ICON_ADNANX"));
+    }
+
+    // ------------------------------------------------ v163: previews (owner addition #2)
+
+    private static final String PREVIEW_UI =
+        "app/src/main/java/com/termux/app/BulkPreviewUi.java";
+
+    /**
+     * Har bundled project (1..24) ki preview asset maujood, sahi
+     * path par referenced, or asal decodable JPEG ho — koi project
+     * bina preview ke na rahe. (APK taraf CI ka asset check bhi
+     * yahi verify karta hai.)
+     */
+    @Test
+    public void everyBundledProjectHasDecodablePreviewAsset() throws Exception {
+        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        for (int n = 1; n <= 24; n++) {
+            assertTrue("bundled range me nahi: " + n,
+                BulkPreviewSource.hasBundledRange(n));
+            assertEquals("bulk/previews/p" + n + ".jpg",
+                BulkPreviewSource.bundledAssetPath(n));
+            File f = findFile("app/src/main/assets/bulk/previews/p" + n + ".jpg");
+            assertNotNull("preview asset missing: p" + n + ".jpg", f);
+            assertTrue("preview asset bohat chhoti: p" + n + ".jpg",
+                f.length() >= 10000);
+            BufferedImage img = ImageIO.read(f);
+            assertNotNull("preview asset decode nahi hoti: p" + n + ".jpg", img);
+            assertTrue("preview asset khaali: p" + n + ".jpg",
+                img.getWidth() > 0 && img.getHeight() > 0);
+        }
+        assertFalse(BulkPreviewSource.hasBundledRange(25));
+    }
+
+    /** REAL decode fail ho to BUNDLED par giro — placeholder dead-end khatam. */
+    @Test
+    public void loadOrderFallsBackToBundledAfterReal() {
+        List<Integer> order = BulkPreviewSource.loadOrder(false,
+            new BulkPreviewSource.Choice(BulkPreviewSource.KIND_REAL, "9.jpg"),
+            true);
+        assertEquals(Arrays.asList(BulkPreviewSource.KIND_REAL,
+            BulkPreviewSource.KIND_BUNDLED,
+            BulkPreviewSource.KIND_PLACEHOLDER), order);
+    }
+
+    /**
+     * Template-seed guard: bundled projects ki saved preview ZIP
+     * ke raw template (khaali frame) se kabhi na bane; purani
+     * template-bani saved previews ki one-time safai wired ho.
+     */
+    @Test
+    public void templateSeedNeverShadowsBundledPreview() throws Exception {
+        String ui = findSource(PREVIEW_UI);
+        assertNotNull(ui);
+        int seedAt = ui.indexOf("ensureSavedPreviewFromTemplate");
+        assertTrue(seedAt >= 0);
+        String seedBody = ui.substring(seedAt,
+            Math.min(ui.length(), seedAt + 1600));
+        assertTrue("template seed par bundled guard missing",
+            seedBody.contains("hasBundledRange"));
+        assertTrue(ui.contains("clearSavedPreviewsForBundled"));
+        String ps = findSource(PANEL_SETTINGS);
+        assertNotNull(ps);
+        assertTrue(ps.contains("KEY_PREVIEW_V163_CLEANUP"));
+        assertTrue(ps.contains("shouldRunV163PreviewCleanup"));
+        String receiver = findSource(RECEIVER);
+        assertNotNull(receiver);
+        assertTrue(receiver.contains("clearSavedPreviewsForBundled"));
+        assertTrue(receiver.contains("markV163PreviewCleanupDone"));
+    }
+
+    /** Preview safai sirf ek dafa: flag lag jaye to dobara kabhi nahi. */
+    @Test
+    public void v163PreviewCleanupRunsOnceOnly() {
+        assertTrue(BulkPanelSettings.shouldRunV163PreviewCleanup(false));
+        assertFalse(BulkPanelSettings.shouldRunV163PreviewCleanup(true));
     }
 }

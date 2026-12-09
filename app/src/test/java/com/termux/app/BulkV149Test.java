@@ -367,13 +367,20 @@ public class BulkV149Test {
 
     @Test
     public void loadOrderSavedFirstThenLive() {
+        // v163: bundled dastiyab ho to REAL ke baad BUNDLED bhi
+        // fallback me rehta hai (decode fail par wahi dikhta hai).
         List<Integer> withReal = BulkPreviewSource.loadOrder(true,
-            choice(BulkPreviewSource.KIND_REAL, "9.jpg"));
+            choice(BulkPreviewSource.KIND_REAL, "9.jpg"), true);
+        assertEquals(Arrays.asList(BulkPreviewSource.KIND_SAVED,
+            BulkPreviewSource.KIND_REAL, BulkPreviewSource.KIND_BUNDLED,
+            BulkPreviewSource.KIND_PLACEHOLDER), withReal);
+        List<Integer> withRealNoBundled = BulkPreviewSource.loadOrder(true,
+            choice(BulkPreviewSource.KIND_REAL, "9.jpg"), false);
         assertEquals(Arrays.asList(BulkPreviewSource.KIND_SAVED,
             BulkPreviewSource.KIND_REAL, BulkPreviewSource.KIND_PLACEHOLDER),
-            withReal);
+            withRealNoBundled);
         List<Integer> withBundled = BulkPreviewSource.loadOrder(true,
-            choice(BulkPreviewSource.KIND_BUNDLED, null));
+            choice(BulkPreviewSource.KIND_BUNDLED, null), true);
         assertEquals(Arrays.asList(BulkPreviewSource.KIND_SAVED,
             BulkPreviewSource.KIND_BUNDLED, BulkPreviewSource.KIND_PLACEHOLDER),
             withBundled);
@@ -382,16 +389,21 @@ public class BulkV149Test {
     @Test
     public void loadOrderWithoutSavedMatchesOldChain() {
         assertEquals(Arrays.asList(BulkPreviewSource.KIND_REAL,
+                BulkPreviewSource.KIND_BUNDLED,
                 BulkPreviewSource.KIND_PLACEHOLDER),
             BulkPreviewSource.loadOrder(false,
-                choice(BulkPreviewSource.KIND_REAL, "9.jpg")));
+                choice(BulkPreviewSource.KIND_REAL, "9.jpg"), true));
+        assertEquals(Arrays.asList(BulkPreviewSource.KIND_REAL,
+                BulkPreviewSource.KIND_PLACEHOLDER),
+            BulkPreviewSource.loadOrder(false,
+                choice(BulkPreviewSource.KIND_REAL, "9.jpg"), false));
         assertEquals(Arrays.asList(BulkPreviewSource.KIND_PLACEHOLDER),
             BulkPreviewSource.loadOrder(false,
-                choice(BulkPreviewSource.KIND_PLACEHOLDER, null)));
+                choice(BulkPreviewSource.KIND_PLACEHOLDER, null), false));
         assertEquals(Arrays.asList(BulkPreviewSource.KIND_SAVED,
                 BulkPreviewSource.KIND_PLACEHOLDER),
             BulkPreviewSource.loadOrder(true,
-                choice(BulkPreviewSource.KIND_PLACEHOLDER, null)));
+                choice(BulkPreviewSource.KIND_PLACEHOLDER, null), false));
     }
 
     @Test

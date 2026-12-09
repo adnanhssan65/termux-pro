@@ -309,6 +309,15 @@ public final class BulkPanelSettings {
      */
     public static final String KEY_ICON_V163_RESET = "panel_icon_v163_reset";
 
+    /**
+     * v163 one-time preview safai ka flag: upgrade par bundled
+     * projects (1..24) ki template-bani saved previews delete
+     * hoti hain (BulkPreviewUi.clearSavedPreviewsForBundled) taake
+     * har project ki asal preview dikhe. Ek dafa ke baad dobara
+     * kabhi nahi chalti.
+     */
+    public static final String KEY_PREVIEW_V163_CLEANUP = "panel_preview_v163_cleanup";
+
     /** Asal lagu icon: explicit choice ho to wahi, warna factory default. */
     public static String effectiveIconId(String stored, boolean explicit) {
         return explicit ? sanitizeIconId(stored) : DEFAULT_ICON;
@@ -422,6 +431,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, KEY_ICON, 's', DEFAULT_ICON));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_EXPLICIT, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V163_RESET, 'b', "false"));
+        REGISTRY.add(new Entry(PREFS, KEY_PREVIEW_V163_CLEANUP, 'b', "false"));
         // bulk_gallery — scroll button (BulkScrollSettings ki key)
         REGISTRY.add(new Entry(GALLERY_PREFS, "scroll_button_show", 'b', "true"));
         // bulk_duplicates — TTL (BulkDuplicatesStore ki key)
@@ -819,6 +829,27 @@ public final class BulkPanelSettings {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** v163 preview safai chalani hai ya nahi (pure): sirf tab jab pehle na hui ho. */
+    public static boolean shouldRunV163PreviewCleanup(boolean done) {
+        return !done;
+    }
+
+    /** Preview safai ho chuki hai ya nahi (flag). */
+    public static boolean v163PreviewCleanupDone(Context c) {
+        try {
+            return prefs(c).getBoolean(KEY_PREVIEW_V163_CLEANUP, false);
+        } catch (Exception e) {
+            return true; // parh na sake to safai dobara chalane ka risk nahi
+        }
+    }
+
+    /** Preview safai ka flag laga do (dobara kabhi nahi chalegi). */
+    public static void markV163PreviewCleanupDone(Context c) {
+        try {
+            prefs(c).edit().putBoolean(KEY_PREVIEW_V163_CLEANUP, true).apply();
+        } catch (Exception ignored) {}
     }
 
     public static float logoZoom(Context c) {

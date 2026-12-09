@@ -297,11 +297,16 @@ jobs:
               assert bi.file_size > 10000, "FAIL: bundled zip ghair-mamooli chhota hai: %s" % entry
           print("BUNDLED PROJECTS CHECK OK (24)")
           # v132: bundled frame previews — tamam (p1..p24.jpg) andar hon
+          # v163: har preview asal JPEG bhi ho (SOI/EOI markers) — khaali
+          # ya kharab file APK me ho to project bina preview reh jata hai
           for pn in range(1, 25):
               entry = "assets/bulk/previews/p%d.jpg" % pn
               assert entry in names, "FAIL: bundled preview APK me nahi: %s" % entry
               pi = z.getinfo(entry)
               assert pi.file_size > 10000, "FAIL: bundled preview ghair-mamooli chhota hai: %s" % entry
+              data = z.read(entry)
+              assert data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9", \
+                  "FAIL: bundled preview asal JPEG nahi hai: %s" % entry
           print("BUNDLED PREVIEWS CHECK OK (24)")
           print("ASSET CHECK OK")
           PYEOF

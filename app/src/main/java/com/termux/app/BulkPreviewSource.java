@@ -129,12 +129,25 @@ public final class BulkPreviewSource {
      * PLACEHOLDER hamesha aakhir me (caller us par null lata
      * hai). Decode fail par caller is list ki agli kind par
      * girta hai — koi step dead-end nahi.
+     *
+     * v163 fix: REAL chuna gaya ho or bundled preview bhi
+     * dastiyab ho to BUNDLED, REAL ke foran baad bhi list me
+     * rehta hai. Pehle REAL ke baad seedha PLACEHOLDER tha —
+     * asal mockup kisi wajah se decode na ho (kharab/bohat
+     * bari file) to bundled preview hone ke bawajood project
+     * ki DP khaali (placeholder) reh jati thi; owner ki report
+     * "kuch projects par preview nahi" ki ek wajah yehi thi.
      */
-    public static List<Integer> loadOrder(boolean savedExists, Choice choice) {
+    public static List<Integer> loadOrder(boolean savedExists, Choice choice,
+                                          boolean bundledAvailable) {
         List<Integer> out = new ArrayList<>();
         if (savedExists) out.add(KIND_SAVED);
-        if (choice != null && choice.kind == KIND_REAL) out.add(KIND_REAL);
-        else if (choice != null && choice.kind == KIND_BUNDLED) out.add(KIND_BUNDLED);
+        if (choice != null && choice.kind == KIND_REAL) {
+            out.add(KIND_REAL);
+            if (bundledAvailable) out.add(KIND_BUNDLED);
+        } else if (choice != null && choice.kind == KIND_BUNDLED) {
+            out.add(KIND_BUNDLED);
+        }
         out.add(KIND_PLACEHOLDER);
         return out;
     }

@@ -143,6 +143,16 @@ public final class BulkPreviewUi {
         try {
             if (c == null || number <= 0
                 || projectDir == null || !projectDir.isDirectory()) return;
+            // v163 fix: bundled projects (1..24) ke paas asal runner
+            // output se bani bundled preview pehle se hai. Un ke ZIP
+            // ke andar ka raw template (aksar khaali kaali/green
+            // screen wala frame — P1, P3, P4, P6, P7, P11, P12, P13,
+            // P21) saved preview ban kar hamesha ke liye us par
+            // haavi ho jata tha (SAVED loadOrder me sab se pehle
+            // hai or REAL us ke hote hue kabhi refresh nahi hota) —
+            // owner ko wohi projects "bina preview" nazar ate thay.
+            // Bundled range me template se seed kabhi mat karo.
+            if (BulkPreviewSource.hasBundledRange(number)) return;
             File saved = savedPreviewFile(c, number);
             if (saved == null || saved.isFile()) return;
             List<String> rootNames = fileNames(projectDir);
@@ -157,6 +167,29 @@ public final class BulkPreviewUi {
             if (bmp == null) return;
             saveScaledJpeg(bmp, saved);
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * v163 one-time safai: bundled projects (1..24) ki saved
+     * previews delete kar do. Purani installs par kuch projects
+     * ki saved preview ZIP ke raw template (khaali frame) se
+     * bani hui hai or SAVED ki pehli position ki wajah se asal
+     * preview kabhi nazar nahi ati. Delete ke baad loadBitmap
+     * REAL (asal mockup — saved dobara wahi se banti hai) ya
+     * BUNDLED (asal output wali bundled preview) par girta hai,
+     * to har bundled project ki asal preview hi dikhti hai.
+     * Return: kitni files delete huin.
+     */
+    public static int clearSavedPreviewsForBundled(Context c) {
+        int removed = 0;
+        if (c == null) return 0;
+        for (int n = 1; n <= BulkPreviewSource.LAST_BUNDLED_PROJECT; n++) {
+            try {
+                File saved = savedPreviewFile(c, n);
+                if (saved != null && saved.isFile() && saved.delete()) removed++;
+            } catch (Exception ignored) {}
+        }
+        return removed;
     }
 
     private static List<String> fileNames(File dir) {
@@ -185,7 +218,10 @@ public final class BulkPreviewUi {
         File saved = savedPreviewFile(c, number);
         boolean savedExists = saved != null && saved.isFile();
         BulkPreviewSource.Choice choice = choiceFor(c, number);
-        List<Integer> order = BulkPreviewSource.loadOrder(savedExists, choice);
+        // v163: REAL fail ho to BUNDLED par girne ke liye bundled
+        // dastiyabi bhi loadOrder ko di jati hai (cache shuda check).
+        List<Integer> order = BulkPreviewSource.loadOrder(savedExists, choice,
+            bundledAvailable(c, number));
         for (int kind : order) {
             Bitmap bmp = null;
             if (kind == BulkPreviewSource.KIND_SAVED) {
