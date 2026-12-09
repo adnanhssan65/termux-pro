@@ -815,6 +815,34 @@ public class BulkProjectsActivity extends Activity {
     }
 
     /**
+     * v163 (PURE): ADAPTIVE status box chaudi — kitne boxes
+     * qualify hue, usi hisaab se: 1 = poori chaudi, 2 = aadhi
+     * aadhi, 3–4 = compact row (sab fit), 4 se zyada = purani
+     * 4-visible wali chaudi (baqi swipe se). count <= 0 → 0.
+     */
+    static int statusBoxWidthForCount(int count, int screenWidthPx,
+                                      int sideMarginsPx, int gapPx) {
+        if (count <= 0) return 0;
+        int avail = screenWidthPx - sideMarginsPx;
+        if (count == 1) return Math.max(0, avail);
+        if (count == 2) return Math.max(0, (avail - gapPx) / 2);
+        if (count <= 4) return Math.max(0, (avail - (count - 1) * gapPx) / count);
+        return statusBoxWidthPx(screenWidthPx, sideMarginsPx, gapPx);
+    }
+
+    /**
+     * v163 (PURE): status box ka size tier — 0 = bara (1 box),
+     * 1 = darmiyana (2 boxes), 2 = compact (3 ya zyada). Text
+     * or padding tier se banti hai: chhote box me text bhi
+     * naram se chhota, magar numaya rehta hai.
+     */
+    static int statusBoxTier(int count) {
+        if (count <= 1) return 0;
+        if (count == 2) return 1;
+        return 2;
+    }
+
+    /**
      * v158: Status ki jagah boxes wali row — horizontally
      * scrollable, har project ka ek chhota box (naam + neeche
      * Ready ka saada number). Ek waqt me 4 boxes dikhte hain,
@@ -886,40 +914,62 @@ public class BulkProjectsActivity extends Activity {
             mStatusScroller.setVisibility(
                 all.isEmpty() ? View.GONE : View.VISIBLE);
         }
-        int boxW = statusBoxWidthPx(
+        // v163: adaptive sizing — qualify karne wale boxes ki
+        // tadaad se chaudi + size tier (1 = full-width, 2 = half,
+        // 3–4 = compact row, zyada = 4 visible + swipe)
+        int boxW = statusBoxWidthForCount(all.size(),
             getResources().getDisplayMetrics().widthPixels,
             BulkTheme.dp(this, 36), BulkTheme.dp(this, 8));
+        int tier = statusBoxTier(all.size());
         for (int i = 0; i < all.size(); i++) {
             int[] e = all.get(i);
-            mStatusStrip.addView(statusBox(e[0], e[1], boxW, i == all.size() - 1));
+            mStatusStrip.addView(statusBox(e[0], e[1], boxW, tier,
+                i == all.size() - 1));
         }
         BulkFonts.applyToTree(this, mStatusStrip);
     }
 
-    /** v158: ek status box — safed card, patli sabz border, gol konay. */
-    private View statusBox(final int number, int ready, int widthPx, boolean last) {
+    /**
+     * v163: ek status box — PREMIUM DARK card (BulkPremiumBoxDrawable:
+     * charcoal gradient + accent glow + grain + glossy edge + soft
+     * shadow). Text ki asal tartib wahi: beech me, upar project
+     * naam (safed, bold), neeche bara Ready number theme accent
+     * me — koi image nahi, koi extra caption nahi. Size tier ke
+     * hisaab se text/padding: tier 0 (1 box) sab se bara magar
+     * height mo'tadil, tier 1 (2 boxes) darmiyana, tier 2
+     * (3+) compact — number phir bhi numaya bara rehta hai.
+     * Tap ka rawaiya bilkul waisa hi (openProjectFromStatus).
+     */
+    private View statusBox(final int number, int ready, int widthPx,
+                           int tier, boolean last) {
+        int padH = tier == 0 ? 12 : (tier == 1 ? 10 : 6);
+        int padV = tier == 0 ? 14 : (tier == 1 ? 12 : 9);
+        float nameSp = tier == 0 ? 15f : (tier == 1 ? 14f : 12.5f);
+        float countSp = tier == 0 ? 30f : (tier == 1 ? 26f : 21f);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackground(BulkTheme.roundedBg(this, BulkTheme.glassBg(this),
-            12, BulkTheme.accentBorder(this), 1));
-        box.setPadding(BulkTheme.dp(this, 6), BulkTheme.dp(this, 8),
-            BulkTheme.dp(this, 6), BulkTheme.dp(this, 8));
+        box.setBackground(new BulkPremiumBoxDrawable(
+            BulkTheme.accent(this), BulkTheme.dp(this, 14),
+            BulkTheme.dp(this, 6)));
+        box.setPadding(BulkTheme.dp(this, padH), BulkTheme.dp(this, padV),
+            BulkTheme.dp(this, padH), BulkTheme.dp(this, padV));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             widthPx, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (!last) lp.rightMargin = BulkTheme.dp(this, 8);
         box.setLayoutParams(lp);
         TextView name = new TextView(this);
         name.setText("Project " + number);
-        name.setTextSize(12.5f);
+        name.setTextSize(nameSp);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setTextColor(BulkTheme.textMain(this));
+        // Dark card har theme me dark hai — naam hamesha safed
+        name.setTextColor(0xFFF4F4F8);
         name.setGravity(Gravity.CENTER);
         name.setSingleLine(true);
         box.addView(name);
         TextView count = new TextView(this);
         count.setText(String.valueOf(ready)); // saada number — koi bracket/label nahi
-        count.setTextSize(16);
+        count.setTextSize(countSp);
         count.setTypeface(Typeface.DEFAULT_BOLD);
         count.setTextColor(BulkTheme.accent(this));
         count.setGravity(Gravity.CENTER);

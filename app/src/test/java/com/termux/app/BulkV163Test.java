@@ -49,6 +49,12 @@ import java.util.List;
  *     ginti > 0) woh list me sab se upar, apas me number
  *     tartib se; khaali neeche apni sequence me. Har refresh
  *     par dobara tartib; search ordered list par hi lagta hai.
+ *  6. Status boxes redesign (owner addition #4): premium dark
+ *     card (charcoal gradient + theme-accent glow + grain +
+ *     glossy edge + soft shadow, BulkPremiumBoxDrawable), text
+ *     tartib wahi (naam upar, bara Ready number accent me), or
+ *     ADAPTIVE sizing — 1 box full-width, 2 half, 3–4 compact
+ *     row, zyada par 4 visible + swipe. Tap rawaiya waisa hi.
  * Baqi sab v162 wala hi hai.
  */
 public class BulkV163Test {
@@ -590,5 +596,72 @@ public class BulkV163Test {
         // orderForDisplay ke baad ata hai
         assertTrue(act.indexOf("orderForDisplay(projects)")
             < act.indexOf("matchesQuery(p.name, p.number, sQuery)"));
+    }
+
+    // ------------------------------------------------ v163: status boxes (owner addition #4)
+
+    /**
+     * Adaptive layout selection: 1 box = full width, 2 = aadhi
+     * aadhi, 3–4 = compact row (sab fit), 4 se zyada = purani
+     * 4-visible chaudi (swipe). Har case me boxes + gaps +
+     * margins = screen width bilkul (jo fit hone wale hain).
+     * Screen 1080px, margins 108px (36dp @3x), gap 24px (8dp @3x).
+     */
+    @Test
+    public void statusBoxAdaptiveWidths() {
+        // 1 box — poori chaudi
+        assertEquals(972, BulkProjectsActivity.statusBoxWidthForCount(1, 1080, 108, 24));
+        // 2 boxes — aadhi aadhi, beech ka gap nikal kar
+        assertEquals(474, BulkProjectsActivity.statusBoxWidthForCount(2, 1080, 108, 24));
+        assertEquals(1080, 2 * 474 + 24 + 108);
+        // 3 boxes — compact row, teeno fit
+        assertEquals(308, BulkProjectsActivity.statusBoxWidthForCount(3, 1080, 108, 24));
+        assertEquals(1080, 3 * 308 + 2 * 24 + 108);
+        // 4 boxes — compact row, chaaron fit (purani chaudi se barabar)
+        assertEquals(225, BulkProjectsActivity.statusBoxWidthForCount(4, 1080, 108, 24));
+        // 4 se zyada — wahi 4-visible chaudi, baqi swipe se
+        assertEquals(225, BulkProjectsActivity.statusBoxWidthForCount(5, 1080, 108, 24));
+        assertEquals(225, BulkProjectsActivity.statusBoxWidthForCount(9, 1080, 108, 24));
+        assertEquals(BulkProjectsActivity.statusBoxWidthPx(1080, 108, 24),
+            BulkProjectsActivity.statusBoxWidthForCount(7, 1080, 108, 24));
+        // Koi box nahi → 0; ghair-mamooli screen par bhi manfi nahi
+        assertEquals(0, BulkProjectsActivity.statusBoxWidthForCount(0, 1080, 108, 24));
+        assertEquals(0, BulkProjectsActivity.statusBoxWidthForCount(1, 10, 108, 24));
+    }
+
+    /** Size tiers: 1 = bara, 2 = darmiyana, 3+ = compact. */
+    @Test
+    public void statusBoxAdaptiveTiers() {
+        assertEquals(0, BulkProjectsActivity.statusBoxTier(1));
+        assertEquals(1, BulkProjectsActivity.statusBoxTier(2));
+        assertEquals(2, BulkProjectsActivity.statusBoxTier(3));
+        assertEquals(2, BulkProjectsActivity.statusBoxTier(4));
+        assertEquals(2, BulkProjectsActivity.statusBoxTier(12));
+    }
+
+    /**
+     * Wiring: boxes ab premium dark drawable se bante hain
+     * (accent glow samet), text ki tartib wahi (naam upar,
+     * Ready number accent me), tap rawaiya waisa hi.
+     */
+    @Test
+    public void statusBoxPremiumWiring() throws Exception {
+        String act = findSource(PROJECTS_ACTIVITY);
+        assertNotNull(act);
+        assertTrue(act.contains("statusBoxWidthForCount(all.size()"));
+        assertTrue(act.contains("statusBoxTier(all.size())"));
+        assertTrue(act.contains("new BulkPremiumBoxDrawable("));
+        assertTrue(act.contains("BulkTheme.accent(this)"));
+        // Tap rawaiya unchanged
+        assertTrue(act.contains("openProjectFromStatus(number)"));
+        String drawable = findSource(
+            "app/src/main/java/com/termux/app/BulkPremiumBoxDrawable.java");
+        assertNotNull(drawable);
+        // Layered premium background: charcoal gradient + accent
+        // glow (radial) + glossy highlight + shadow parat
+        assertTrue(drawable.contains("RadialGradient"));
+        assertTrue(drawable.contains("LinearGradient"));
+        assertTrue(drawable.contains("BitmapShader"));
+        assertTrue(drawable.contains("0xFF0A0A0E"));
     }
 }
