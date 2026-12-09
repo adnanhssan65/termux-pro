@@ -890,15 +890,14 @@ public class BulkDashboardActivity extends Activity {
                         v -> openScreen(BulkReadyAssetsActivity.class, "Ready Assets screen nahi khul saki."));
                     break;
                 case BulkPanelSettings.ROW_TERMINAL:
-                    // v158 (owner ka hukm): ye row ab Terminal
-                    // KHOLTI nahi — tamam sessions EXIT karti
-                    // hai. Row ki jagah/style waisi hi hai,
-                    // sirf naam or kaam badla hai. Terminal
-                    // kholna drawer/session UI se waisa hi
-                    // mumkin hai (or is screen ke badge wala
-                    // rasta bhi openTerminal hi rakhta hai).
-                    p = pill(R.drawable.ic_bulk_terminal, BulkStrings.t(this, BulkStrings.EXIT_TERMINALS),
-                        v -> exitAllTerminals());
+                    // v158: ye row Exit Terminals ban gayi thi.
+                    // v162 (owner ka hukm): naam wapas saada
+                    // "Terminal" hai — tap par popup khulta hai
+                    // (Open Terminal / Exit Terminals), dono
+                    // kaam pehle wale hi hain. Row ki jagah/style
+                    // bilkul waisi hi hai.
+                    p = pill(R.drawable.ic_bulk_terminal, BulkStrings.t(this, BulkStrings.TERMINAL),
+                        v -> showTerminalPopup());
                     break;
                 case BulkPanelSettings.ROW_ADD:
                 default:
@@ -1206,7 +1205,7 @@ public class BulkDashboardActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView version = new TextView(this);
-        version.setText("Termux Mod v161");
+        version.setText("Termux Mod v162");
         version.setTextSize(11);
         version.setTextColor(BulkTheme.textMuted(this));
         footer.addView(version, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -1570,6 +1569,24 @@ public class BulkDashboardActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Terminal nahi khul saka.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /**
+     * v162: Terminal row ka popup — app ki apni choice-popup
+     * shakal (BulkTheme.showChoice): Open Terminal (purana
+     * openTerminal hi) ya Exit Terminals (v158 wala
+     * exitAllTerminals hi). Koi naya behavior nahi — sirf
+     * dono purane kaam ek popup me.
+     */
+    private void showTerminalPopup() {
+        BulkTheme.showChoice(this, BulkStrings.t(this, BulkStrings.TERMINAL),
+            new String[]{
+                BulkStrings.t(this, BulkStrings.OPEN_TERMINAL),
+                BulkStrings.t(this, BulkStrings.EXIT_TERMINALS)},
+            idx -> {
+                if (idx == 0) openTerminal();
+                else if (idx == 1) exitAllTerminals();
+            });
     }
 
     /** v158: Exit Terminals row — tamam sessions ek sath band (BulkRunHelper wala hi Cancel tareeqa). */

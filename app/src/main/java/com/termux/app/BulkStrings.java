@@ -66,6 +66,10 @@ public final class BulkStrings {
     public static final String GALLERY_SCAN_RUNNING = "gallery_scan_running";
     public static final String GALLERY_SCAN_DONE_FMT = "gallery_scan_done_fmt";
     // v158 — Dashboard Terminal row ab Exit Terminals hai
+    // v162 — row wapas "Terminal" hai; tap par popup (Open / Exit)
+    public static final String OPEN_TERMINAL = "open_terminal";
+    public static final String PROJECT_BTN = "project_btn";
+    public static final String ADD_PROJECT_ZIP = "add_project_zip";
     public static final String EXIT_TERMINALS = "exit_terminals";
     public static final String EXIT_TERMINALS_DONE_FMT = "exit_terminals_done_fmt";
     public static final String EXIT_TERMINALS_NONE = "exit_terminals_none";
@@ -501,6 +505,9 @@ public final class BulkStrings {
         put(GALLERY_SCAN_RUNNING, "Gallery scan is running…", "Gallery scan chal raha hai…");
         put(GALLERY_SCAN_DONE_FMT, "Gallery scan done — %d files registered",
             "Gallery scan ho gaya — %d files register huin");
+        put(OPEN_TERMINAL, "Open Terminal", "Terminal Kholo");
+        put(PROJECT_BTN, "Project", "Project");
+        put(ADD_PROJECT_ZIP, "Add Project (ZIP)", "Project Add Karo (ZIP)");
         put(EXIT_TERMINALS, "Exit Terminals", "Exit Terminals");
         put(EXIT_TERMINALS_DONE_FMT, "Terminals closed — %d",
             "Terminals band ho gaye — %d");

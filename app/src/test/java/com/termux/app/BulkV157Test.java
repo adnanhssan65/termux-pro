@@ -217,9 +217,9 @@ public class BulkV157Test {
     public void versionRolledForward() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
     }
 }

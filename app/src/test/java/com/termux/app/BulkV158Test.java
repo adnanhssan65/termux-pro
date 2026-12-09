@@ -60,11 +60,13 @@ public class BulkV158Test {
         assertTrue(src.contains("openProjectFromStatus"));
         assertTrue(src.contains("statusBoxWidthPx("));
         // Ginti wahi source jo cards ki hai (folder-system samet)
-        assertTrue(src.contains("BulkProjects.outputCounts(numbers[i])[1]"));
-        // Sab boxes bante hain — khaali walay bhi (onlyPositive=false)
+        assertTrue(src.contains("BulkProjects.outputCounts(numbers[i])"));
+        // v162: boxes sirf un projects ke jin me outputs hain
+        // (mockups + ready > 0); purana "sab boxes" contract gaya
         String body = region(src, "private void refreshStatusStrip",
             "private View statusBox");
-        assertTrue(body.contains("statusEntries(numbers, ready, false)"));
+        assertTrue(body.contains("statusBoxEntries(numbers, mockups, ready)"));
+        assertFalse(body.contains("statusEntries(numbers, ready, false)"));
         // Purani strip + popup + "all empty" text gaya
         assertFalse(src.contains("showStatusPopup"));
         assertFalse(src.contains("STATUS_ALL_EMPTY"));
@@ -572,14 +574,20 @@ public class BulkV158Test {
 
     @Test
     public void dashboardTerminalRowIsExitAll() throws Exception {
+        // v162: ye test v158 ke contract par tha (row = Exit
+        // Terminals, seedha exitAll). Owner ke naye hukm par
+        // row wapas "Terminal" hai or tap par popup khulta
+        // hai — asal v162 contract BulkV162Test me hai; yahan
+        // sirf itna pakka hai ke purana seedha-exit contract
+        // khatam ho gaya or exit machinery mehfooz hai.
         String dash = findSource(DASH);
         String row = region(dash, "case BulkPanelSettings.ROW_TERMINAL:",
             "case BulkPanelSettings.ROW_ADD:");
-        assertTrue(row.contains("BulkStrings.EXIT_TERMINALS"));
-        assertTrue(row.contains("exitAllTerminals()"));
-        assertFalse(row.contains("openTerminal()"));
-        // Terminal kholne ka rasta baqi hai (badge waghera)
+        assertTrue(row.contains("BulkStrings.TERMINAL"));
+        assertTrue(row.contains("showTerminalPopup()"));
+        assertFalse(row.contains("exitAllTerminals()"));
         assertTrue(dash.contains("private void openTerminal()"));
+        assertTrue(dash.contains("private void exitAllTerminals()"));
         String strings = findSource(STRINGS);
         assertTrue(strings.contains("EXIT_TERMINALS"));
         assertTrue(strings.contains("\"Exit Terminals\""));
@@ -588,8 +596,8 @@ public class BulkV158Test {
     @Test
     public void versionIs158() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
     }
 }

@@ -307,10 +307,11 @@ public class BulkV150Test {
         assertFalse(src.contains("awaitIdle"));
         assertFalse(src.contains("ContentProviderOperation"));
         assertFalse(src.contains("dateadded_probe150"));
-        // naya plain pass: wait resolver (Wait Time setting ke
-        // liye baqi) + scanOne. v161: Auto Scan gate or auto
-        // pass ka wait-sleep dono gaye — pass sirf manual hai
-        assertTrue(src.contains("resolveWaitSeconds"));
+        // naya plain pass: sirf scanOne. v161: Auto Scan gate
+        // or auto pass ka wait-sleep dono gaye — pass sirf
+        // manual hai. v162: Wait Time setting hi khatam —
+        // wait resolver bhi gaya
+        assertFalse(src.contains("resolveWaitSeconds"));
         assertFalse(src.contains("Thread.sleep(wait * 1000L)"));
         assertFalse(src.contains("isAutoScanEnabled"));
         assertTrue(src.contains("scanOne(ctx, path)"));
@@ -351,9 +352,9 @@ public class BulkV150Test {
     public void versionIs151() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
     }
 }

@@ -86,8 +86,10 @@ public class BulkV151Test {
         // default WAPAS POPUP hai (naya panel) — is liye null
         // ab false hai. Saved value ki izzat dono daur me
         // waisi hi: saved false → popup, saved true → terminal.
+        // v162: option hi khatam — stored value jo bhi ho,
+        // faisla HAMESHA popup (false) hai.
         assertFalse(BulkRunSettings.resolveTerminalView(null));
-        assertTrue(BulkRunSettings.resolveTerminalView(Boolean.TRUE));
+        assertFalse(BulkRunSettings.resolveTerminalView(Boolean.TRUE));
         assertFalse(BulkRunSettings.resolveTerminalView(Boolean.FALSE));
     }
 
@@ -318,14 +320,15 @@ public class BulkV151Test {
 
     @Test
     public void viewOptionLivesInMoreSettingsOnly() throws Exception {
+        // v162: Show After Run option More Settings se bhi
+        // KHATAM — ab ye option kahin nahi hai; run view
+        // hamesha popup hai (resolveTerminalView pin).
         String more = findSource(MORE_SETTINGS);
         assertNotNull(more);
-        assertTrue(more.contains("private LinearLayout runViewRow()"));
-        assertTrue(more.contains("body.addView(runViewRow());"));
-        assertTrue(more.contains("BulkRunSettings.isTerminalView(this)"));
-        assertTrue(more.contains("BulkRunSettings.setTerminalView(this, on)"));
-        assertTrue(more.contains("BulkStrings.RUN_VIEW"));
-        assertTrue(more.contains("BulkStrings.RUN_VIEW_SUB"));
+        assertFalse(more.contains("runViewRow"));
+        assertFalse(more.contains("BulkRunSettings.isTerminalView(this)"));
+        assertFalse(more.contains("BulkRunSettings.setTerminalView(this, on)"));
+        assertFalse(more.contains("BulkStrings.RUN_VIEW"));
         // Run Settings popup me ye option NAHI hai
         String src = findSource(HELPER);
         assertNotNull(src);
@@ -355,10 +358,10 @@ public class BulkV151Test {
     public void versionIs151() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
         assertFalse(dash.contains("Termux Mod v150"));
     }
 }

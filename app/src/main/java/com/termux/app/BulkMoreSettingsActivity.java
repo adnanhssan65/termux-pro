@@ -83,10 +83,13 @@ public class BulkMoreSettingsActivity extends Activity {
             }
         }));
         body.addView(galleryScanRow());
-        body.addView(waitTimeRow());
+        // v162: Wait Time row KHATAM (owner ka hukm) — wait
+        // ka koi application bhi nahi raha, runs hamesha
+        // 0 seconds jese chalte hain.
         body.addView(moveDeleteRow());
         body.addView(pendingDeleteRow());
-        body.addView(runViewRow());
+        // v162: Show After Run row KHATAM (owner ka hukm) —
+        // run view hamesha POPUP hai (BulkRunSettings me pin).
         body.addView(showpieceEditRow());
         return root;
     }
@@ -279,58 +282,6 @@ public class BulkMoreSettingsActivity extends Activity {
     }
 
     /**
-     * v151 — Run View ki switch wali chhoti row (Order Fix
-     * wali row ki hi shakal). Halat BulkRunSettings ki
-     * persisted setting hai (v152: fresh default ON =
-     * terminal view; owner ki saved value ki hamesha izzat).
-     * Switch sirf VIEW chunta hai: ON ho to Run par terminal
-     * samne ata hai, OFF ho to console popup showpiece ban
-     * kar dikhta hai — kaam dono haal me asal terminal
-     * session hi karta hai.
-     */
-    private LinearLayout runViewRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 12),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, BulkTheme.dp(this, 10));
-        row.setLayoutParams(lp);
-        row.setClickable(true);
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.RUN_VIEW));
-        label.setTextSize(14);
-        label.setTypeface(medium());
-        label.setTextColor(BulkTheme.textMain(this));
-        texts.addView(label);
-        TextView sub = new TextView(this);
-        sub.setText(BulkStrings.t(this, BulkStrings.RUN_VIEW_SUB));
-        sub.setTextSize(11.5f);
-        sub.setTextColor(BulkTheme.textMuted(this));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 2);
-        sub.setLayoutParams(slp);
-        texts.addView(sub);
-        row.addView(texts, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-        final Switch sw = new Switch(this);
-        sw.setChecked(BulkRunSettings.isTerminalView(this));
-        sw.setOnCheckedChangeListener((button, on) ->
-            BulkRunSettings.setTerminalView(this, on));
-        row.addView(sw);
-        row.setOnClickListener(v -> sw.toggle());
-        return row;
-    }
-
-    /**
      * v161 — Gallery Scan ki apni chhoti row (v154-v160 me ye
      * Auto Scan wale box ke andar thi; v161 me Auto Scan khatam
      * ho gaya — owner ka hukm — lekin Gallery Scan bilkul waisa
@@ -385,54 +336,6 @@ public class BulkMoreSettingsActivity extends Activity {
                     Toast.LENGTH_SHORT).show());
             }).start();
         });
-        return row;
-    }
-
-    /**
-     * v154 — Wait Time ki chhoti row: mojooda seconds sub me
-     * dikhte hain; click par editor (seconds me qeemat) or
-     * editor ke AAKHIR me reset icon jo shipped default
-     * (0 seconds) wapas kar deta hai.
-     */
-    private LinearLayout waitTimeRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 12),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, BulkTheme.dp(this, 10));
-        row.setLayoutParams(lp);
-        row.setClickable(true);
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.WAIT_TIME));
-        label.setTextSize(14);
-        label.setTypeface(medium());
-        label.setTextColor(BulkTheme.textMain(this));
-        texts.addView(label);
-        final TextView sub = new TextView(this);
-        sub.setText(String.format(BulkStrings.t(this, BulkStrings.WAIT_TIME_SUB_FMT),
-            BulkMediaRegister.waitSeconds(this)));
-        sub.setTextSize(11.5f);
-        sub.setTextColor(BulkTheme.textMuted(this));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 2);
-        sub.setLayoutParams(slp);
-        texts.addView(sub);
-        row.addView(texts, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        android.widget.ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
-            BulkTheme.textMuted(this), 14);
-        chev.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
-        row.addView(chev);
-        row.setOnClickListener(v -> showWaitTimeEditor(sub));
         return row;
     }
 
@@ -585,100 +488,6 @@ public class BulkMoreSettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         BulkTheme.showPanelDialog(this, panel);
-    }
-
-    /** Wait Time editor — numeric field (seconds) + neeche reset ki chhoti row. */
-    private void showWaitTimeEditor(final TextView subView) {
-        final android.app.Dialog dialog = new android.app.Dialog(this);
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(BulkTheme.glassPanelStrong(this));
-        panel.setPadding(BulkTheme.dp(this, 16), BulkTheme.dp(this, 14),
-            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16));
-
-        TextView title = new TextView(this);
-        title.setText(BulkStrings.t(this, BulkStrings.WAIT_TIME));
-        title.setTextSize(15);
-        title.setTypeface(medium());
-        title.setTextColor(BulkTheme.textMain(this));
-        panel.addView(title);
-
-        final android.widget.EditText field = new android.widget.EditText(this);
-        field.setText(String.valueOf(BulkMediaRegister.waitSeconds(this)));
-        field.setHint(BulkStrings.t(this, BulkStrings.WAIT_TIME_HINT));
-        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        field.setSingleLine(true);
-        field.setTextSize(13.5f);
-        field.setTextColor(BulkTheme.textMain(this));
-        LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fLp.topMargin = BulkTheme.dp(this, 10);
-        field.setLayoutParams(fLp);
-        panel.addView(field);
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp.topMargin = BulkTheme.dp(this, 14);
-        row.setLayoutParams(rowLp);
-        TextView cancel = BulkTheme.secondaryButton(this,
-            BulkStrings.t(this, BulkStrings.CANCEL), v -> dialog.dismiss());
-        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        cLp.rightMargin = BulkTheme.dp(this, 5);
-        cancel.setLayoutParams(cLp);
-        row.addView(cancel);
-        TextView save = BulkTheme.primaryButton(this,
-            BulkStrings.t(this, BulkStrings.SAVE), v -> {
-                int secs = BulkMediaRegister.DEFAULT_WAIT_SECONDS;
-                try {
-                    secs = Integer.parseInt(field.getText().toString().trim());
-                } catch (Exception ignored) {}
-                BulkMediaRegister.setWaitSeconds(this, secs);
-                subView.setText(String.format(
-                    BulkStrings.t(this, BulkStrings.WAIT_TIME_SUB_FMT),
-                    BulkMediaRegister.waitSeconds(this)));
-                dialog.dismiss();
-            });
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        sLp.leftMargin = BulkTheme.dp(this, 5);
-        save.setLayoutParams(sLp);
-        row.addView(save);
-        panel.addView(row);
-
-        // Option ke aakhir me reset ki chhoti row: shipped default wapas
-        TextView reset = new TextView(this);
-        reset.setText("\u21BA  " + BulkStrings.t(this, BulkStrings.RESET_DEFAULT));
-        reset.setTextSize(12.5f);
-        reset.setTextColor(BulkTheme.textMuted(this));
-        reset.setGravity(Gravity.CENTER);
-        reset.setClickable(true);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rLp.topMargin = BulkTheme.dp(this, 12);
-        reset.setLayoutParams(rLp);
-        reset.setOnClickListener(v -> {
-            BulkMediaRegister.setWaitSeconds(this, BulkMediaRegister.DEFAULT_WAIT_SECONDS);
-            subView.setText(String.format(
-                BulkStrings.t(this, BulkStrings.WAIT_TIME_SUB_FMT),
-                BulkMediaRegister.DEFAULT_WAIT_SECONDS));
-            dialog.dismiss();
-        });
-        panel.addView(reset);
-
-        dialog.setContentView(panel);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(
-                new android.graphics.drawable.ColorDrawable(
-                    android.graphics.Color.TRANSPARENT));
-            dialog.getWindow().setLayout(BulkTheme.dp(this, 320),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        // v155: popup sirf button se band hoga (bahir click / Back nahi)
-        BulkTheme.lockDialog(dialog);
-        dialog.show();
     }
 
     /** Chhoti si tappable row: label + chevron (owner ka UI rule). */

@@ -248,9 +248,14 @@ public final class BulkRunSettings {
      * waisi hi hai — owner ne kabhi Terminal chuna ho (stored
      * true) to wahi chalega; sirf pehli-dafa (koi stored
      * value nahi) ka faisla badla hai.
+     *
+     * v162 (owner ka hukm): Show After Run option hi KHATAM
+     * ho gaya — run view ab HAMESHA POPUP hai. Stored value
+     * jo bhi ho (purani Terminal choice samet), faisla hamesha
+     * false (popup) hai; setting badalne ka koi rasta nahi raha.
      */
     public static boolean resolveTerminalView(Boolean stored) {
-        return stored != null && stored;
+        return false;
     }
 
     /** Run par terminal samne aye? Default NAHI — popup view (v153). */

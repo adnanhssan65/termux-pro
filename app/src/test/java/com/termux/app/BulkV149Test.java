@@ -328,7 +328,8 @@ public class BulkV149Test {
         // manual Gallery Scan se chalta hai
         assertFalse(src.contains("if (!force && !isAutoScanEnabled(ctx)) return 0;"));
         assertFalse(src.contains("KEY_AUTO_SCAN = \"auto_scan_enabled\""));
-        assertTrue(src.contains("KEY_WAIT_SECONDS = \"register_wait_seconds\""));
+        // v162: Wait Time setting bhi khatam — us ki key bhi gayi
+        assertFalse(src.contains("KEY_WAIT_SECONDS = \"register_wait_seconds\""));
         assertTrue(src.contains("MediaScannerConnection"));
         // legacy pref key mehfooz (purani values ki compatibility)
         assertTrue(src.contains("KEY_ENABLED = \"order_fix_enabled\""));
@@ -343,15 +344,17 @@ public class BulkV149Test {
         // un ki jagah Auto Scan (Gallery Scan ke sath) + Wait Time.
         // v161: Auto Scan bhi KHATAM — Gallery Scan apni alag
         // row (galleryScanRow) me baqi hai
+        // v162: Wait Time bhi KHATAM — row, editor or setting
+        // machinery sab gaya (BulkV162Test)
         assertFalse(src.contains("orderFixRow"));
         assertFalse(src.contains("sequenceFixRow"));
         assertFalse(src.contains("alagSecondRow"));
         assertFalse(src.contains("autoScanRow"));
         assertTrue(src.contains("galleryScanRow"));
-        assertTrue(src.contains("waitTimeRow"));
+        assertFalse(src.contains("waitTimeRow"));
         assertFalse(src.contains("BulkMediaRegister.setAutoScanEnabled"));
         assertTrue(src.contains("BulkDropFolders.galleryScanNow"));
-        assertTrue(src.contains("BulkMediaRegister.setWaitSeconds"));
+        assertFalse(src.contains("BulkMediaRegister.setWaitSeconds"));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.AUTO_SCAN));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.WAIT_TIME));
     }
@@ -479,9 +482,9 @@ public class BulkV149Test {
     public void versionIs150() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
     }
 }

@@ -211,8 +211,10 @@ public class BulkV153Test {
     public void runViewFreshDefaultIsPopupAgain() {
         // v153 add-on: fresh install (stored null) → POPUP;
         // stored value ki izzat waisi hi
+        // v162: option khatam — stored TRUE bhi ab POPUP hi
+        // hai (resolveTerminalView hamesha false)
         assertFalse(BulkRunSettings.resolveTerminalView(null));
-        assertTrue(BulkRunSettings.resolveTerminalView(Boolean.TRUE));
+        assertFalse(BulkRunSettings.resolveTerminalView(Boolean.TRUE));
         assertFalse(BulkRunSettings.resolveTerminalView(Boolean.FALSE));
     }
 
@@ -394,10 +396,10 @@ public class BulkV153Test {
     public void versionIs153() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
         assertFalse(dash.contains("Termux Mod v153"));
     }
 }

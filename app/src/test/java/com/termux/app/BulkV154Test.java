@@ -14,22 +14,11 @@ import java.nio.file.Files;
  * v154 — naye pure faisle: Auto Scan / Wait Time resolvers,
  * Pairs parity counts, batch naam (default + safai), Recycle
  * Bin ke folder naam, or Pairs/Batches constants.
+ * (v161: Auto Scan resolver khatam; v162: Wait Time resolver
+ * bhi khatam — dono ke removals ki tests apne version files
+ * me hain.)
  */
 public class BulkV154Test {
-
-    // ------------------------------------------------------------ Wait Time
-    // (v161: Auto Scan resolver khatam — option hi owner ne
-    // hata di; removals ki source-level tests BulkV161Test me.)
-
-    @Test
-    public void waitSecondsDefaultAndClamp() {
-        assertEquals(0, BulkMediaRegister.DEFAULT_WAIT_SECONDS);
-        assertEquals(0, BulkMediaRegister.resolveWaitSeconds(null));
-        assertEquals(0, BulkMediaRegister.resolveWaitSeconds(-5));
-        assertEquals(30, BulkMediaRegister.resolveWaitSeconds(30));
-        assertEquals(BulkMediaRegister.MAX_WAIT_SECONDS,
-            BulkMediaRegister.resolveWaitSeconds(99999));
-    }
 
     // ------------------------------------------------------------ Pairs parity counts
 

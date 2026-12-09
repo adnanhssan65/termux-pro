@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * Termux Mod v161 — owner ke do hukm:
+ * Termux Mod v162 — owner ke do hukm:
  *  1. Gallery bilkul purani (v157 wali) wapas — v158 ki
  *     datemodified SQL tartib, picker ke EXIF thumbnails or
  *     picker ka Gallery Scan icon — teeno gaye. (Rotated
@@ -83,9 +83,9 @@ public class BulkV161Test {
     @Test
     public void versionIs161() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
     }
 
     // ------------------------------------------------------------ Gallery = v157
@@ -138,10 +138,10 @@ public class BulkV161Test {
         assertTrue(more.contains("BulkStrings.BACKUP"));
         assertTrue(more.contains("BulkStrings.EXPORT_PROJECT"));
         assertTrue(more.contains("BulkStrings.OUTPUT_FOLDER"));
-        assertTrue(more.contains("waitTimeRow()"));
+        // v162: waitTimeRow / runViewRow bhi KHATAM (owner ka
+        // hukm) — un ki tests BulkV162Test me hain
         assertTrue(more.contains("moveDeleteRow()"));
         assertTrue(more.contains("pendingDeleteRow()"));
-        assertTrue(more.contains("runViewRow()"));
         assertTrue(more.contains("showpieceEditRow()"));
     }
 

@@ -31,7 +31,8 @@ import java.util.List;
  *
  * Glass panels ki list: naam + counts (Wallpapers · Mockups · Ready),
  * tap par panel khulta hai — Run / Batch / Delete. Neeche fixed bar me
- * "Add New Project (ZIP)". List hamesha asal projects.conf + disk
+ * "Project" button (v162 — tap par popup: Add Project (ZIP) /
+ * Remove Project). List hamesha asal projects.conf + disk
  * folders se banti hai (BulkProjects) — koi hardcoded list nahi.
  * Run/Batch/Delete v124 ki tarah terminal me command bhej kar chalte hain.
  */
@@ -52,7 +53,10 @@ public class BulkProjectsActivity extends Activity {
 
     // v155: Status strip (Remove Project se upar) + us ka taaza data
     // v158: strip ab boxes wali scroll row hai (andar ki row = mStatusStrip)
+    // v162: scroller ka apna handle — koi project qualify na
+    // kare to poori strip chhupati hai
     private LinearLayout mStatusStrip;
+    private View mStatusScroller;
     private ScrollView mListScroll;
     private int[] mStatusNumbers = new int[0];
     private int[] mStatusReady = new int[0];
@@ -89,13 +93,12 @@ public class BulkProjectsActivity extends Activity {
         root.setBackgroundColor(BulkTheme.appBg(this));
         root.addView(buildHeader());
         root.addView(buildSearchRow());
-        // v155: Status strip — Remove Project se bhi upar
+        // v155: Status strip — screen ke TOP par
         // (owner: "uper status wala laga do, pata chal jaye
         // kis kis me pare hue hain")
+        // v162: Remove Project ki alag row KHATAM — wo ab
+        // neeche wale Project button ke popup me hai.
         root.addView(buildStatusStrip());
-        // v138: Remove Project ki chhoti si row screen ke TOP par
-        // (owner ki hidayat: har project ke sath alag button NAHI)
-        root.addView(buildRemoveProjectRow());
 
         ScrollView scroll = new ScrollView(this);
         mListScroll = scroll; // v158: status box ke tap par card tak scroll
@@ -108,7 +111,8 @@ public class BulkProjectsActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        // Bottom fixed bar: Add New Project (ZIP)
+        // Bottom fixed bar: Project button (v162 — tap par
+        // popup: Add Project (ZIP) / Remove Project)
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setBackgroundColor(BulkTheme.glassBg(this));
@@ -127,18 +131,12 @@ public class BulkProjectsActivity extends Activity {
         btnWrap.setBackground(BulkTheme.primaryBg(this));
         btnWrap.setPadding(BulkTheme.dp(this, 16), BulkTheme.dp(this, 11), BulkTheme.dp(this, 16), BulkTheme.dp(this, 11));
         btnWrap.setClickable(true);
-        btnWrap.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(this, BulkAddProjectActivity.class));
-            } catch (Exception e) {
-                Toast.makeText(this, "Project add wali screen nahi khul saki.", Toast.LENGTH_SHORT).show();
-            }
-        });
+        btnWrap.setOnClickListener(v -> showProjectPopup());
         ImageView plus = BulkTheme.icon(this, R.drawable.ic_bulk_plus, BulkTheme.onAccent(this), 16);
         plus.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
         btnWrap.addView(plus);
         TextView plusText = new TextView(this);
-        plusText.setText(BulkStrings.t(this, BulkStrings.ADD_NEW_PROJECT_ZIP));
+        plusText.setText(BulkStrings.t(this, BulkStrings.PROJECT_BTN));
         plusText.setTextSize(13.5f);
         plusText.setTypeface(Typeface.DEFAULT_BOLD);
         plusText.setTextColor(BulkTheme.onAccent(this));
@@ -690,49 +688,34 @@ public class BulkProjectsActivity extends Activity {
         return row;
     }
 
-    // ------------------------------------------------------------ v138 Remove Project
+    // ------------------------------------------------------------ v162 Project popup
 
     /**
-     * v154 — Screen ke TOP par "Remove Project" ki CHHOTI slim
-     * row (approved preview v2): pill, chhota trash icon + naam
-     * + arrow — project cards se wazeh chhoti. Tap par ek hi
-     * popup khulta hai: multi-select removal + Recycle Bin.
-     * TermuxMod/Project N + images mehfooz rehte hain.
+     * v162 (owner ki approved design) — neeche wale "Project"
+     * button ka popup: app ki apni choice-popup shakal
+     * (BulkTheme.showChoice) — Add Project (ZIP) purana add
+     * flow hi hai, Remove Project purana remove popup hi
+     * (multi-select + Recycle Bin). Alag Remove Project row
+     * (v138-v161) is liye khatam ho gayi.
      */
-    private LinearLayout buildRemoveProjectRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 7),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 7));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(BulkTheme.dp(this, 18), BulkTheme.dp(this, 10),
-            BulkTheme.dp(this, 18), 0);
-        row.setLayoutParams(lp);
-        row.setClickable(true);
-        row.setOnClickListener(v -> showRemoveProjectPicker());
-        ImageView icon = BulkTheme.icon(this, R.drawable.ic_bulk_trash, BulkTheme.danger(this), 15);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 15), BulkTheme.dp(this, 15)));
-        row.addView(icon);
-        TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.REMOVE_PROJECT));
-        label.setTextSize(14);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
-        label.setTextColor(BulkTheme.danger(this));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        llp.leftMargin = BulkTheme.dp(this, 8);
-        label.setLayoutParams(llp);
-        row.addView(label);
-        ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
-            BulkTheme.textMuted(this), 13);
-        chev.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 13), BulkTheme.dp(this, 13)));
-        row.addView(chev);
-        return row;
+    private void showProjectPopup() {
+        BulkTheme.showChoice(this, BulkStrings.t(this, BulkStrings.PROJECT_BTN),
+            new String[]{
+                BulkStrings.t(this, BulkStrings.ADD_PROJECT_ZIP),
+                BulkStrings.t(this, BulkStrings.REMOVE_PROJECT)},
+            idx -> {
+                if (idx == 0) openAddProject();
+                else if (idx == 1) showRemoveProjectPicker();
+            });
+    }
+
+    /** Add Project (ZIP) wali screen — purana bottom-button wala flow, bilkul waisa hi. */
+    private void openAddProject() {
+        try {
+            startActivity(new Intent(this, BulkAddProjectActivity.class));
+        } catch (Exception e) {
+            Toast.makeText(this, "Project add wali screen nahi khul saki.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ------------------------------------------------------------ v155: Status strip + popup
@@ -806,28 +789,59 @@ public class BulkProjectsActivity extends Activity {
         lp.setMargins(BulkTheme.dp(this, 18), BulkTheme.dp(this, 10),
             BulkTheme.dp(this, 18), 0);
         scroller.setLayoutParams(lp);
+        mStatusScroller = scroller;
         return scroller;
     }
 
-    /** Boxes taaza karo — cards wali hi output ginti (Ready). */
+    /**
+     * v162 (PURE): status BOXES ke entries — {number, ready}
+     * jore, input order me. Sirf wohi projects aate hain jin
+     * ke paas asal outputs hain (mockups + ready > 0) — khaali
+     * project ka box nahi banta (owner ki approved design).
+     * Box me dikhne wala number hamesha Ready count hi hai.
+     * number <= 0 / null / lambai ka farq mehfooz.
+     */
+    static java.util.List<int[]> statusBoxEntries(int[] numbers, int[] mockups,
+                                                  int[] readyCounts) {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        if (numbers == null || mockups == null || readyCounts == null) return out;
+        int len = Math.min(numbers.length,
+            Math.min(mockups.length, readyCounts.length));
+        for (int i = 0; i < len; i++) {
+            if (numbers[i] <= 0) continue;
+            if (mockups[i] + readyCounts[i] <= 0) continue;
+            out.add(new int[]{numbers[i], readyCounts[i]});
+        }
+        return out;
+    }
+
+    /** Boxes taaza karo — cards wali hi output ginti (Mockups + Ready). */
     private void refreshStatusStrip(List<BulkProjects.ProjectInfo> projects) {
         if (mStatusStrip == null) return;
         int size = projects != null ? projects.size() : 0;
         int[] numbers = new int[size];
+        int[] mockups = new int[size];
         int[] ready = new int[size];
         for (int i = 0; i < size; i++) {
             BulkProjects.ProjectInfo p = projects.get(i);
             numbers[i] = p != null ? p.number : 0;
-            ready[i] = numbers[i] > 0
-                ? BulkProjects.outputCounts(numbers[i])[1] : 0;
+            if (numbers[i] > 0) {
+                int[] counts = BulkProjects.outputCounts(numbers[i]);
+                mockups[i] = counts[0];
+                ready[i] = counts[1];
+            }
         }
         mStatusNumbers = numbers;
         mStatusReady = ready;
 
         mStatusStrip.removeAllViews();
-        // Sab projects ke boxes — khaali (0) walay bhi; koi
-        // alag "all empty" text nahi (owner ki design)
-        java.util.List<int[]> all = statusEntries(numbers, ready, false);
+        // v162: boxes sirf un projects ke jin me kuch para ho;
+        // koi qualify na kare to poori strip hi gayab
+        java.util.List<int[]> all = statusBoxEntries(numbers, mockups, ready);
+        if (mStatusScroller != null) {
+            mStatusScroller.setVisibility(
+                all.isEmpty() ? View.GONE : View.VISIBLE);
+        }
         int boxW = statusBoxWidthPx(
             getResources().getDisplayMetrics().widthPixels,
             BulkTheme.dp(this, 36), BulkTheme.dp(this, 8));

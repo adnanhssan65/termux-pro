@@ -774,9 +774,15 @@ public class BulkGalleryActivity extends Activity {
     // ------------------------------------------------------------ v130 toolbar
 
     /**
-     * HTML design ki toolbar EK block me: (count | Select All | CTA) /
-     * (Sort | Grid | Copy/Move) / hint bar. v131: har row ki height
-     * pakki hai (46/42/30dp) — wrap-measure par kuch nahi chhora gaya.
+     * HTML design ki toolbar EK block me: chips (count / Select
+     * All / Lock / Clear / Sort / Grid) / Add row / hint bar.
+     * v131-v161: chips do pakki-height rows (46/42dp) me thay.
+     * v162: chips ab EK ChipFlowLayout (wrap) me hain — Roman
+     * Urdu ke lambe labels ("Sab Select Karo", "Saaf Karo")
+     * pehli row me fit nahi hote thay or Clear pill screen se
+     * kat jati thi; ab jagah kam ho to chips agli line me aa
+     * jate hain, har chip poori dikhti hai. Chips ke kaam
+     * (listeners/fields) bilkul wahi purane hain.
      */
     private View buildToolbarBlock() {
         LinearLayout bar = new LinearLayout(this);
@@ -784,19 +790,18 @@ public class BulkGalleryActivity extends Activity {
         bar.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 6),
             BulkTheme.dp(this, 14), BulkTheme.dp(this, 6));
 
-        // Row 1 — pakki height 46dp
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.setGravity(Gravity.CENTER_VERTICAL);
-        row1.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 46)));
+        ChipFlowLayout chips = new ChipFlowLayout(this);
+        chips.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bar.addView(chips);
+
         mCountLabel = new TextView(this);
         mCountLabel.setTextColor(BulkTheme.accent(this));
         mCountLabel.setTextSize(14);
         mCountLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        row1.addView(mCountLabel);
-        row1.addView(new View(this), new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mCountLabel.setPadding(0, BulkTheme.dp(this, 7), 0, BulkTheme.dp(this, 7));
+        mCountLabel.setLayoutParams(chipFlowLp());
+        chips.addView(mCountLabel);
 
         mSelectAllBtn = toolPillText(BulkStrings.t(this, BulkStrings.SELECT_ALL));
         mSelectAllBtn.setOnClickListener(v -> {
@@ -809,9 +814,10 @@ public class BulkGalleryActivity extends Activity {
             }
             refreshGridState();
         });
-        row1.addView(mSelectAllBtn);
+        mSelectAllBtn.setLayoutParams(chipFlowLp());
+        chips.addView(mSelectAllBtn);
 
-        // v132 redesign: Lock + Clear bhi Row 1 me hain (Add button
+        // v132 redesign: Lock + Clear bhi chips me hain (Add button
         // neeche Add row me gaya). LOCK: on ho to selection se kuch
         // hataya nahi ja sakta — tap, drag, Select All sab sirf ADD
         // karte hain. CLEAR: poori selection ek tap me khaali — lock
@@ -823,11 +829,8 @@ public class BulkGalleryActivity extends Activity {
             mLocked = !mLocked;
             refreshGridState();
         });
-        LinearLayout.LayoutParams lkp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lkp.leftMargin = BulkTheme.dp(this, 6);
-        mLockPill.setLayoutParams(lkp);
-        row1.addView(mLockPill);
+        mLockPill.setLayoutParams(chipFlowLp());
+        chips.addView(mLockPill);
 
         LinearLayout clearPill = toolPill(R.drawable.ic_bulk_trash);
         TextView clearLabel = (TextView) clearPill.getChildAt(1);
@@ -837,21 +840,8 @@ public class BulkGalleryActivity extends Activity {
             mSelectedIds.clear();
             refreshGridState();
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.leftMargin = BulkTheme.dp(this, 6);
-        clearPill.setLayoutParams(clp);
-        row1.addView(clearPill);
-        bar.addView(row1);
-
-        // Row 2 — pakki height 42dp
-        LinearLayout row2 = new LinearLayout(this);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams r2p = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 42));
-        r2p.topMargin = BulkTheme.dp(this, 4);
-        row2.setLayoutParams(r2p);
+        clearPill.setLayoutParams(chipFlowLp());
+        chips.addView(clearPill);
 
         LinearLayout sortPill = toolPill(R.drawable.ic_bulk_sort);
         mSortLabel = (TextView) sortPill.getChildAt(1);
@@ -864,7 +854,8 @@ public class BulkGalleryActivity extends Activity {
             mIds = BulkGalleryState.orderIds(mLoadOrder, mSortMode, mNames);
             refreshGridState();
         });
-        row2.addView(sortPill);
+        sortPill.setLayoutParams(chipFlowLp());
+        chips.addView(sortPill);
 
         LinearLayout gridPill = toolPill(R.drawable.ic_bulk_grid);
         mGridLabel = (TextView) gridPill.getChildAt(1);
@@ -874,15 +865,8 @@ public class BulkGalleryActivity extends Activity {
             if (mGrid != null) mGrid.setNumColumns(mCols);
             refreshGridState();
         });
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gp.leftMargin = BulkTheme.dp(this, 6);
-        gridPill.setLayoutParams(gp);
-        row2.addView(gridPill);
-
-        row2.addView(new View(this), new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(row2);
+        gridPill.setLayoutParams(chipFlowLp());
+        chips.addView(gridPill);
 
         // Add row — pakki height 42dp (v132 redesign): full-width
         // Add (n) button (Sort/Grid row ke neeche, jahan pehle
@@ -912,6 +896,121 @@ public class BulkGalleryActivity extends Activity {
 
         bar.addView(buildHintBar());
         return bar;
+    }
+
+    /** v162: flow chip ke LayoutParams — dayein/neeche 6dp ka faasla (agla chip / agli line). */
+    private ViewGroup.MarginLayoutParams chipFlowLp() {
+        ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = BulkTheme.dp(this, 6);
+        lp.bottomMargin = BulkTheme.dp(this, 6);
+        return lp;
+    }
+
+    /**
+     * v162 (PURE): flow lines ki tadaad — widths = har chip ki
+     * kul chaudi (margins samet), tartib wahi jo layout ki hai.
+     * Ek chip line se lambi ho to wo apni line par akeli rehti
+     * hai (pehli chip kabhi wrap nahi hoti).
+     */
+    static int chipFlowLineCount(int[] widths, int availableWidth) {
+        if (widths == null || widths.length == 0) return 0;
+        int lines = 1;
+        int x = 0;
+        for (int w : widths) {
+            if (x > 0 && x + w > availableWidth) {
+                lines++;
+                x = 0;
+            }
+            x += w;
+        }
+        return lines;
+    }
+
+    /**
+     * v162: saada flow (wrap) layout — chips ko bayein se
+     * dayein rakhta hai; line bhar jaye to agli line. Har chip
+     * apni asal wrap-content size par measure hoti hai or
+     * MarginLayoutParams ke margins ka ehtiram hota hai.
+     * Sirf toolbar chips ke liye hai — koi aur behavior nahi.
+     */
+    static class ChipFlowLayout extends ViewGroup {
+        ChipFlowLayout(android.content.Context ctx) {
+            super(ctx);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int avail = Math.max(0, MeasureSpec.getSize(widthSpec)
+                - getPaddingLeft() - getPaddingRight());
+            int x = 0;
+            int lineH = 0;
+            int totalH = getPaddingTop() + getPaddingBottom();
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                measureChildWithMargins(child, widthSpec, 0, heightSpec, 0);
+                MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+                if (x > 0 && x + cw > avail) {
+                    totalH += lineH;
+                    x = 0;
+                    lineH = 0;
+                }
+                x += cw;
+                lineH = Math.max(lineH, ch);
+            }
+            totalH += lineH;
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec),
+                resolveSize(totalH, heightSpec));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int avail = Math.max(0, (r - l) - getPaddingLeft() - getPaddingRight());
+            int x = getPaddingLeft();
+            int y = getPaddingTop();
+            int lineH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+                if (x > getPaddingLeft() && x - getPaddingLeft() + cw > avail) {
+                    y += lineH;
+                    x = getPaddingLeft();
+                    lineH = 0;
+                }
+                child.layout(x + lp.leftMargin, y + lp.topMargin,
+                    x + lp.leftMargin + child.getMeasuredWidth(),
+                    y + lp.topMargin + child.getMeasuredHeight());
+                x += cw;
+                lineH = Math.max(lineH, ch);
+            }
+        }
+
+        @Override
+        protected LayoutParams generateDefaultLayoutParams() {
+            return new MarginLayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        }
+
+        @Override
+        public LayoutParams generateLayoutParams(android.util.AttributeSet attrs) {
+            return new MarginLayoutParams(getContext(), attrs);
+        }
+
+        @Override
+        protected LayoutParams generateLayoutParams(LayoutParams p) {
+            return new MarginLayoutParams(p);
+        }
+
+        @Override
+        protected boolean checkLayoutParams(LayoutParams p) {
+            return p instanceof MarginLayoutParams;
+        }
     }
 
     /** Hint bar (HTML): swipe tip bayein, kul items dayein — accent-soft patti, pakki height 30dp. */

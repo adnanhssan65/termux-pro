@@ -118,12 +118,9 @@ public final class BulkMediaRegister {
 
     private static final String PREFS = "bulk_media_register";
     private static final String KEY_PREFIX = "registered_";
-    /** v154: Wait Time (seconds) — auto pass se pehle ka settle waqfa. */
-    private static final String KEY_WAIT_SECONDS = "register_wait_seconds";
-    /** v154: Wait Time ki shipped default (seconds) — reset isi par jata hai. */
-    public static final int DEFAULT_WAIT_SECONDS = 0;
-    /** v154: Wait Time ki zyada se zyada qeemat (seconds). */
-    public static final int MAX_WAIT_SECONDS = 600;
+    // v162: Wait Time setting mukammal KHATAM (owner ka
+    // hukm) — us ki key, constants or resolvers gaye; koi
+    // wait kahin apply nahi hota, runs hamesha 0 seconds jese.
     /** v149 Item F: Order Fix switch (More Settings) — default ON. */
     private static final String KEY_ENABLED = "order_fix_enabled";
     /** v152: Sequence Fix switch (More Settings) — default OFF. */
@@ -672,38 +669,6 @@ public final class BulkMediaRegister {
         try {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ALAG_SECOND, on).apply();
-        } catch (Exception ignored) {}
-    }
-
-    // ------------------------------------------------------------ v154: wait time
-
-    /** v154: Wait Time ka faisla (pure) — default 0, hadd 0..MAX_WAIT_SECONDS. */
-    public static int resolveWaitSeconds(Integer stored) {
-        if (stored == null) return DEFAULT_WAIT_SECONDS;
-        if (stored < 0) return 0;
-        return Math.min(stored, MAX_WAIT_SECONDS);
-    }
-
-    /** v154: Wait Time (seconds) — shipped default DEFAULT_WAIT_SECONDS. */
-    public static int waitSeconds(Context ctx) {
-        if (ctx == null) return DEFAULT_WAIT_SECONDS;
-        try {
-            SharedPreferences prefs =
-                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            Integer stored = prefs.contains(KEY_WAIT_SECONDS)
-                ? prefs.getInt(KEY_WAIT_SECONDS, DEFAULT_WAIT_SECONDS) : null;
-            return resolveWaitSeconds(stored);
-        } catch (Exception e) {
-            return DEFAULT_WAIT_SECONDS;
-        }
-    }
-
-    /** v154: Wait Time save karo (More Settings editor; reset bhi yahin se). */
-    public static void setWaitSeconds(Context ctx, int seconds) {
-        if (ctx == null) return;
-        try {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putInt(KEY_WAIT_SECONDS, resolveWaitSeconds(seconds)).apply();
         } catch (Exception ignored) {}
     }
 

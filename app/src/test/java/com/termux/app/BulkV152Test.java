@@ -397,21 +397,23 @@ public class BulkV152Test {
         assertNotNull(src);
         // family rows body me lagti hain (v154: sequence/alag ki
         // jagah autoScan + waitTime; v161: autoScan gaya,
-        // Gallery Scan apni galleryScanRow me baqi)
-        assertTrue(src.contains("body.addView(runViewRow());"));
+        // Gallery Scan apni galleryScanRow me baqi; v162:
+        // runView + waitTime rows bhi KHATAM — BulkV162Test)
+        assertFalse(src.contains("body.addView(runViewRow());"));
         assertTrue(src.contains("body.addView(showpieceEditRow());"));
         assertFalse(src.contains("body.addView(autoScanRow());"));
         assertTrue(src.contains("body.addView(galleryScanRow());"));
-        assertTrue(src.contains("body.addView(waitTimeRow());"));
+        assertFalse(src.contains("body.addView(waitTimeRow());"));
         assertFalse(src.contains("body.addView(sequenceFixRow());"));
         assertFalse(src.contains("body.addView(alagSecondRow());"));
         // editor teen fields save karta hai
         assertTrue(src.contains("BulkRunSettings.setShowpieceName"));
         assertTrue(src.contains("BulkRunSettings.setShowpieceLoading"));
         assertTrue(src.contains("BulkRunSettings.setShowpieceDone"));
-        // settings apni apni jagah par (v161: Auto Scan setter gaya)
+        // settings apni apni jagah par (v161: Auto Scan setter
+        // gaya; v162: Wait Time setter bhi gaya)
         assertFalse(src.contains("BulkMediaRegister.setAutoScanEnabled"));
-        assertTrue(src.contains("BulkMediaRegister.setWaitSeconds"));
+        assertFalse(src.contains("BulkMediaRegister.setWaitSeconds"));
     }
 
     @Test
@@ -430,10 +432,10 @@ public class BulkV152Test {
     public void versionIs152() throws Exception {
         String gradle = findSource(GRADLE);
         assertNotNull(gradle);
-        assertTrue(gradle.contains("versionCode 161"));
+        assertTrue(gradle.contains("versionCode 162"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v161"));
+        assertTrue(dash.contains("Termux Mod v162"));
         assertFalse(dash.contains("Termux Mod v151"));
     }
 }
