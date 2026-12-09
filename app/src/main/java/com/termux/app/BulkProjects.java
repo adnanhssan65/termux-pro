@@ -639,6 +639,88 @@ public final class BulkProjects {
         return out;
     }
 
+    // ------------------------------------------------------------ v165: Quick Run picker visibility (pure)
+
+    /** Quick Run picker me AUTO wapas ane ki had: staged wallpapers >= 2. */
+    public static final int RUN_PICKER_AUTO_ENABLE_MIN = 2;
+
+    /** Chhupaye hue project numbers ki CSV ("21,25") -> set (pure). */
+    public static java.util.Set<Integer> parseRunPickerHidden(String csv) {
+        java.util.Set<Integer> out = new java.util.TreeSet<>();
+        if (csv == null) return out;
+        for (String part : csv.split(",")) {
+            try {
+                int n = Integer.parseInt(part.trim());
+                if (n > 0) out.add(n);
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    /** Chhupaye hue numbers ka set -> CSV (tartib number ki, pure). */
+    public static String runPickerHiddenCsv(java.util.Set<Integer> hidden) {
+        StringBuilder sb = new StringBuilder();
+        if (hidden != null) {
+            for (Integer n : new java.util.TreeSet<>(hidden)) {
+                if (n == null || n <= 0) continue;
+                if (sb.length() > 0) sb.append(',');
+                sb.append(n.intValue());
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * AUTO-ENABLE (pure): jin chhupaye hue projects ki staged
+     * ginti (picker wali hi ginti — <N>_wallpapers) AUTO_ENABLE
+     * had (2) ya zyada ho gayi ho, un ka OFF khud saaf ho jata
+     * hai. Baqi hidden waisa hi rehta hai. Naya set return hota
+     * hai (input nahi badalta).
+     */
+    public static java.util.Set<Integer> clearAutoEnabledHidden(
+            java.util.Set<Integer> hidden, Map<Integer, Integer> wallpapersByNumber) {
+        java.util.Set<Integer> out = new java.util.TreeSet<>();
+        if (hidden == null) return out;
+        for (Integer n : hidden) {
+            if (n == null) continue;
+            Integer w = wallpapersByNumber == null ? null : wallpapersByNumber.get(n);
+            if (w != null && w >= RUN_PICKER_AUTO_ENABLE_MIN) continue; // auto ON
+            out.add(n);
+        }
+        return out;
+    }
+
+    /** Picker list = runnable me se chhupaye hue hata kar (pure). */
+    public static List<ProjectInfo> filterRunPickerVisible(List<ProjectInfo> runnable,
+                                                             java.util.Set<Integer> hidden) {
+        List<ProjectInfo> out = new ArrayList<>();
+        if (runnable == null) return out;
+        for (ProjectInfo p : runnable) {
+            if (p == null) continue;
+            if (hidden != null && hidden.contains(p.number)) continue;
+            out.add(p);
+        }
+        return out;
+    }
+
+    /**
+     * Settings sheet ki list (pure, owner correction): SIRF woh
+     * projects jin ki picker ginti theek 1 hai — OFF toggle sirf
+     * unhi ke liye hai. Ginti 2+ ho jaye to project aam picker
+     * me khud dikhta hai or is list se bhi nikal jata hai.
+     */
+    public static List<ProjectInfo> filterRunPickerToggleable(
+            List<ProjectInfo> projects, Map<Integer, Integer> wallpapersByNumber) {
+        List<ProjectInfo> out = new ArrayList<>();
+        if (projects == null) return out;
+        for (ProjectInfo p : projects) {
+            if (p == null || p.number <= 0 || wallpapersByNumber == null) continue;
+            Integer w = wallpapersByNumber.get(p.number);
+            if (w != null && w == 1) out.add(p);
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------ disk IO helpers
 
     /**

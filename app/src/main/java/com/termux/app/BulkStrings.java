@@ -217,6 +217,10 @@ public final class BulkStrings {
     // v127 — naya design: Run / Quick Run, hub, ready assets, output folder, font, contact
     public static final String NAV_RUN = "nav_run";
     public static final String QUICK_RUN_TITLE = "quick_run_title";
+    // v165 — Quick Run picker ki list settings (gear wali sheet)
+    public static final String RUN_PICKER_LIST_SETTINGS = "run_picker_list_settings";
+    public static final String RUN_PICKER_SHOW_IN_LIST = "run_picker_show_in_list";
+    public static final String RUN_PICKER_AUTO_NOTE = "run_picker_auto_note";
     public static final String SEARCH_PROJECT = "search_project";
     public static final String READY_COUNT = "ready_count";
     public static final String NO_MATCHING = "no_matching";
@@ -706,6 +710,11 @@ public final class BulkStrings {
         // v127 — naya design + additions
         put(NAV_RUN, "Run", "Run");
         put(QUICK_RUN_TITLE, "Select Project to Run", "Run Karne Ke Liye Project Chunein");
+        put(RUN_PICKER_LIST_SETTINGS, "List Settings", "List Settings");
+        put(RUN_PICKER_SHOW_IN_LIST, "Show in this list", "Is list me dikhao");
+        put(RUN_PICKER_AUTO_NOTE,
+            "A hidden project comes back on its own when it has 2 or more wallpapers",
+            "Chhupaya hua project khud wapas aa jata hai jab us me 2 ya zyada wallpapers hon");
         put(SEARCH_PROJECT, "Search project...", "Project search karein...");
         put(READY_COUNT, "%d Ready", "%d Ready");
         put(NO_MATCHING, "No matching projects", "Koi project nahi mila");

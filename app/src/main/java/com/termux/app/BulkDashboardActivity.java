@@ -1317,8 +1317,12 @@ public class BulkDashboardActivity extends Activity {
     /**
      * Quick Run popup (Home ki Run row se): search + sirf RUNNABLE
      * projects (jin ke <N>_wallpapers me kam az kam 1 wallpaper ho —
-     * BulkProjects.filterRunnable). Upar gear icon = Run Settings
-     * (HD + Size + Auto/Manual). Tap par BulkRunHelper run karta hai.
+     * BulkProjects.filterRunnable). Upar gear icon = List Settings
+     * sheet (v165: sirf 1-item projects ke "Show in this list"
+     * toggles; OFF wale picker se chhupte hain, ginti 2+ par
+     * auto wapas; Run Settings HD + Size + Auto/Manual usi sheet
+     * ki pehli row se khulta hai). Tap par BulkRunHelper run
+     * karta hai.
      */
     private void showQuickRun() {
         final android.app.Dialog dialog = new android.app.Dialog(this);
@@ -1350,7 +1354,6 @@ public class BulkDashboardActivity extends Activity {
             BulkTheme.dp(this, 36), BulkTheme.dp(this, 36));
         gp.leftMargin = BulkTheme.dp(this, 8);
         gear.setLayoutParams(gp);
-        gear.setOnClickListener(v -> BulkRunHelper.showRunSettings(this));
         topRow.addView(gear);
         panel.addView(topRow);
 
@@ -1363,21 +1366,33 @@ public class BulkDashboardActivity extends Activity {
         panel.addView(listBox);
 
         // Runnable projects + counts (ek dafa hisaab)
+        final java.util.List<BulkProjects.ProjectInfo> allProjects = new java.util.ArrayList<>();
         final java.util.List<BulkProjects.ProjectInfo> runnable = new java.util.ArrayList<>();
         final java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
         try {
-            java.util.List<BulkProjects.ProjectInfo> all = BulkProjects.mergeProjects(
-                ProjectsLauncher.readProjectsList(), BulkProjects.scanDiskProjects());
-            for (BulkProjects.ProjectInfo p : all) {
+            allProjects.addAll(BulkProjects.mergeProjects(
+                ProjectsLauncher.readProjectsList(), BulkProjects.scanDiskProjects()));
+            for (BulkProjects.ProjectInfo p : allProjects) {
                 if (p.number > 0) {
                     counts.put(p.number, BulkProjects.countFiles(
                         BulkProjects.wallpapersDir(p.number)));
                 }
             }
-            runnable.addAll(BulkProjects.filterRunnable(all, counts));
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Quick Run list nahi bani: " + e.getMessage());
         }
+        // v165: chhupaye hue projects (gear wali sheet se OFF kiye
+        // hue) picker se bahar; ginti 2+ ho jaye to OFF khud saaf
+        // (auto-enable) or persisted set bhi durust ho jata hai
+        final Runnable rebuildRunnable = () -> {
+            java.util.Set<Integer> hidden = BulkProjects.clearAutoEnabledHidden(
+                BulkPanelSettings.runPickerHidden(this), counts);
+            BulkPanelSettings.storeRunPickerHidden(this, hidden);
+            runnable.clear();
+            runnable.addAll(BulkProjects.filterRunPickerVisible(
+                BulkProjects.filterRunnable(allProjects, counts), hidden));
+        };
+        rebuildRunnable.run();
 
         final Runnable refreshList = () -> {
             listBox.removeAllViews();
@@ -1408,7 +1423,137 @@ public class BulkDashboardActivity extends Activity {
             @Override public void afterTextChanged(android.text.Editable s) {}
         });
 
+        // v165: gear = List Settings sheet (sirf 1-item projects ke
+        // "Show in this list" toggles) + Run Settings ka rasta
+        gear.setOnClickListener(v -> showRunPickerSheet(allProjects, counts, () -> {
+            rebuildRunnable.run();
+            refreshList.run();
+        }));
+
         BulkTheme.showPanelDialog(this, panel);
+    }
+
+    /**
+     * v165: Quick Run gear wali settings sheet. Owner correction:
+     * list me SIRF woh projects ate hain jin ki staged ginti
+     * theek 1 hai — un ke liye "Show in this list" toggle hai
+     * (default ON). OFF kiya hua project picker se chhup jata
+     * hai (choice persisted rehti hai); ginti 2+ ho jaye to woh
+     * project picker me aam tor par khud dikhta hai or is list
+     * se bhi nikal jata hai. Upar Run Settings (HD/Size) ki row
+     * pehle wali hi hai.
+     */
+    private void showRunPickerSheet(
+            final java.util.List<BulkProjects.ProjectInfo> allProjects,
+            final java.util.Map<Integer, Integer> counts,
+            final Runnable onChanged) {
+        final android.app.Dialog sheet = new android.app.Dialog(this);
+        LinearLayout panel = BulkTheme.modalPanel(this,
+            BulkStrings.t(this, BulkStrings.RUN_PICKER_LIST_SETTINGS), sheet);
+
+        // Run Settings row (pehle gear yahi kholta tha — rasta mehfooz)
+        LinearLayout rsRow = new LinearLayout(this);
+        rsRow.setOrientation(LinearLayout.HORIZONTAL);
+        rsRow.setGravity(Gravity.CENTER_VERTICAL);
+        rsRow.setBackground(BulkTheme.pillBg(this));
+        rsRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
+        rsRow.setClickable(true);
+        TextView rsLabel = new TextView(this);
+        rsLabel.setText(BulkStrings.t(this, BulkStrings.RUN_SETTINGS));
+        rsLabel.setTextSize(13.5f);
+        rsLabel.setTypeface(medium());
+        rsLabel.setTextColor(BulkTheme.textMain(this));
+        rsRow.addView(rsLabel, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView rsChev = new TextView(this);
+        rsChev.setText("›");
+        rsChev.setTextSize(17);
+        rsChev.setTextColor(BulkTheme.textMuted(this));
+        rsRow.addView(rsChev);
+        rsRow.setOnClickListener(v -> BulkRunHelper.showRunSettings(this));
+        panel.addView(rsRow);
+
+        TextView note = new TextView(this);
+        note.setText(BulkStrings.t(this, BulkStrings.RUN_PICKER_AUTO_NOTE));
+        note.setTextSize(11.5f);
+        note.setTextColor(BulkTheme.textMuted(this));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        np.setMargins(0, BulkTheme.dp(this, 10), 0, BulkTheme.dp(this, 2));
+        note.setLayoutParams(np);
+        panel.addView(note);
+
+        // Sirf theek-1 ginti wale projects (owner correction)
+        java.util.List<BulkProjects.ProjectInfo> toggleable =
+            BulkProjects.filterRunPickerToggleable(allProjects, counts);
+        final java.util.Set<Integer> hidden = BulkPanelSettings.runPickerHidden(this);
+        if (toggleable.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText(BulkStrings.t(this, BulkStrings.NO_MATCHING));
+            none.setTextColor(BulkTheme.textMuted(this));
+            none.setTextSize(12);
+            none.setPadding(0, BulkTheme.dp(this, 8), 0, BulkTheme.dp(this, 4));
+            panel.addView(none);
+        } else {
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            for (final BulkProjects.ProjectInfo p : toggleable) {
+                col.addView(runPickerToggleRow(p, !hidden.contains(p.number), on -> {
+                    BulkPanelSettings.setRunPickerProjectHidden(this, p.number, !on);
+                    if (onChanged != null) onChanged.run();
+                }));
+            }
+            scroll.addView(col);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.5));
+            sp.topMargin = BulkTheme.dp(this, 6);
+            scroll.setLayoutParams(sp);
+            panel.addView(scroll);
+        }
+
+        BulkTheme.showPanelDialog(this, panel);
+    }
+
+    /** v165: settings sheet ki ek toggle row — project naam + "Show in this list" switch. */
+    private LinearLayout runPickerToggleRow(final BulkProjects.ProjectInfo p, boolean shown,
+                                              final java.util.function.Consumer<Boolean> onToggle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 10),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = BulkTheme.dp(this, 8);
+        row.setLayoutParams(lp);
+        row.setClickable(true);
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(p.name);
+        name.setTextSize(13.5f);
+        name.setTypeface(medium());
+        name.setTextColor(BulkTheme.textMain(this));
+        texts.addView(name);
+        TextView sub = new TextView(this);
+        sub.setText(BulkStrings.t(this, BulkStrings.RUN_PICKER_SHOW_IN_LIST));
+        sub.setTextSize(11);
+        sub.setTextColor(BulkTheme.textMuted(this));
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        final android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setChecked(shown);
+        sw.setOnCheckedChangeListener((button, on) -> { if (onToggle != null) onToggle.accept(on); });
+        row.addView(sw);
+        row.setOnClickListener(v -> sw.toggle());
+        return row;
     }
 
     private LinearLayout quickRunRow(final BulkProjects.ProjectInfo p, Integer wallCount,

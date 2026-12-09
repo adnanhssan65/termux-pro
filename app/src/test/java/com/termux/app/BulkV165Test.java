@@ -236,6 +236,67 @@ public class BulkV165Test {
         }
     }
 
+    // ------------------------------------------------------------ run picker visibility (fix #2, corrected)
+
+    private static BulkProjects.ProjectInfo proj(int n) {
+        return new BulkProjects.ProjectInfo(n, "Project " + n, null, null, null, false);
+    }
+
+    @Test
+    public void runPickerSheetListsOnlyExactlyOneItemProjects() {
+        java.util.List<BulkProjects.ProjectInfo> all = java.util.Arrays.asList(
+            proj(1), proj(3), proj(7), proj(21), proj(22));
+        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        counts.put(1, 5); counts.put(3, 2); counts.put(7, 0);
+        counts.put(21, 1); counts.put(22, 1);
+        java.util.List<BulkProjects.ProjectInfo> t =
+            BulkProjects.filterRunPickerToggleable(all, counts);
+        assertEquals(2, t.size());
+        assertEquals(21, t.get(0).number);
+        assertEquals(22, t.get(1).number);
+    }
+
+    @Test
+    public void runPickerHiddenOffProjectExcludedAndAutoReenableAtTwo() {
+        java.util.List<BulkProjects.ProjectInfo> runnable = java.util.Arrays.asList(
+            proj(1), proj(21));
+        java.util.Set<Integer> hidden = BulkProjects.parseRunPickerHidden("21");
+        // OFF kiya hua 1-item project picker se bahar
+        java.util.List<BulkProjects.ProjectInfo> vis =
+            BulkProjects.filterRunPickerVisible(runnable, hidden);
+        assertEquals(1, vis.size());
+        assertEquals(1, vis.get(0).number);
+        // Ginti 1 par auto-enable NAHI hota
+        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        counts.put(21, 1);
+        assertTrue(BulkProjects.clearAutoEnabledHidden(hidden, counts).contains(21));
+        // Ginti 2+ par OFF khud saaf — project picker me wapas
+        counts.put(21, 2);
+        java.util.Set<Integer> cleared = BulkProjects.clearAutoEnabledHidden(hidden, counts);
+        assertFalse(cleared.contains(21));
+        vis = BulkProjects.filterRunPickerVisible(runnable, cleared);
+        assertEquals(2, vis.size());
+        // CSV round-trip (persistence format)
+        assertEquals("3,21", BulkProjects.runPickerHiddenCsv(
+            BulkProjects.parseRunPickerHidden("21, 3, bogus, 0")));
+        assertTrue(BulkProjects.parseRunPickerHidden("").isEmpty());
+        assertTrue(BulkProjects.parseRunPickerHidden(null).isEmpty());
+    }
+
+    @Test
+    public void runPickerWiringPresent() throws Exception {
+        String dash = findSource(DASH);
+        assertNotNull(dash);
+        assertTrue(dash.contains("showRunPickerSheet"));
+        assertTrue(dash.contains("filterRunPickerToggleable"));
+        assertTrue(dash.contains("filterRunPickerVisible"));
+        assertTrue(dash.contains("clearAutoEnabledHidden"));
+        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this)"));
+        String ps = findSource(PANEL_SETTINGS);
+        assertTrue(ps.contains("KEY_RUN_PICKER_HIDDEN = \"run_picker_hidden\""));
+        assertTrue(ps.contains("setRunPickerProjectHidden"));
+    }
+
     // ------------------------------------------------------------ list order threshold >= 2
 
     private static void assertOrder(int[] expected, int[] numbers, int[] totals) {

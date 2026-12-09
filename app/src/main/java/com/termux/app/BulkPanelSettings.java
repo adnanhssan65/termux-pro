@@ -57,6 +57,8 @@ public final class BulkPanelSettings {
     public static final String KEY_CONTACT = "panel_contact";
     public static final String KEY_LOGO_ZOOM = "panel_logo_zoom";
     public static final String KEY_ICON = "panel_icon";
+    /** v165: Quick Run picker me owner ke chhupaye hue projects (CSV numbers). */
+    public static final String KEY_RUN_PICKER_HIDDEN = "run_picker_hidden";
 
     /** Backup ke andar custom logo (base64 PNG) ki synthetic key. */
     public static final String LOGO_BACKUP_KEY = PREFS + "|panel_logo_png";
@@ -442,6 +444,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, KEY_ICON_EXPLICIT, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V163_RESET, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V165_RESET, 'b', "false"));
+        REGISTRY.add(new Entry(PREFS, KEY_RUN_PICKER_HIDDEN, 's', ""));
         REGISTRY.add(new Entry(PREFS, KEY_PREVIEW_V163_CLEANUP, 'b', "false"));
         // bulk_gallery — scroll button (BulkScrollSettings ki key)
         REGISTRY.add(new Entry(GALLERY_PREFS, "scroll_button_show", 'b', "true"));
@@ -804,6 +807,31 @@ public final class BulkPanelSettings {
         } catch (Exception e) {
             return DEFAULT_ICON;
         }
+    }
+
+    /** v165: Quick Run picker ke chhupaye hue projects (persisted set). */
+    public static java.util.Set<Integer> runPickerHidden(Context c) {
+        try {
+            return BulkProjects.parseRunPickerHidden(
+                prefs(c).getString(KEY_RUN_PICKER_HIDDEN, ""));
+        } catch (Exception e) {
+            return new java.util.TreeSet<>();
+        }
+    }
+
+    /** v165: chhupaye hue projects ka set mehfooz karo. */
+    public static void storeRunPickerHidden(Context c, java.util.Set<Integer> hidden) {
+        try {
+            prefs(c).edit().putString(KEY_RUN_PICKER_HIDDEN,
+                BulkProjects.runPickerHiddenCsv(hidden)).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** v165: ek project ko picker me chhupao / wapas dikhao (persisted). */
+    public static void setRunPickerProjectHidden(Context c, int number, boolean hidden) {
+        java.util.Set<Integer> set = runPickerHidden(c);
+        if (hidden) set.add(number); else set.remove(number);
+        storeRunPickerHidden(c, set);
     }
 
     public static void setIconChoice(Context c, String id) {
