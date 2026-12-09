@@ -761,10 +761,12 @@ public class BulkDashboardActivity extends Activity {
         heroLeft.setOrientation(LinearLayout.VERTICAL);
         heroLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        // v135: Control Panel se custom logo laga ho to wahi.
-        // v163: warna mojooda Launcher preset ka apna logo (selection
-        // badalte hi header bhi badal jata hai — pehle wala monitor
-        // icon khatam)
+        // v135: Control Panel se custom logo laga ho to wahi, warna
+        // pehle wala monitor icon (design bilkul waisa hi)
+        // v164: v163 wala preset photo logo hero se khatam — owner ko
+        // home screen par photo logo nahi chahiye tha; sirf title ka
+        // naam selection ko follow karta hai, icon wapas purana
+        // themed line icon hi hai.
         android.graphics.Bitmap customLogo = BulkPanelSettings.loadLogo(this);
         if (customLogo != null) {
             android.widget.ImageView logoIv = new android.widget.ImageView(this);
@@ -774,13 +776,9 @@ public class BulkDashboardActivity extends Activity {
             logoIv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 42)));
             heroLeft.addView(logoIv);
         } else {
-            android.widget.ImageView presetIv = new android.widget.ImageView(this);
-            presetIv.setImageResource(BulkControlPanelActivity.launcherIconRes(
-                BulkPanelSettings.iconChoice(this)));
-            presetIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            presetIv.setBackground(BulkTheme.roundedBg(this, BulkTheme.accentSoft(this), 12, BulkTheme.accentBorder(this), 1));
-            presetIv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 42)));
-            heroLeft.addView(presetIv);
+            android.widget.ImageView monitor = BulkTheme.icon(this, R.drawable.ic_bulk_monitor, BulkTheme.accent(this), 42);
+            monitor.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 37)));
+            heroLeft.addView(monitor);
         }
 
         TextView title = new TextView(this);
@@ -1211,7 +1209,7 @@ public class BulkDashboardActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView version = new TextView(this);
-        version.setText("Termux Mod v163");
+        version.setText("Termux Mod v164");
         version.setTextSize(11);
         version.setTextColor(BulkTheme.textMuted(this));
         footer.addView(version, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

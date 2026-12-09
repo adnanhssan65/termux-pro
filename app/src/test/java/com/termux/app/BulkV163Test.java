@@ -30,11 +30,13 @@ import java.util.List;
  *     selection sanitize hokar Wall Frame par girti hai, or
  *     update ke baad BulkIconReconcileReceiver migration +
  *     aliases laga deta hai — missing-icon state mumkin nahi.
- *  3. Home header sync: dashboard ke hero icon + bara title or
- *     Control Panel ke header subtitle — teeno mojooda Launcher
- *     selection se bante hain (naam ka wahid source
- *     BulkStrings.iconNameKey). Slogan, footer credit, themes
- *     or baqi screens bilkul waisi hi.
+ *  3. Home header sync: dashboard ka bara title or Control Panel
+ *     ke header subtitle — dono mojooda Launcher selection ke
+ *     naam se bante hain (naam ka wahid source
+ *     BulkStrings.iconNameKey). (Hero icon v163 me preset logo
+ *     tha, v164 me owner ke hukm par wapas purana monitor line
+ *     icon hai — BulkV164Test dekho.) Slogan, footer credit,
+ *     themes or baqi screens bilkul waisi hi.
  *  4. Previews (owner addition #2): har bundled project 1..24
  *     ki preview lazmi dikhe. Asal wajah: install par ZIP ke raw
  *     template (P1/P3/P4/P6/P7/P11/P12/P13/P21 ke khaali frame)
@@ -119,9 +121,9 @@ public class BulkV163Test {
     @Test
     public void versionIs163() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 163"));
+        assertTrue(gradle.contains("versionCode 164"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v163"));
+        assertTrue(dash.contains("Termux Mod v164"));
     }
 
     // ------------------------------------------------------------ 7 presets (pure)
@@ -365,12 +367,14 @@ public class BulkV163Test {
         assertTrue(title.contains("BulkStrings.iconNameKey"));
         assertTrue(title.contains("BulkPanelSettings.iconChoice(this)"));
         assertFalse(title.contains("appName(this)"));
-        // Hero icon: custom logo na ho to selection ka preset logo
+        // Hero icon: v164 me tabdeel — preset photo logo khatam,
+        // wapas purana themed monitor line icon (owner ka hukm);
+        // sirf title ka naam selection ko follow karta hai
         String hero = dash.substring(dash.indexOf("customLogo"));
         hero = hero.substring(0, hero.indexOf("TextView title = new TextView(this);"));
-        assertTrue(hero.contains("BulkControlPanelActivity.launcherIconRes"));
-        assertTrue(hero.contains("BulkPanelSettings.iconChoice(this)"));
-        assertFalse(hero.contains("ic_bulk_monitor"));
+        assertTrue(hero.contains("R.drawable.ic_bulk_monitor"));
+        assertTrue(hero.contains("BulkTheme.icon(this, R.drawable.ic_bulk_monitor"));
+        assertFalse(hero.contains("launcherIconRes"));
         // Jo nahi badalna tha: slogan line + footer developer credit
         assertTrue(dash.contains("subtitle.setText(BulkPanelSettings.slogan(this));"));
         assertTrue(dash.contains("DEVELOPER • MEHAR ADNAN"));
@@ -388,8 +392,9 @@ public class BulkV163Test {
 
     @Test
     public void defaultHeaderIsWallFrame() {
-        // Fresh install: selection = Wall Frame -> header me Wall
-        // Frame ka logo + "Wall Frame" naam (mapping upar verify hai)
+        // Fresh install: selection = Wall Frame -> header ke title
+        // me "Wall Frame" naam (mapping upar verify hai; hero icon
+        // v164 se wapas monitor line icon hai)
         assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
         assertEquals("Wall Frame",
             BulkStrings.get(BulkStrings.iconNameKey(BulkPanelSettings.DEFAULT_ICON), false));

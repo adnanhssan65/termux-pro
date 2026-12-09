@@ -83,9 +83,9 @@ public class BulkV161Test {
     @Test
     public void versionIs161() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 163"));
+        assertTrue(gradle.contains("versionCode 164"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v163"));
+        assertTrue(dash.contains("Termux Mod v164"));
     }
 
     // ------------------------------------------------------------ Gallery = v157
