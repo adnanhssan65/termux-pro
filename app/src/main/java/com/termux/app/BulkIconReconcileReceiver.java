@@ -9,6 +9,10 @@ import android.content.Intent;
  *  1. One-time migration — selection Wall Frame par reset (owner
  *     ka hukm: app ka chehra ab Wall Frame hai; flag lagne ke
  *     baad dobara kabhi reset nahi hoti).
+ * v165: isi receiver me ek or one-time migration jud gayi —
+ *     v163 wali ke BAAD selection Mock Studio par reset (owner
+ *     ka naya hukm: app ka chehra ab Mock Studio; apna alag flag,
+ *     flag lagne ke baad dobara kabhi reset nahi hoti).
  *  2. Launcher aliases ko mojooda selection par dobara lagana.
  *  3. One-time preview safai — bundled projects (1..24) ki
  *     template-bani saved previews delete (flag-guarded), taake
@@ -31,6 +35,7 @@ public class BulkIconReconcileReceiver extends BroadcastReceiver {
             return;
         }
         BulkPanelSettings.applyV163IconMigration(context);
+        BulkPanelSettings.applyV165IconMigration(context);
         BulkControlPanelActivity.applyIconAliases(context,
             BulkPanelSettings.iconChoice(context));
         if (BulkPanelSettings.shouldRunV163PreviewCleanup(

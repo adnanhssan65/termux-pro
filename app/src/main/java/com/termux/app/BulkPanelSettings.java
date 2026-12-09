@@ -276,8 +276,8 @@ public final class BulkPanelSettings {
     // v163: popup ke 7 presets — har ek ka apna asal logo. Order =
     // popup ki order (Wall Frame, Mock Studio, FrameLab, Termux Mod,
     // Termux Pro, Mehar Design, Adnan x Designs).
-    public static final String ICON_WALLFRAME = "wallframe"; // Wall Frame (v163: DEFAULT)
-    public static final String ICON_MOCKSTUDIO = "mockstudio"; // Mock Studio
+    public static final String ICON_WALLFRAME = "wallframe"; // Wall Frame (v163: DEFAULT tha)
+    public static final String ICON_MOCKSTUDIO = "mockstudio"; // Mock Studio (v165: DEFAULT)
     public static final String ICON_FRAMELAB = "framelab";   // FrameLab
     public static final String ICON_TILE = "tile";   // Termux Mod — gear logo
     public static final String ICON_PRO = "pro";     // Termux Pro — crown logo
@@ -286,10 +286,11 @@ public final class BulkPanelSettings {
     public static final List<String> ICON_IDS = Arrays.asList(
         ICON_WALLFRAME, ICON_MOCKSTUDIO, ICON_FRAMELAB, ICON_TILE,
         ICON_PRO, ICON_MEHAR, ICON_ADNANX);
-    // v163: owner ka hukm — app ka chehra ab Wall Frame hai. Fresh
-    // install, invalid/removed stored value ka fallback, or v163
-    // upgrade ki one-time migration — teeno ka jawab Wall Frame.
-    public static final String DEFAULT_ICON = ICON_WALLFRAME;
+    // v163: owner ka hukm — app ka chehra Wall Frame tha. v165:
+    // owner ka naya hukm — app ka chehra ab Mock Studio hai. Fresh
+    // install, invalid/removed stored value ka fallback, or v165
+    // upgrade ki one-time migration — teeno ka jawab Mock Studio.
+    public static final String DEFAULT_ICON = ICON_MOCKSTUDIO;
 
     /**
      * v139: user ne Launcher preset KHUD chuna tha ya nahi. Explicit
@@ -310,6 +311,15 @@ public final class BulkPanelSettings {
     public static final String KEY_ICON_V163_RESET = "panel_icon_v163_reset";
 
     /**
+     * v165 one-time migration ka flag (v163 wale se ALAG): v165 par
+     * upgrade hote hi selection Mock Studio par reset hoti hai
+     * (owner ka hukm — app ka chehra ab Mock Studio). Flag lag jane
+     * ke baad dobara kabhi reset nahi hoti; user baad me jo preset
+     * chune wahi rehta hai.
+     */
+    public static final String KEY_ICON_V165_RESET = "panel_icon_v165_reset";
+
+    /**
      * v163 one-time preview safai ka flag: upgrade par bundled
      * projects (1..24) ki template-bani saved previews delete
      * hoti hain (BulkPreviewUi.clearSavedPreviewsForBundled) taake
@@ -327,9 +337,9 @@ public final class BulkPanelSettings {
      * Har icon id ki activity-alias class (manifest se match lazmi,
      * ICON_IDS wali hi order). v163: purane "glyph" (Bulk Mockup) or
      * "light" (Mockup Studio) presets khatam — un ki stored value
-     * sanitizeIconId se khud DEFAULT_ICON (Wall Frame) ban jati hai,
-     * or update ke baad BulkIconReconcileReceiver pehle one-time
-     * Wall Frame migration, phir aliases usi par laga deta hai
+     * sanitizeIconId se khud DEFAULT_ICON (v165: Mock Studio) ban
+     * jati hai, or update ke baad BulkIconReconcileReceiver pehle
+     * one-time migrations, phir aliases usi par laga deta hai
      * (koi missing-icon state nahi).
      */
     public static final String[] ICON_ALIASES = {
@@ -431,6 +441,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, KEY_ICON, 's', DEFAULT_ICON));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_EXPLICIT, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V163_RESET, 'b', "false"));
+        REGISTRY.add(new Entry(PREFS, KEY_ICON_V165_RESET, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_PREVIEW_V163_CLEANUP, 'b', "false"));
         // bulk_gallery — scroll button (BulkScrollSettings ki key)
         REGISTRY.add(new Entry(GALLERY_PREFS, "scroll_button_show", 'b', "true"));
@@ -825,6 +836,37 @@ public final class BulkPanelSettings {
             sp.edit().putString(KEY_ICON, ICON_WALLFRAME)
                 .putBoolean(KEY_ICON_EXPLICIT, true)
                 .putBoolean(KEY_ICON_V163_RESET, true).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * v165 upgrade ke baad selection kya hona chahiye (pure):
+     * migration na hui ho to hamesha Mock Studio (stored/explicit
+     * jo bhi ho); migration ho chuki ho to aam effective rule.
+     * Bilkul v163 wale iconAfterV163Upgrade ki tarz par.
+     */
+    public static String iconAfterV165Upgrade(String stored, boolean explicit,
+                                              boolean migrated) {
+        return migrated ? effectiveIconId(stored, explicit) : ICON_MOCKSTUDIO;
+    }
+
+    /**
+     * One-time v165 migration: pehli dafa selection Mock Studio par
+     * reset karke apna (v163 se alag) flag laga deta hai. Return:
+     * is call me reset hua ya nahi. Update receiver
+     * (BulkIconReconcileReceiver) v163 migration ke baad chalata
+     * hai; us ke baad aliases iconChoice() se hi lagte hain.
+     */
+    public static boolean applyV165IconMigration(Context c) {
+        try {
+            SharedPreferences sp = prefs(c);
+            if (sp.getBoolean(KEY_ICON_V165_RESET, false)) return false;
+            sp.edit().putString(KEY_ICON, ICON_MOCKSTUDIO)
+                .putBoolean(KEY_ICON_EXPLICIT, true)
+                .putBoolean(KEY_ICON_V165_RESET, true).apply();
             return true;
         } catch (Exception e) {
             return false;

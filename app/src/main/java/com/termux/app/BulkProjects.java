@@ -860,13 +860,19 @@ public final class BulkProjects {
 
     /**
      * v163 (owner addition #3): Projects screen ki list tartib
-     * (pure). Jin projects me kuch para ho (total > 0 — card wali
-     * Wallpapers + Mockups + Ready ginti ka majmooa) woh list me
-     * sab se UPAR, apas me number ki tartib se; khaali projects
-     * un ke neeche apni aam number tartib se. Koi project khaali
-     * ho jaye to woh khud hi neeche wale group me wapas chala
-     * jata hai (har refresh par tartib dobara banti hai). Sort
-     * stable hai: barabar key par asal tartib barqarar.
+     * (pure). Jin projects me kuch para ho (card wali Wallpapers
+     * + Mockups + Ready ginti ka majmooa) woh list me sab se
+     * UPAR, apas me number ki tartib se; khaali projects un ke
+     * neeche apni aam number tartib se. Koi project khaali ho
+     * jaye to woh khud hi neeche wale group me wapas chala jata
+     * hai (har refresh par tartib dobara banti hai). Sort stable
+     * hai: barabar key par asal tartib barqarar.
+     * v165 (owner fix): promotion ki had ab total >= 2 hai —
+     * total theek 1 wala project (maslan Project 21 me folder
+     * zinda rakhne ke liye rakhi ek placeholder image) UPAR wale
+     * group me NAHI jata, apni aam number jagah par rehta hai.
+     * Sirf yehi list tartib badli hai — counts display or
+     * status-box strip ki logic waisi hi hai.
      *
      * @param numbers project numbers (kisi bhi tartib me)
      * @param totals  numbers ke parallel content totals
@@ -880,8 +886,8 @@ public final class BulkProjects {
         java.util.Arrays.sort(idx, (a, b) -> {
             int ta = totals != null && a < totals.length ? totals[a] : 0;
             int tb = totals != null && b < totals.length ? totals[b] : 0;
-            int ga = ta > 0 ? 0 : 1;
-            int gb = tb > 0 ? 0 : 1;
+            int ga = ta >= 2 ? 0 : 1;
+            int gb = tb >= 2 ? 0 : 1;
             if (ga != gb) return ga - gb;
             return Integer.compare(numbers[a], numbers[b]);
         });

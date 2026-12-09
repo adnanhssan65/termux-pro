@@ -100,14 +100,15 @@ public class BulkV139Test {
     @Test
     public void factoryDefaultsAreTermuxMod() {
         // App NAAM ka default ab bhi "Termux Mod" hai; launcher
-        // preset ka default v163 se Wall Frame hai (alag cheezain)
+        // preset ka default v163 se Wall Frame tha, v165 se Mock
+        // Studio hai (alag cheezain)
         assertEquals("Termux Mod", BulkPanelSettings.DEFAULT_NAME);
-        assertEquals(BulkPanelSettings.ICON_WALLFRAME, BulkPanelSettings.DEFAULT_ICON);
+        assertEquals(BulkPanelSettings.ICON_MOCKSTUDIO, BulkPanelSettings.DEFAULT_ICON);
         // Hero two-tone: "Termux" dark + "Mod" accent (akhri lafz index 7 se)
         assertEquals(7, BulkPanelSettings.accentStart(BulkPanelSettings.DEFAULT_NAME));
         Map<String, String> d = BulkPanelSettings.factoryDefaults();
         assertEquals("s:Termux Mod", d.get("bulk_mockup|panel_app_name"));
-        assertEquals("s:wallframe", d.get("bulk_mockup|panel_icon"));
+        assertEquals("s:mockstudio", d.get("bulk_mockup|panel_icon"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_explicit"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_v163_reset"));
     }
@@ -115,11 +116,11 @@ public class BulkV139Test {
     @Test
     public void effectiveIconFallsToNewDefaultWithoutExplicitChoice() {
         // Fresh install: kuch stored hi nahi
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId(null, false));
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId(null, false));
         // Purana install jis ne kabhi preset nahi chuna — stored kuch
-        // bhi ho, explicit na ho to mojooda default (Wall Frame) lagu
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("pro", false));
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("tile", false));
+        // bhi ho, explicit na ho to mojooda default (Mock Studio) lagu
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("pro", false));
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("tile", false));
     }
 
     @Test
@@ -128,17 +129,18 @@ public class BulkV139Test {
         assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", true));
         assertEquals("wallframe", BulkPanelSettings.effectiveIconId("wallframe", true));
         // v163: "glyph"/"light" presets khatam — explicit purani
-        // selection bhi sanitize hokar Wall Frame par girti hai
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("glyph", true));
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("light", true));
+        // selection bhi sanitize hokar Mock Studio par girti hai
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("glyph", true));
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("light", true));
         // Explicit ho lekin value kharab ho to sanitize -> default
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("bogus", true));
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("bogus", true));
     }
 
     @Test
     public void termuxModAliasIsFirstInTable() {
         // v163: table popup order me hai — manifest ka DEFAULT
-        // (enabled=true) alias ab Wall Frame (index 0) hai; Termux
+        // (enabled=true) alias v163 me Wall Frame tha, v165 me
+        // Mock Studio (index 1) hai; Termux
         // Mod alias index 3 par hai or iconIndex tile ko wahi le
         // jata hai
         assertEquals("com.termux.app.BulkIconWallFrame", BulkPanelSettings.ICON_ALIASES[0]);

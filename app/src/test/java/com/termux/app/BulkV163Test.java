@@ -121,9 +121,9 @@ public class BulkV163Test {
     @Test
     public void versionIs163() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 164"));
+        assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v164"));
+        assertTrue(dash.contains("Termux Mod v165"));
     }
 
     // ------------------------------------------------------------ 7 presets (pure)
@@ -134,9 +134,10 @@ public class BulkV163Test {
             Arrays.asList("wallframe", "mockstudio", "framelab", "tile",
                 "pro", "mehar", "adnanx"),
             BulkPanelSettings.ICON_IDS);
-        // v163: default Wall Frame hai (popup order me pehla bhi wahi)
-        assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
-        assertEquals(BulkPanelSettings.ICON_WALLFRAME, BulkPanelSettings.DEFAULT_ICON);
+        // v163: default Wall Frame tha; v165: default Mock Studio
+        // hai (popup order waisa hi hai)
+        assertEquals("mockstudio", BulkPanelSettings.DEFAULT_ICON);
+        assertEquals(BulkPanelSettings.ICON_MOCKSTUDIO, BulkPanelSettings.DEFAULT_ICON);
     }
 
     @Test
@@ -179,15 +180,16 @@ public class BulkV163Test {
 
     @Test
     public void removedSelectionsFallBackToWallFrame() {
-        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("glyph"));
-        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("light"));
-        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId(null));
-        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("bogus"));
-        // Explicit purani selection bhi Wall Frame hi banti hai
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("glyph", true));
-        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("light", true));
-        assertEquals(0, BulkPanelSettings.iconIndex("glyph"));
-        assertEquals(0, BulkPanelSettings.iconIndex("light"));
+        // v165: fallback ab mojooda DEFAULT (Mock Studio) hai
+        assertEquals("mockstudio", BulkPanelSettings.sanitizeIconId("glyph"));
+        assertEquals("mockstudio", BulkPanelSettings.sanitizeIconId("light"));
+        assertEquals("mockstudio", BulkPanelSettings.sanitizeIconId(null));
+        assertEquals("mockstudio", BulkPanelSettings.sanitizeIconId("bogus"));
+        // Explicit purani selection bhi Mock Studio hi banti hai
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("glyph", true));
+        assertEquals("mockstudio", BulkPanelSettings.effectiveIconId("light", true));
+        assertEquals(1, BulkPanelSettings.iconIndex("glyph"));
+        assertEquals(1, BulkPanelSettings.iconIndex("light"));
         // Surviving selections mehfooz
         assertEquals("pro", BulkPanelSettings.effectiveIconId("pro", true));
         assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", true));
@@ -207,11 +209,11 @@ public class BulkV163Test {
         // Migration ho jane ke baad aam rule: explicit pasand mehfooz
         assertEquals("pro", BulkPanelSettings.iconAfterV163Upgrade("pro", true, true));
         assertEquals("mehar", BulkPanelSettings.iconAfterV163Upgrade("mehar", true, true));
-        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("pro", false, true));
-        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("glyph", true, true));
-        // Fresh install ke factory defaults bhi Wall Frame
+        assertEquals("mockstudio", BulkPanelSettings.iconAfterV163Upgrade("pro", false, true));
+        assertEquals("mockstudio", BulkPanelSettings.iconAfterV163Upgrade("glyph", true, true));
+        // Fresh install ke factory defaults v165 se Mock Studio
         java.util.Map<String, String> d = BulkPanelSettings.factoryDefaults();
-        assertEquals("s:wallframe", d.get("bulk_mockup|panel_icon"));
+        assertEquals("s:mockstudio", d.get("bulk_mockup|panel_icon"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_explicit"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_v163_reset"));
     }
@@ -259,8 +261,8 @@ public class BulkV163Test {
             assertTrue(block.contains("android:roundIcon=\"" + a[2] + "\""));
             assertTrue(block.contains("android:label=\"" + a[3] + "\""));
             assertTrue(block.contains("android.intent.category.LAUNCHER"));
-            // Sirf default (Wall Frame) enabled=true, baqi false
-            boolean shouldEnable = a[0].equals(".app.BulkIconWallFrame");
+            // Sirf default (v165: Mock Studio) enabled=true, baqi false
+            boolean shouldEnable = a[0].equals(".app.BulkIconMockStudio");
             assertTrue(block.contains("android:enabled=\"" + shouldEnable + "\""));
         }
         // Purane aliases manifest se gayab
@@ -308,7 +310,11 @@ public class BulkV163Test {
                 String xml = findSource(RES + "/mipmap-anydpi-v26/" + stem + suffix + ".xml");
                 assertNotNull(xml);
                 assertTrue(xml.contains("@mipmap/" + stem + "_foreground"));
-                assertTrue(xml.contains("@color/ic_launcher_background"));
+                // v165: background ab har icon ki apni image layer
+                // hai (@color wala purana rasta khatam)
+                assertTrue(xml.contains("@mipmap/" + stem + "_background"));
+                assertFalse(xml.contains("@color/ic_launcher_background"));
+                assertFalse(xml.contains("monochrome"));
             }
         }
         // Purane glyph/light resources gayab
@@ -392,13 +398,13 @@ public class BulkV163Test {
 
     @Test
     public void defaultHeaderIsWallFrame() {
-        // Fresh install: selection = Wall Frame -> header ke title
-        // me "Wall Frame" naam (mapping upar verify hai; hero icon
-        // v164 se wapas monitor line icon hai)
-        assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
-        assertEquals("Wall Frame",
+        // v165: fresh install selection = Mock Studio -> header ke
+        // title me "Mock Studio" naam (mapping upar verify hai;
+        // hero icon v164 se wapas monitor line icon hai)
+        assertEquals("mockstudio", BulkPanelSettings.DEFAULT_ICON);
+        assertEquals("Mock Studio",
             BulkStrings.get(BulkStrings.iconNameKey(BulkPanelSettings.DEFAULT_ICON), false));
-        assertEquals("Wall Frame",
+        assertEquals("Mock Studio",
             BulkStrings.get(BulkStrings.iconNameKey(BulkPanelSettings.DEFAULT_ICON), true));
         // Selection badlo to naam bhi wahi wala (header follow karta hai)
         assertEquals("Mehar Design",
@@ -544,7 +550,9 @@ public class BulkV163Test {
     /** Mixed: content wale pehle (number tartib), khaali baad me (number tartib). */
     @Test
     public void projectsOrderMixedContentFirst() {
-        assertOrder(new int[]{2, 4, 1, 3, 5},
+        // v165: total 1 (project 4) ab promote NAHI hota — sirf
+        // total >= 2 (project 2) upar, baqi aam sequence me
+        assertOrder(new int[]{2, 1, 3, 4, 5},
             new int[]{1, 2, 3, 4, 5},
             new int[]{0, 3, 0, 1, 0});
         // Input tartib jo bhi ho, groups ke andar number tartib hi aati hai
@@ -571,9 +579,10 @@ public class BulkV163Test {
     /** Sab me content ho to bhi seedhi 1..N sequence. */
     @Test
     public void projectsOrderAllNonEmptyIsPlainSequence() {
+        // v165: totals sab >= 2 hon tab hi sab promoted = sequence
         assertOrder(new int[]{1, 2, 3, 4, 5},
             new int[]{1, 2, 3, 4, 5},
-            new int[]{5, 1, 12, 2, 8});
+            new int[]{5, 2, 12, 2, 8});
         assertOrder(new int[]{1, 2, 3},
             new int[]{3, 1, 2},
             new int[]{4, 4, 4});

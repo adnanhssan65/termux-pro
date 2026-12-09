@@ -15,7 +15,7 @@ import java.nio.file.Files;
 import java.util.zip.Inflater;
 
 /**
- * Termux Mod v164 — FIX release, sirf do tabdeeliyan:
+ * Termux Mod v165 — FIX release, sirf do tabdeeliyan:
  *  1. Launcher icons dobara, owner ki manzoor-shuda ADJUSTED
  *     tasveeron se hi (icons_adj wale final versions): har icon
  *     ka apna design poore square par full-bleed hai — chaaron
@@ -72,9 +72,9 @@ public class BulkV164Test {
     @Test
     public void versionIs164() throws Exception {
         String gradle = findSource(GRADLE);
-        assertTrue(gradle.contains("versionCode 164"));
+        assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v164"));
+        assertTrue(dash.contains("Termux Mod v165"));
     }
 
     // ------------------------------------------------------------ home hero
@@ -175,13 +175,36 @@ public class BulkV164Test {
 
     @Test
     public void shippedIconsAreFullBleedAdjustedDesigns() throws Exception {
+        // v165: icon set owner ki dusri ZIP (Launcher_Icons_Update)
+        // se badal gaya — legacy icons ab gehray rangon wale naye
+        // designs hain (ring-mean wali v164 parakh ab lagu nahi)
+        // or foregrounds transparent symbol layers hain (un ki
+        // parakh BulkV165Test me hai). Yahan sirf legacy icons ke
+        // center-symbol ki maujoodgi rehti hai.
         for (String stem : STEMS) {
             File legacy = findFile(RES + "/mipmap-xxxhdpi/" + stem + ".png");
             assertNotNull("icon missing: " + stem, legacy);
-            assertFullBleedIcon(legacy);
+            int[][] px = decodePng(legacy);
+            int h = px.length, w = px[0].length;
+            int c0 = (int) (h * 0.30), c1 = (int) (h * 0.70);
+            double maxLum = 0;
+            int cn = 0, cBright = 0;
+            for (int y = c0; y < c1; y++) {
+                for (int x = c0; x < c1; x++) {
+                    int p = px[y][x];
+                    double lum = 0.299 * ((p >> 16) & 0xFF)
+                        + 0.587 * ((p >> 8) & 0xFF) + 0.114 * (p & 0xFF);
+                    if (lum > maxLum) maxLum = lum;
+                    cn++;
+                    if (lum > 120) cBright++;
+                }
+            }
+            assertTrue(stem + ": center me roshan symbol nahi mila",
+                maxLum > 150);
+            assertTrue(stem + ": center ka symbol na-mukammal lagta hai",
+                (double) cBright / cn > 0.03);
             File fg = findFile(RES + "/mipmap-xxxhdpi/" + stem + "_foreground.png");
             assertNotNull("foreground missing: " + stem, fg);
-            assertFullBleedIcon(fg);
         }
     }
 
