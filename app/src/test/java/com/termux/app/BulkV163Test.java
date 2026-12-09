@@ -14,17 +14,27 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Termux Mod v163 — EK hi tabdeeli: Control Panel ke
- * "Launcher Name & Icon" presets. Purane 4 generic options
- * (Termux Mod, Bulk Mockup, Mockup Studio, Termux Pro) ki jagah
- * owner ke 7 asal logos wale presets, is order me: Wall Frame,
- * Mock Studio, FrameLab, Termux Mod, Termux Pro, Mehar Design,
- * Adnan x Designs. Har alias ka apna icon resource set (legacy +
- * round + adaptive foreground, tamam densities). Default ab bhi
- * Termux Mod (naya gear logo). Khatam shuda "glyph"/"light"
- * selection wale installs sanitize hokar Termux Mod par girte
- * hain, or update ke baad BulkIconReconcileReceiver aliases bhi
- * wahi laga deta hai — missing-icon state mumkin nahi.
+ * Termux Mod v163 — Launcher identity wali tabdeeliyan:
+ *  1. Control Panel ke "Launcher Name & Icon" presets: purane 4
+ *     generic options (Termux Mod, Bulk Mockup, Mockup Studio,
+ *     Termux Pro) ki jagah owner ke 7 asal logos wale presets,
+ *     is order me: Wall Frame, Mock Studio, FrameLab, Termux
+ *     Mod, Termux Pro, Mehar Design, Adnan x Designs. Har alias
+ *     ka apna icon resource set (legacy + round + adaptive
+ *     foreground, tamam densities).
+ *  2. DEFAULT ab Wall Frame hai (owner ka hukm): fresh install
+ *     Wall Frame se shuru; v163 upgrade par one-time migration
+ *     selection ko Wall Frame par reset karti hai (baad me user
+ *     jo chune wahi rehta hai); invalid/removed stored value ka
+ *     fallback bhi Wall Frame. Khatam shuda "glyph"/"light"
+ *     selection sanitize hokar Wall Frame par girti hai, or
+ *     update ke baad BulkIconReconcileReceiver migration +
+ *     aliases laga deta hai — missing-icon state mumkin nahi.
+ *  3. Home header sync: dashboard ke hero icon + bara title or
+ *     Control Panel ke header subtitle — teeno mojooda Launcher
+ *     selection se bante hain (naam ka wahid source
+ *     BulkStrings.iconNameKey). Slogan, footer credit, themes
+ *     or baqi screens bilkul waisi hi.
  * Baqi sab v162 wala hi hai.
  */
 public class BulkV163Test {
@@ -42,6 +52,8 @@ public class BulkV163Test {
     private static final String STRINGS_XML =
         "app/src/main/res/values/strings.xml";
     private static final String RES = "app/src/main/res";
+    private static final String BULK_STRINGS =
+        "app/src/main/java/com/termux/app/BulkStrings.java";
 
     private static File findFile(String relative) {
         File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
@@ -100,8 +112,9 @@ public class BulkV163Test {
             Arrays.asList("wallframe", "mockstudio", "framelab", "tile",
                 "pro", "mehar", "adnanx"),
             BulkPanelSettings.ICON_IDS);
-        assertEquals("tile", BulkPanelSettings.DEFAULT_ICON);
-        assertEquals(BulkPanelSettings.ICON_TILE, BulkPanelSettings.DEFAULT_ICON);
+        // v163: default Wall Frame hai (popup order me pehla bhi wahi)
+        assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
+        assertEquals(BulkPanelSettings.ICON_WALLFRAME, BulkPanelSettings.DEFAULT_ICON);
     }
 
     @Test
@@ -143,20 +156,42 @@ public class BulkV163Test {
     // ------------------------------------------------------------ removed selection fallback
 
     @Test
-    public void removedSelectionsFallBackToTermuxMod() {
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId("glyph"));
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId("light"));
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId(null));
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId("bogus"));
-        // Explicit purani selection bhi Termux Mod hi banti hai
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("glyph", true));
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("light", true));
-        assertEquals(3, BulkPanelSettings.iconIndex("glyph"));
-        assertEquals(3, BulkPanelSettings.iconIndex("light"));
+    public void removedSelectionsFallBackToWallFrame() {
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("glyph"));
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("light"));
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId(null));
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("bogus"));
+        // Explicit purani selection bhi Wall Frame hi banti hai
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("glyph", true));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("light", true));
+        assertEquals(0, BulkPanelSettings.iconIndex("glyph"));
+        assertEquals(0, BulkPanelSettings.iconIndex("light"));
         // Surviving selections mehfooz
         assertEquals("pro", BulkPanelSettings.effectiveIconId("pro", true));
+        assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", true));
         assertEquals("wallframe", BulkPanelSettings.effectiveIconId("wallframe", true));
         assertEquals("adnanx", BulkPanelSettings.effectiveIconId("adnanx", true));
+    }
+
+    // ------------------------------------------------------------ v163 migration + fresh default
+
+    @Test
+    public void v163UpgradeResetsSelectionToWallFrameOnce() {
+        // Migration baqi ho to stored/explicit jo bhi ho -> Wall Frame
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("pro", true, false));
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("tile", true, false));
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("adnanx", true, false));
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade(null, false, false));
+        // Migration ho jane ke baad aam rule: explicit pasand mehfooz
+        assertEquals("pro", BulkPanelSettings.iconAfterV163Upgrade("pro", true, true));
+        assertEquals("mehar", BulkPanelSettings.iconAfterV163Upgrade("mehar", true, true));
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("pro", false, true));
+        assertEquals("wallframe", BulkPanelSettings.iconAfterV163Upgrade("glyph", true, true));
+        // Fresh install ke factory defaults bhi Wall Frame
+        java.util.Map<String, String> d = BulkPanelSettings.factoryDefaults();
+        assertEquals("s:wallframe", d.get("bulk_mockup|panel_icon"));
+        assertEquals("b:false", d.get("bulk_mockup|panel_icon_explicit"));
+        assertEquals("b:false", d.get("bulk_mockup|panel_icon_v163_reset"));
     }
 
     @Test
@@ -164,6 +199,7 @@ public class BulkV163Test {
         String src = findSource(RECEIVER);
         assertNotNull(src);
         assertTrue(src.contains("ACTION_MY_PACKAGE_REPLACED"));
+        assertTrue(src.contains("applyV163IconMigration"));
         assertTrue(src.contains("BulkPanelSettings.iconChoice"));
         assertTrue(src.contains("applyIconAliases"));
         String manifest = findSource(MANIFEST);
@@ -201,8 +237,8 @@ public class BulkV163Test {
             assertTrue(block.contains("android:roundIcon=\"" + a[2] + "\""));
             assertTrue(block.contains("android:label=\"" + a[3] + "\""));
             assertTrue(block.contains("android.intent.category.LAUNCHER"));
-            // Sirf default (Termux Mod) enabled=true, baqi false
-            boolean shouldEnable = a[0].equals(".app.BulkIconTermuxMod");
+            // Sirf default (Wall Frame) enabled=true, baqi false
+            boolean shouldEnable = a[0].equals(".app.BulkIconWallFrame");
             assertTrue(block.contains("android:enabled=\"" + shouldEnable + "\""));
         }
         // Purane aliases manifest se gayab
@@ -266,11 +302,25 @@ public class BulkV163Test {
     public void controlPanelMapsAllSeven() throws Exception {
         String cp = findSource(CONTROL_PANEL);
         assertNotNull(cp);
+        // Naam ab BulkStrings.iconNameKey se (wahid mapping)
+        assertTrue(cp.contains("BulkStrings.iconNameKey(id)"));
+        String bs = findSource(BULK_STRINGS);
+        assertNotNull(bs);
         for (String key : new String[]{"CP_ICON_WALLFRAME", "CP_ICON_MOCKSTUDIO",
                 "CP_ICON_FRAMELAB", "CP_ICON_TILE", "CP_ICON_PRO",
                 "CP_ICON_MEHAR", "CP_ICON_ADNANX"}) {
-            assertTrue(cp.contains("BulkStrings." + key));
+            assertTrue(bs.contains(key));
         }
+        // Har id apni key par jata hai (pure mapping)
+        assertEquals(BulkStrings.CP_ICON_WALLFRAME, BulkStrings.iconNameKey("wallframe"));
+        assertEquals(BulkStrings.CP_ICON_MOCKSTUDIO, BulkStrings.iconNameKey("mockstudio"));
+        assertEquals(BulkStrings.CP_ICON_FRAMELAB, BulkStrings.iconNameKey("framelab"));
+        assertEquals(BulkStrings.CP_ICON_TILE, BulkStrings.iconNameKey("tile"));
+        assertEquals(BulkStrings.CP_ICON_PRO, BulkStrings.iconNameKey("pro"));
+        assertEquals(BulkStrings.CP_ICON_MEHAR, BulkStrings.iconNameKey("mehar"));
+        assertEquals(BulkStrings.CP_ICON_ADNANX, BulkStrings.iconNameKey("adnanx"));
+        assertEquals(BulkStrings.CP_ICON_WALLFRAME, BulkStrings.iconNameKey("bogus"));
+        // Icon resources ki mapping CP me hi (Home header bhi yahi use karta hai)
         for (String res : new String[]{"R.mipmap.ic_launcher_wallframe",
                 "R.mipmap.ic_launcher_mockstudio", "R.mipmap.ic_launcher_framelab",
                 "R.mipmap.ic_launcher", "R.mipmap.ic_launcher_pro",
@@ -281,6 +331,55 @@ public class BulkV163Test {
         assertFalse(cp.contains("ic_launcher_light"));
         // Popup ab bhi ICON_IDS ki tartib se banta hai (tick selected par)
         assertTrue(cp.contains("for (final String id : BulkPanelSettings.ICON_IDS)"));
+    }
+
+    // ------------------------------------------------------------ home header sync
+
+    @Test
+    public void homeHeaderFollowsSelection() throws Exception {
+        String dash = findSource(DASH);
+        assertNotNull(dash);
+        // Bara title: mojooda selection ke naam se (iconNameKey wahid source)
+        String title = dash.substring(dash.indexOf("private SpannableString twoToneTitle()"));
+        title = title.substring(0, title.indexOf("private SpannableString creditsText()"));
+        assertTrue(title.contains("BulkStrings.iconNameKey"));
+        assertTrue(title.contains("BulkPanelSettings.iconChoice(this)"));
+        assertFalse(title.contains("appName(this)"));
+        // Hero icon: custom logo na ho to selection ka preset logo
+        String hero = dash.substring(dash.indexOf("customLogo"));
+        hero = hero.substring(0, hero.indexOf("TextView title = new TextView(this);"));
+        assertTrue(hero.contains("BulkControlPanelActivity.launcherIconRes"));
+        assertTrue(hero.contains("BulkPanelSettings.iconChoice(this)"));
+        assertFalse(hero.contains("ic_bulk_monitor"));
+        // Jo nahi badalna tha: slogan line + footer developer credit
+        assertTrue(dash.contains("subtitle.setText(BulkPanelSettings.slogan(this));"));
+        assertTrue(dash.contains("DEVELOPER • MEHAR ADNAN"));
+    }
+
+    @Test
+    public void controlPanelSubtitleFollowsSelection() throws Exception {
+        String cp = findSource(CONTROL_PANEL);
+        assertNotNull(cp);
+        String head = cp.substring(cp.indexOf("BulkTheme.subHeader(this,"));
+        head = head.substring(0, head.indexOf("));") + 2);
+        assertTrue(head.contains("launcherLabel(BulkPanelSettings.iconChoice(this))"));
+        assertFalse(head.contains("appName(this)"));
+    }
+
+    @Test
+    public void defaultHeaderIsWallFrame() {
+        // Fresh install: selection = Wall Frame -> header me Wall
+        // Frame ka logo + "Wall Frame" naam (mapping upar verify hai)
+        assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
+        assertEquals("Wall Frame",
+            BulkStrings.get(BulkStrings.iconNameKey(BulkPanelSettings.DEFAULT_ICON), false));
+        assertEquals("Wall Frame",
+            BulkStrings.get(BulkStrings.iconNameKey(BulkPanelSettings.DEFAULT_ICON), true));
+        // Selection badlo to naam bhi wahi wala (header follow karta hai)
+        assertEquals("Mehar Design",
+            BulkStrings.get(BulkStrings.iconNameKey("mehar"), false));
+        assertEquals("Termux Pro",
+            BulkStrings.get(BulkStrings.iconNameKey("pro"), false));
     }
 
     @Test

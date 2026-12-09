@@ -163,9 +163,11 @@ public class BulkControlPanelActivity extends Activity {
         mRoot.setOrientation(LinearLayout.VERTICAL);
         mRoot.setBackgroundColor(BulkTheme.appBg(this));
 
+        // v163: header subtitle = mojooda Launcher preset ka naam
+        // (selection ke sath sync — pehle App Name tha)
         mRoot.addView(BulkTheme.subHeader(this,
             BulkStrings.t(this, BulkStrings.CONTROL_PANEL),
-            BulkPanelSettings.appName(this)));
+            launcherLabel(BulkPanelSettings.iconChoice(this))));
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -940,16 +942,12 @@ public class BulkControlPanelActivity extends Activity {
     // ------------------------------------------------------------ launcher name & icon
 
     private String launcherLabel(String id) {
-        if (BulkPanelSettings.ICON_WALLFRAME.equals(id)) return S(BulkStrings.CP_ICON_WALLFRAME);
-        if (BulkPanelSettings.ICON_MOCKSTUDIO.equals(id)) return S(BulkStrings.CP_ICON_MOCKSTUDIO);
-        if (BulkPanelSettings.ICON_FRAMELAB.equals(id)) return S(BulkStrings.CP_ICON_FRAMELAB);
-        if (BulkPanelSettings.ICON_TILE.equals(id)) return S(BulkStrings.CP_ICON_TILE);
-        if (BulkPanelSettings.ICON_PRO.equals(id)) return S(BulkStrings.CP_ICON_PRO);
-        if (BulkPanelSettings.ICON_MEHAR.equals(id)) return S(BulkStrings.CP_ICON_MEHAR);
-        return S(BulkStrings.CP_ICON_ADNANX);
+        // Naam ka wahid source: BulkStrings.iconNameKey (Home header bhi wahi)
+        return S(BulkStrings.iconNameKey(id));
     }
 
-    private static int launcherIconRes(String id) {
+    /** Preset id -> us ke logo ka mipmap (Home header bhi yahi istemal karta hai). */
+    public static int launcherIconRes(String id) {
         if (BulkPanelSettings.ICON_WALLFRAME.equals(id)) return R.mipmap.ic_launcher_wallframe;
         if (BulkPanelSettings.ICON_MOCKSTUDIO.equals(id)) return R.mipmap.ic_launcher_mockstudio;
         if (BulkPanelSettings.ICON_FRAMELAB.equals(id)) return R.mipmap.ic_launcher_framelab;

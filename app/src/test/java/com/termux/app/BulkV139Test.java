@@ -99,44 +99,51 @@ public class BulkV139Test {
 
     @Test
     public void factoryDefaultsAreTermuxMod() {
+        // App NAAM ka default ab bhi "Termux Mod" hai; launcher
+        // preset ka default v163 se Wall Frame hai (alag cheezain)
         assertEquals("Termux Mod", BulkPanelSettings.DEFAULT_NAME);
-        assertEquals(BulkPanelSettings.ICON_TILE, BulkPanelSettings.DEFAULT_ICON);
+        assertEquals(BulkPanelSettings.ICON_WALLFRAME, BulkPanelSettings.DEFAULT_ICON);
         // Hero two-tone: "Termux" dark + "Mod" accent (akhri lafz index 7 se)
         assertEquals(7, BulkPanelSettings.accentStart(BulkPanelSettings.DEFAULT_NAME));
         Map<String, String> d = BulkPanelSettings.factoryDefaults();
         assertEquals("s:Termux Mod", d.get("bulk_mockup|panel_app_name"));
-        assertEquals("s:tile", d.get("bulk_mockup|panel_icon"));
+        assertEquals("s:wallframe", d.get("bulk_mockup|panel_icon"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_explicit"));
+        assertEquals("b:false", d.get("bulk_mockup|panel_icon_v163_reset"));
     }
 
     @Test
     public void effectiveIconFallsToNewDefaultWithoutExplicitChoice() {
         // Fresh install: kuch stored hi nahi
-        assertEquals("tile", BulkPanelSettings.effectiveIconId(null, false));
-        // Purana install jis ne kabhi preset nahi chuna — stored "pro"
-        // (purana default) ho tab bhi upgrade par naya default lagu
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("pro", false));
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", false));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId(null, false));
+        // Purana install jis ne kabhi preset nahi chuna — stored kuch
+        // bhi ho, explicit na ho to mojooda default (Wall Frame) lagu
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("pro", false));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("tile", false));
     }
 
     @Test
     public void effectiveIconPreservesExplicitChoice() {
         assertEquals("pro", BulkPanelSettings.effectiveIconId("pro", true));
         assertEquals("tile", BulkPanelSettings.effectiveIconId("tile", true));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("wallframe", true));
         // v163: "glyph"/"light" presets khatam — explicit purani
-        // selection bhi sanitize hokar Termux Mod par girti hai
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("glyph", true));
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("light", true));
+        // selection bhi sanitize hokar Wall Frame par girti hai
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("glyph", true));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("light", true));
         // Explicit ho lekin value kharab ho to sanitize -> default
-        assertEquals("tile", BulkPanelSettings.effectiveIconId("bogus", true));
+        assertEquals("wallframe", BulkPanelSettings.effectiveIconId("bogus", true));
     }
 
     @Test
     public void termuxModAliasIsFirstInTable() {
-        // v163: table popup order me hai — Termux Mod (manifest me
-        // enabled=true wala DEFAULT alias) ab index 3 par hai, or
-        // iconIndex tile ko usi par le jata hai
+        // v163: table popup order me hai — manifest ka DEFAULT
+        // (enabled=true) alias ab Wall Frame (index 0) hai; Termux
+        // Mod alias index 3 par hai or iconIndex tile ko wahi le
+        // jata hai
+        assertEquals("com.termux.app.BulkIconWallFrame", BulkPanelSettings.ICON_ALIASES[0]);
         assertEquals("com.termux.app.BulkIconTermuxMod", BulkPanelSettings.ICON_ALIASES[3]);
+        assertEquals(0, BulkPanelSettings.iconIndex("wallframe"));
         assertEquals(3, BulkPanelSettings.iconIndex("tile"));
         assertEquals(4, BulkPanelSettings.iconIndex("pro"));
     }

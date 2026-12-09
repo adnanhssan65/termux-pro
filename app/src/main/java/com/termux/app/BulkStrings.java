@@ -1031,6 +1031,22 @@ public final class BulkStrings {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * v163: launcher preset id -> us ke naam ki string key. Popup,
+     * Home header or Control Panel subtitle — teeno jagah naam
+     * yahi se banta hai taake selection badalte hi sab sync rahen.
+     * Naam proper nouns hain — dono zubano me aik hi.
+     */
+    public static String iconNameKey(String iconId) {
+        if (BulkPanelSettings.ICON_MOCKSTUDIO.equals(iconId)) return CP_ICON_MOCKSTUDIO;
+        if (BulkPanelSettings.ICON_FRAMELAB.equals(iconId)) return CP_ICON_FRAMELAB;
+        if (BulkPanelSettings.ICON_TILE.equals(iconId)) return CP_ICON_TILE;
+        if (BulkPanelSettings.ICON_PRO.equals(iconId)) return CP_ICON_PRO;
+        if (BulkPanelSettings.ICON_MEHAR.equals(iconId)) return CP_ICON_MEHAR;
+        if (BulkPanelSettings.ICON_ADNANX.equals(iconId)) return CP_ICON_ADNANX;
+        return CP_ICON_WALLFRAME;
+    }
+
     /** Mojooda language me label. */
     public static String t(Context c, String key) {
         return get(key, isUrdu(c));

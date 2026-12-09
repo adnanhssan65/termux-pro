@@ -761,8 +761,10 @@ public class BulkDashboardActivity extends Activity {
         heroLeft.setOrientation(LinearLayout.VERTICAL);
         heroLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        // v135: Control Panel se custom logo laga ho to wahi, warna
-        // pehle wala monitor icon (design bilkul waisa hi)
+        // v135: Control Panel se custom logo laga ho to wahi.
+        // v163: warna mojooda Launcher preset ka apna logo (selection
+        // badalte hi header bhi badal jata hai — pehle wala monitor
+        // icon khatam)
         android.graphics.Bitmap customLogo = BulkPanelSettings.loadLogo(this);
         if (customLogo != null) {
             android.widget.ImageView logoIv = new android.widget.ImageView(this);
@@ -772,9 +774,13 @@ public class BulkDashboardActivity extends Activity {
             logoIv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 42)));
             heroLeft.addView(logoIv);
         } else {
-            android.widget.ImageView monitor = BulkTheme.icon(this, R.drawable.ic_bulk_monitor, BulkTheme.accent(this), 42);
-            monitor.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 37)));
-            heroLeft.addView(monitor);
+            android.widget.ImageView presetIv = new android.widget.ImageView(this);
+            presetIv.setImageResource(BulkControlPanelActivity.launcherIconRes(
+                BulkPanelSettings.iconChoice(this)));
+            presetIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            presetIv.setBackground(BulkTheme.roundedBg(this, BulkTheme.accentSoft(this), 12, BulkTheme.accentBorder(this), 1));
+            presetIv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 42), BulkTheme.dp(this, 42)));
+            heroLeft.addView(presetIv);
         }
 
         TextView title = new TextView(this);
@@ -1523,12 +1529,16 @@ public class BulkDashboardActivity extends Activity {
     // ------------------------------------------------------------ helpers
 
     /**
-     * v135: two-tone title Control Panel ke App Name se — tamam alfaz
-     * dark, AKHRI lafz accent; ek-lafz naam poora dark (accent bar
-     * neeche pehle jesa hi rehta hai).
+     * v135: two-tone title — tamam alfaz dark, AKHRI lafz accent;
+     * ek-lafz naam poora dark (accent bar neeche pehle jesa hi
+     * rehta hai).
+     * v163: title ab mojooda Launcher preset ke naam se banta hai
+     * (selection hi Home ka chehra hai) — naam ka source
+     * BulkStrings.iconNameKey, Control Panel wala hi.
      */
     private SpannableString twoToneTitle() {
-        String name = BulkPanelSettings.appName(this);
+        String name = BulkStrings.t(this, BulkStrings.iconNameKey(
+            BulkPanelSettings.iconChoice(this)));
         SpannableString s = new SpannableString(name);
         s.setSpan(new ForegroundColorSpan(BulkTheme.textMain(this)), 0, name.length(),
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);

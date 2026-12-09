@@ -196,12 +196,14 @@ public class BulkV135Test {
     // ------------------------------------------------------------ launcher icons
 
     @Test
-    public void defaultLauncherPresetIsTermuxPro() {
-        // v139: factory default preset ab Termux Mod (tile) hai
-        assertEquals("tile", BulkPanelSettings.DEFAULT_ICON);
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId(null));
-        assertEquals("tile", BulkPanelSettings.sanitizeIconId("bogus"));
+    public void defaultLauncherPresetIsWallFrame() {
+        // v139: default Termux Mod (tile) tha; v163: owner ke hukm
+        // par factory default preset ab Wall Frame hai
+        assertEquals("wallframe", BulkPanelSettings.DEFAULT_ICON);
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId(null));
+        assertEquals("wallframe", BulkPanelSettings.sanitizeIconId("bogus"));
         assertEquals("pro", BulkPanelSettings.sanitizeIconId("pro"));
+        assertEquals("tile", BulkPanelSettings.sanitizeIconId("tile"));
     }
 
     @Test
@@ -218,9 +220,10 @@ public class BulkV135Test {
         assertEquals(6, BulkPanelSettings.iconIndex("adnanx"));
         assertEquals("com.termux.app.BulkIconTermuxMod", BulkPanelSettings.ICON_ALIASES[3]);
         assertEquals("com.termux.app.BulkIconAdnanXDesigns", BulkPanelSettings.ICON_ALIASES[6]);
-        // Khatam shuda presets (glyph/light) default par girte hain
-        assertEquals(3, BulkPanelSettings.iconIndex("glyph"));
-        assertEquals(3, BulkPanelSettings.iconIndex("light"));
+        // Khatam shuda presets (glyph/light) default — Wall Frame,
+        // index 0 — par girte hain
+        assertEquals(0, BulkPanelSettings.iconIndex("glyph"));
+        assertEquals(0, BulkPanelSettings.iconIndex("light"));
     }
 
     // ------------------------------------------------------------ contact + crop
@@ -272,7 +275,7 @@ public class BulkV135Test {
         Map<String, String> d = BulkPanelSettings.factoryDefaults();
         assertEquals("s:Termux Mod", d.get("bulk_mockup|panel_app_name"));
         assertEquals("s:Powerful Terminal Experience", d.get("bulk_mockup|panel_slogan"));
-        assertEquals("s:tile", d.get("bulk_mockup|panel_icon"));
+        assertEquals("s:wallframe", d.get("bulk_mockup|panel_icon"));
         assertEquals("s:normal", d.get("bulk_mockup|panel_font_size"));
         assertEquals("i:0", d.get("bulk_mockup|panel_accent"));
         assertEquals("b:false", d.get("bulk_mockup|panel_app_lock"));

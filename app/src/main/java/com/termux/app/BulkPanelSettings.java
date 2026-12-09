@@ -276,17 +276,20 @@ public final class BulkPanelSettings {
     // v163: popup ke 7 presets — har ek ka apna asal logo. Order =
     // popup ki order (Wall Frame, Mock Studio, FrameLab, Termux Mod,
     // Termux Pro, Mehar Design, Adnan x Designs).
-    public static final String ICON_WALLFRAME = "wallframe"; // Wall Frame
+    public static final String ICON_WALLFRAME = "wallframe"; // Wall Frame (v163: DEFAULT)
     public static final String ICON_MOCKSTUDIO = "mockstudio"; // Mock Studio
     public static final String ICON_FRAMELAB = "framelab";   // FrameLab
-    public static final String ICON_TILE = "tile";   // Termux Mod — gear logo (v139: DEFAULT)
+    public static final String ICON_TILE = "tile";   // Termux Mod — gear logo
     public static final String ICON_PRO = "pro";     // Termux Pro — crown logo
     public static final String ICON_MEHAR = "mehar"; // Mehar Design
     public static final String ICON_ADNANX = "adnanx"; // Adnan x Designs
     public static final List<String> ICON_IDS = Arrays.asList(
         ICON_WALLFRAME, ICON_MOCKSTUDIO, ICON_FRAMELAB, ICON_TILE,
         ICON_PRO, ICON_MEHAR, ICON_ADNANX);
-    public static final String DEFAULT_ICON = ICON_TILE;
+    // v163: owner ka hukm — app ka chehra ab Wall Frame hai. Fresh
+    // install, invalid/removed stored value ka fallback, or v163
+    // upgrade ki one-time migration — teeno ka jawab Wall Frame.
+    public static final String DEFAULT_ICON = ICON_WALLFRAME;
 
     /**
      * v139: user ne Launcher preset KHUD chuna tha ya nahi. Explicit
@@ -298,6 +301,14 @@ public final class BulkPanelSettings {
      */
     public static final String KEY_ICON_EXPLICIT = "panel_icon_explicit";
 
+    /**
+     * v163 one-time migration ka flag: v163 par upgrade hote hi
+     * selection Wall Frame par reset hoti hai (owner ka hukm — app
+     * ka chehra ab Wall Frame). Flag lag jane ke baad dobara kabhi
+     * reset nahi hoti; user baad me jo preset chune wahi rehta hai.
+     */
+    public static final String KEY_ICON_V163_RESET = "panel_icon_v163_reset";
+
     /** Asal lagu icon: explicit choice ho to wahi, warna factory default. */
     public static String effectiveIconId(String stored, boolean explicit) {
         return explicit ? sanitizeIconId(stored) : DEFAULT_ICON;
@@ -307,9 +318,10 @@ public final class BulkPanelSettings {
      * Har icon id ki activity-alias class (manifest se match lazmi,
      * ICON_IDS wali hi order). v163: purane "glyph" (Bulk Mockup) or
      * "light" (Mockup Studio) presets khatam — un ki stored value
-     * sanitizeIconId se khud DEFAULT_ICON (Termux Mod) ban jati hai,
-     * or update ke baad BulkIconReconcileReceiver aliases bhi usi
-     * par laga deta hai (koi missing-icon state nahi).
+     * sanitizeIconId se khud DEFAULT_ICON (Wall Frame) ban jati hai,
+     * or update ke baad BulkIconReconcileReceiver pehle one-time
+     * Wall Frame migration, phir aliases usi par laga deta hai
+     * (koi missing-icon state nahi).
      */
     public static final String[] ICON_ALIASES = {
         "com.termux.app.BulkIconWallFrame",
@@ -409,6 +421,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, KEY_LOGO_ZOOM, 'f', "1.0"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON, 's', DEFAULT_ICON));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_EXPLICIT, 'b', "false"));
+        REGISTRY.add(new Entry(PREFS, KEY_ICON_V163_RESET, 'b', "false"));
         // bulk_gallery — scroll button (BulkScrollSettings ki key)
         REGISTRY.add(new Entry(GALLERY_PREFS, "scroll_button_show", 'b', "true"));
         // bulk_duplicates — TTL (BulkDuplicatesStore ki key)
@@ -777,6 +790,35 @@ public final class BulkPanelSettings {
             prefs(c).edit().putString(KEY_ICON, sanitizeIconId(id))
                 .putBoolean(KEY_ICON_EXPLICIT, true).apply();
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * v163 upgrade ke baad selection kya hona chahiye (pure): migration
+     * na hui ho to hamesha Wall Frame (stored/explicit jo bhi ho);
+     * migration ho chuki ho to aam effective rule.
+     */
+    public static String iconAfterV163Upgrade(String stored, boolean explicit,
+                                             boolean migrated) {
+        return migrated ? effectiveIconId(stored, explicit) : ICON_WALLFRAME;
+    }
+
+    /**
+     * One-time v163 migration: pehli dafa selection Wall Frame par
+     * reset karke flag laga deta hai. Return: is call me reset hua
+     * ya nahi. Update receiver (BulkIconReconcileReceiver) chalata
+     * hai; us ke baad aliases iconChoice() se hi lagte hain.
+     */
+    public static boolean applyV163IconMigration(Context c) {
+        try {
+            SharedPreferences sp = prefs(c);
+            if (sp.getBoolean(KEY_ICON_V163_RESET, false)) return false;
+            sp.edit().putString(KEY_ICON, ICON_WALLFRAME)
+                .putBoolean(KEY_ICON_EXPLICIT, true)
+                .putBoolean(KEY_ICON_V163_RESET, true).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static float logoZoom(Context c) {

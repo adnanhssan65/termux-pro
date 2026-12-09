@@ -251,14 +251,15 @@
         <!-- v124: Dashboard hi app ka front door hai (LAUNCHER) -->
         <!-- v135: LAUNCHER entry activity-alias presets me hai
              (Control Panel -> Launcher Name & Icon). Har alias apna
-             label + icon rakhta hai; DEFAULT enabled = Termux Mod (v139).
-             Dashboard activity khud bina intent-filter ke rehti hai.
+             label + icon rakhta hai. Dashboard activity khud bina
+             intent-filter ke rehti hai.
              v163: presets ab 7 hain — har ek ke sath owner ka apna
              asal logo (Wall Frame, Mock Studio, FrameLab, Termux Mod,
-             Termux Pro, Mehar Design, Adnan x Designs). Purane
-             Bulk Mockup / Mockup Studio aliases khatam; un ke
-             selected installs ko BulkIconReconcileReceiver update
-             ke baad Termux Mod par le ata hai. -->
+             Termux Pro, Mehar Design, Adnan x Designs). DEFAULT
+             enabled = Wall Frame (owner ka hukm — app ka chehra ab
+             Wall Frame). Purane Bulk Mockup / Mockup Studio aliases
+             khatam; update ke baad BulkIconReconcileReceiver one-time
+             Wall Frame migration + alias reconcile kar deta hai. -->
         <activity
             android:name=".app.BulkDashboardActivity"
             android:exported="true"
@@ -266,7 +267,7 @@
 
         <activity-alias
             android:name=".app.BulkIconWallFrame"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_wallframe"
             android:roundIcon="@mipmap/ic_launcher_wallframe_round"
@@ -311,7 +312,7 @@
 
         <activity-alias
             android:name=".app.BulkIconTermuxMod"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
@@ -369,8 +370,8 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- v163: update ke baad launcher aliases ki khud-kar
-             durustagi (purani removed selection -> Termux Mod) -->
+        <!-- v163: update ke baad one-time Wall Frame migration +
+             launcher aliases ki khud-kar durustagi -->
         <receiver
             android:name=".app.BulkIconReconcileReceiver"
             android:exported="false">
