@@ -44,6 +44,11 @@ import java.util.List;
  *     me REAL ke baad BUNDLED fallback, upgrade par one-time
  *     saved-preview safai. Har project ki preview asset ki
  *     maujoodgi + decode is test me assert hoti hai.
+ *  5. Projects list order (owner addition #3): jin projects me
+ *     kuch para ho (card wali Wallpapers + Mockups + Ready
+ *     ginti > 0) woh list me sab se upar, apas me number
+ *     tartib se; khaali neeche apni sequence me. Har refresh
+ *     par dobara tartib; search ordered list par hi lagta hai.
  * Baqi sab v162 wala hi hai.
  */
 public class BulkV163Test {
@@ -510,5 +515,80 @@ public class BulkV163Test {
     public void v163PreviewCleanupRunsOnceOnly() {
         assertTrue(BulkPanelSettings.shouldRunV163PreviewCleanup(false));
         assertFalse(BulkPanelSettings.shouldRunV163PreviewCleanup(true));
+    }
+
+    // ------------------------------------------------ v163: list order (owner addition #3)
+
+    private static final String PROJECTS_ACTIVITY =
+        "app/src/main/java/com/termux/app/BulkProjectsActivity.java";
+
+    private static void assertOrder(int[] expected, int[] numbers, int[] totals) {
+        int[] got = BulkProjects.orderNumbersByContent(numbers, totals);
+        assertEquals("order length", expected.length, got.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals("position " + i, expected[i], got[i]);
+        }
+    }
+
+    /** Mixed: content wale pehle (number tartib), khaali baad me (number tartib). */
+    @Test
+    public void projectsOrderMixedContentFirst() {
+        assertOrder(new int[]{2, 4, 1, 3, 5},
+            new int[]{1, 2, 3, 4, 5},
+            new int[]{0, 3, 0, 1, 0});
+        // Input tartib jo bhi ho, groups ke andar number tartib hi aati hai
+        assertOrder(new int[]{2, 5, 1, 4},
+            new int[]{5, 1, 4, 2},
+            new int[]{2, 0, 0, 7});
+        // Ek hi content wala — wahi sab se upar, baqi sequence
+        assertOrder(new int[]{3, 1, 2, 4},
+            new int[]{1, 2, 3, 4},
+            new int[]{0, 0, 9, 0});
+    }
+
+    /** Sab khaali hon to seedhi 1..N sequence — koi tabdeeli nahi. */
+    @Test
+    public void projectsOrderAllEmptyIsPlainSequence() {
+        assertOrder(new int[]{1, 2, 3, 4, 5},
+            new int[]{1, 2, 3, 4, 5},
+            new int[]{0, 0, 0, 0, 0});
+        assertOrder(new int[]{1, 2, 3},
+            new int[]{3, 1, 2},
+            new int[]{0, 0, 0});
+    }
+
+    /** Sab me content ho to bhi seedhi 1..N sequence. */
+    @Test
+    public void projectsOrderAllNonEmptyIsPlainSequence() {
+        assertOrder(new int[]{1, 2, 3, 4, 5},
+            new int[]{1, 2, 3, 4, 5},
+            new int[]{5, 1, 12, 2, 8});
+        assertOrder(new int[]{1, 2, 3},
+            new int[]{3, 1, 2},
+            new int[]{4, 4, 4});
+    }
+
+    /**
+     * Wiring: Projects screen refreshList display tartib isi
+     * helper se banata hai or totals card wali hi ginti
+     * (wallpapers folder + outputCounts) se ate hain; search
+     * filter tartib-shuda list par lagta hai.
+     */
+    @Test
+    public void projectsScreenUsesContentOrder() throws Exception {
+        String act = findSource(PROJECTS_ACTIVITY);
+        assertNotNull(act);
+        assertTrue(act.contains("orderForDisplay(projects)"));
+        assertTrue(act.contains("BulkProjects.orderNumbersByContent"));
+        int totalAt = act.indexOf("contentTotal");
+        assertTrue(totalAt >= 0);
+        String totalBody = act.substring(totalAt,
+            Math.min(act.length(), totalAt + 700));
+        assertTrue(totalBody.contains("outputCounts"));
+        assertTrue(totalBody.contains("_wallpapers"));
+        // Search filter ordered list par: matchesQuery ka call
+        // orderForDisplay ke baad ata hai
+        assertTrue(act.indexOf("orderForDisplay(projects)")
+            < act.indexOf("matchesQuery(p.name, p.number, sQuery)"));
     }
 }

@@ -859,6 +859,38 @@ public final class BulkProjects {
     }
 
     /**
+     * v163 (owner addition #3): Projects screen ki list tartib
+     * (pure). Jin projects me kuch para ho (total > 0 — card wali
+     * Wallpapers + Mockups + Ready ginti ka majmooa) woh list me
+     * sab se UPAR, apas me number ki tartib se; khaali projects
+     * un ke neeche apni aam number tartib se. Koi project khaali
+     * ho jaye to woh khud hi neeche wale group me wapas chala
+     * jata hai (har refresh par tartib dobara banti hai). Sort
+     * stable hai: barabar key par asal tartib barqarar.
+     *
+     * @param numbers project numbers (kisi bhi tartib me)
+     * @param totals  numbers ke parallel content totals
+     * @return nayi tartib me numbers (input arrays nahi badalte)
+     */
+    public static int[] orderNumbersByContent(int[] numbers, int[] totals) {
+        if (numbers == null) return new int[0];
+        int n = numbers.length;
+        Integer[] idx = new Integer[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+        java.util.Arrays.sort(idx, (a, b) -> {
+            int ta = totals != null && a < totals.length ? totals[a] : 0;
+            int tb = totals != null && b < totals.length ? totals[b] : 0;
+            int ga = ta > 0 ? 0 : 1;
+            int gb = tb > 0 ? 0 : 1;
+            if (ga != gb) return ga - gb;
+            return Integer.compare(numbers[a], numbers[b]);
+        });
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) out[i] = numbers[idx[i]];
+        return out;
+    }
+
+    /**
      * Ready Assets / previews ke liye ASAL Mockups folder:
      * folder-system ho to shared N_Mockups, warna engine ka
      * <N>_Mockups (purana rawaj bilkul waisa hi).

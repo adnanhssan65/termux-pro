@@ -260,8 +260,16 @@ public class BulkProjectsActivity extends Activity {
             BulkFonts.applyToTree(this, mBody);
             return;
         }
+        // v163 (owner addition #3): jin projects me kuch para ho
+        // woh list me sab se upar (apas me number tartib se),
+        // khaali neeche apni tartib se — har refresh par counts
+        // se dobara tartib banti hai. Status strip upar wali
+        // UNFILTERED asal list se hi banti rehti hai (boxes ki
+        // tartib is se mutasir nahi: qualify karne wale projects
+        // dono tartibon me number order me hi rehte hain).
+        // Search filter is nayi tartib par hi lagta hai.
         java.util.List<BulkProjects.ProjectInfo> shown = new java.util.ArrayList<>();
-        for (BulkProjects.ProjectInfo p : projects) {
+        for (BulkProjects.ProjectInfo p : orderForDisplay(projects)) {
             if (BulkPreviewSource.matchesQuery(p.name, p.number, sQuery)) shown.add(p);
         }
         if (shown.isEmpty()) {
@@ -574,6 +582,42 @@ public class BulkProjectsActivity extends Activity {
             Logger.logError(LOG_TAG, "Projects parhne me masla: " + e.getMessage());
             return java.util.Collections.emptyList();
         }
+    }
+
+    /**
+     * v163: ek project ke content ka majmooa — bilkul card wali
+     * ginti (Wallpapers: engine ka <N>_wallpapers folder;
+     * Mockups/Ready: outputCounts, jo folder-system par shared
+     * N_Mockups / N_Ready_Wallpapers khud gin deta hai).
+     */
+    private int contentTotal(int n) {
+        File dir = BulkProjects.projectDir(n);
+        int w = BulkProjects.countFiles(new File(dir, n + "_wallpapers"));
+        int[] pairs = BulkProjects.outputCounts(n);
+        return w + pairs[0] + pairs[1];
+    }
+
+    /** v163: display tartib — content wale projects pehle (BulkProjects.orderNumbersByContent). */
+    private List<BulkProjects.ProjectInfo> orderForDisplay(
+            List<BulkProjects.ProjectInfo> projects) {
+        int size = projects.size();
+        int[] numbers = new int[size];
+        int[] totals = new int[size];
+        java.util.Map<Integer, BulkProjects.ProjectInfo> byNumber =
+            new java.util.HashMap<>();
+        for (int i = 0; i < size; i++) {
+            BulkProjects.ProjectInfo p = projects.get(i);
+            numbers[i] = p != null ? p.number : 0;
+            totals[i] = numbers[i] > 0 ? contentTotal(numbers[i]) : 0;
+            if (p != null) byNumber.put(numbers[i], p);
+        }
+        int[] ordered = BulkProjects.orderNumbersByContent(numbers, totals);
+        List<BulkProjects.ProjectInfo> out = new java.util.ArrayList<>();
+        for (int num : ordered) {
+            BulkProjects.ProjectInfo p = byNumber.get(num);
+            if (p != null) out.add(p);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------ v133 Delete popup
