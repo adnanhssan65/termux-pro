@@ -1563,7 +1563,7 @@ public class BulkDashboardActivity extends Activity {
      * "Run Settings" row (chevron, tap par Run Settings khule)
      * + hidden design note + toggles/No matching designs waisa
      * hi; neeche "LIVE WALLPAPER" section — Mockup Mode ki
-     * TikTok/Threads/Static radio rows + Sound ka alag on/off
+     * TikTok/Threads radio rows + Sound ka alag on/off
      * toggle. Wahi prefs (run_mockup_mode/run_mockup_sound)
      * jo Run Settings istemal karta hai, is liye dono jagah
      * hamesha sync: yahan badlo to Run Settings me wahi,
@@ -1664,7 +1664,7 @@ public class BulkDashboardActivity extends Activity {
 
     /**
      * v168: List Settings ke neeche wala LIVE WALLPAPER section.
-     * Mockup Mode ki teen chhoti radio rows + Sound ka alag
+     * Mockup Mode ki do chhoti radio rows + Sound ka alag
      * on/off toggle — wahi prefs jo Run Settings istemal karta
      * hai (BulkRunSettings.mockupMode/mockupSound), tap par
      * foran save, is liye dono jagah hamesha sync rehte hain.

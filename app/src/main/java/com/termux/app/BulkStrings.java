@@ -271,6 +271,7 @@ public final class BulkStrings {
     public static final String REPLAY_POPUPS_HINT = "replay_popups_hint";
     public static final String ZIP_SHORTCUT_DONE = "zip_shortcut_done";
     public static final String RUN_SETTINGS = "run_settings";
+    public static final String SETTINGS = "settings";
     public static final String RUN_VIEW = "run_view";
     public static final String RUN_VIEW_SUB = "run_view_sub";
     public static final String RUNNING_IN_TERMINAL = "running_in_terminal";
@@ -297,7 +298,6 @@ public final class BulkStrings {
     public static final String MOCKUP_MODE = "mockup_mode";
     public static final String TIKTOK_MODE_OPTION = "tiktok_mode_option";
     public static final String THREADS_MODE_OPTION = "threads_mode_option";
-    public static final String STATIC_MODE_OPTION = "static_mode_option";
     public static final String SOUND = "sound";
     public static final String SOUND_ON_OPTION = "sound_on_option";
     public static final String SOUND_OFF_OPTION = "sound_off_option";
@@ -495,6 +495,7 @@ public final class BulkStrings {
 
     // v132 — gallery Add ka Copy/Move popup + persisted setting
     public static final String ADD_N_WALLPAPERS = "add_n_wallpapers";
+    public static final String ADD_N_VIDEOS = "add_n_videos";
     public static final String COPY_OR_MOVE_Q = "copy_or_move_q";
     public static final String ADD_MODE = "add_mode";
     public static final String ADD_CHOICE_MANUAL = "add_choice_manual";
@@ -826,6 +827,7 @@ public final class BulkStrings {
         put(ZIP_SHORTCUT_DONE, "Folders & Home shortcut created",
             "Folders aur Home shortcut ban gaya");
         put(RUN_SETTINGS, "Run Settings", "Run Settings");
+        put(SETTINGS, "Settings", "Settings");
         put(RUN_VIEW, "Show After Run: Popup / Terminal", "Run ke baad dikhao: Popup / Terminal");
         put(RUN_VIEW_SUB, "When on, the terminal opens — when off, the popup shows; the terminal does the work either way",
             "On ho to terminal khulta hai — off ho to popup dikhta hai; kaam dono haal me terminal hi karta hai");
@@ -856,7 +858,6 @@ public final class BulkStrings {
         put(MOCKUP_MODE, "Mockup Mode", "Mockup Mode");
         put(TIKTOK_MODE_OPTION, "TikTok Mode", "TikTok Mode");
         put(THREADS_MODE_OPTION, "Threads Mode", "Threads Mode");
-        put(STATIC_MODE_OPTION, "Static Mode", "Static Mode");
         put(SOUND, "Sound", "Sound");
         put(SOUND_ON_OPTION, "Sound On", "Sound On");
         put(SOUND_OFF_OPTION, "Sound Off", "Sound Off");
@@ -996,6 +997,7 @@ public final class BulkStrings {
         put(RECREATE_RESULT, "%1$d new folders created · %2$d already present",
             "%1$d naye folders bane · %2$d pehle se mojood thay");
         put(ADD_N_WALLPAPERS, "Add %1$d Wallpapers", "%1$d Wallpapers Add Karo");
+        put(ADD_N_VIDEOS, "Add %1$d Videos", "%1$d Videos Add Karo");
         put(COPY_OR_MOVE_Q, "Copy or Move?", "Copy ya Move?");
         put(ADD_MODE, "Add Mode", "Add Mode");
         put(ADD_CHOICE_MANUAL, "Manual — ask every time", "Manual — har dafa poochho");

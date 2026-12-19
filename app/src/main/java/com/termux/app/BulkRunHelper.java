@@ -155,7 +155,7 @@ public final class BulkRunHelper {
      * (.p<N>_mode, jo w21/w28 parhte hain) me likh do, taake
      * asal output par asar ho. Sath hi Run Settings ka Mockup
      * Mode bhi project folder ki .mockup_mode file me
-     * (TIKTOK/THREADS/STATIC) aur Sound toggle .mockup_sound
+     * (TIKTOK/THREADS) aur Sound toggle .mockup_sound
      * file me (ON/OFF) — yehi ek rasta hai, is liye sab run
      * paths (auto/manual/terminal) par teeno files hamesha
      * sath likhti hain. Sirf marker walay design par; baqi
@@ -163,6 +163,12 @@ public final class BulkRunHelper {
      */
     static boolean writeLiveMode(int number, boolean normal, String mockupMode,
                                  boolean soundOn) {
+        return writeLiveMode(number, normal, mockupMode, soundOn, false);
+    }
+
+    /** v169: Size bhi sath — .mockup_size (ORIGINAL/CROP) runner parhta hai. */
+    static boolean writeLiveMode(int number, boolean normal, String mockupMode,
+                                 boolean soundOn, boolean sizeCrop) {
         try {
             if (number <= 0 || !BulkProjects.isLiveVideoDesign(number)) return false;
             java.io.File dir = BulkProjects.projectDir(number);
@@ -178,6 +184,10 @@ public final class BulkRunHelper {
                 new java.io.File(dir, ".mockup_sound"));
             sw.write(BulkRunSettings.mockupSoundValue(soundOn) + "\n");
             sw.close();
+            java.io.FileWriter zw = new java.io.FileWriter(
+                new java.io.File(dir, ".mockup_size"));
+            zw.write((sizeCrop ? "CROP" : "ORIGINAL") + "\n");
+            zw.close();
             return true;
         } catch (Exception e) {
             return false;
@@ -215,7 +225,8 @@ public final class BulkRunHelper {
         writeLiveMode(p.number,
             BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
             BulkRunSettings.mockupMode(a),
-            BulkRunSettings.mockupSound(a));
+            BulkRunSettings.mockupSound(a),
+            BulkRunSettings.ANSWER_CROP.equals(BulkRunSettings.sizeAnswer(a)));
         List<String> answers = BulkRunSettings.answersForProfile(
             profile, BulkRunSettings.hdAnswer(a), BulkRunSettings.sizeAnswer(a));
         dispatchRun(a, p,
@@ -325,7 +336,8 @@ public final class BulkRunHelper {
         if ("process".equals(action)) writeLiveMode(p.number,
             BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
             BulkRunSettings.mockupMode(a),
-            BulkRunSettings.mockupSound(a));
+            BulkRunSettings.mockupSound(a),
+            BulkRunSettings.ANSWER_CROP.equals(BulkRunSettings.sizeAnswer(a)));
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
             a.runOnUiThread(() -> {
@@ -1128,7 +1140,7 @@ public final class BulkRunHelper {
             dialog.dismiss();
             writeLiveMode(p.number, hdNormal[0],
                 BulkRunSettings.mockupMode(a),
-                BulkRunSettings.mockupSound(a));
+                BulkRunSettings.mockupSound(a), sizeCrop[0]);
             List<String> answers = BulkRunSettings.answersForProfile(profile,
                 hdNormal[0] ? BulkRunSettings.ANSWER_NORMAL : BulkRunSettings.ANSWER_HD,
                 sizeCrop[0] ? BulkRunSettings.ANSWER_CROP : BulkRunSettings.ANSWER_ORIGINAL);
@@ -1179,13 +1191,46 @@ public final class BulkRunHelper {
      * refresh ho jata hai (ek jagah badlo, doosri jagah wahi).
      */
     public static void showRunSettings(final Activity a, final Runnable onDismiss) {
-        final Dialog dialog = new Dialog(a);
-        LinearLayout panel = BulkTheme.modalPanel(a, BulkStrings.t(a, BulkStrings.RUN_SETTINGS), dialog);
+        showSettings(a, onDismiss, null);
+    }
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.ANSWER_MODE)));
+    /** Gallery grid ke Sort/Grid/Scroll rows isi ek Settings ke neeche. */
+    public interface SettingsExtra {
+        void add(LinearLayout content, Dialog dialog);
+    }
+
+    /**
+     * v169 correction (Adnan): setting EK hi hai har jagah —
+     * Wallpaper/Video/Stage/Run alag alag popup NAHI. Pehli
+     * wali setting hi hai: Add Mode (Copy/Move) + Answer Mode
+     * + HD/Normal + Size + LIVE (Sirf Images/Video/Dono +
+     * Mockup Mode TikTok/Threads + Sound), sab ek hi popup me,
+     * wohi global prefs. Duplicate yahan NAHI — wo Add ke baad
+     * project select wali screen par hai jahan zaroorat hai.
+     */
+    public static void showSettings(final Activity a, final Runnable onDismiss,
+                                    final SettingsExtra extra) {
+        final Dialog dialog = new Dialog(a);
+        LinearLayout panel = BulkTheme.modalPanel(a, BulkStrings.t(a, BulkStrings.SETTINGS), dialog);
+        LinearLayout content = new LinearLayout(a);
+        content.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroller = new ScrollView(a);
+        int maxH = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.68);
+        scroller.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, maxH));
+        scroller.addView(content);
+        panel.addView(scroller);
+
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.ADD_MODE)));
+        final LinearLayout addGroup = new LinearLayout(a);
+        addGroup.setOrientation(LinearLayout.VERTICAL);
+        content.addView(addGroup);
+        refreshAddModeGroup(addGroup, a);
+
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.ANSWER_MODE)));
         final LinearLayout modeGroup = new LinearLayout(a);
         modeGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(modeGroup);
+        content.addView(modeGroup);
         Runnable refreshMode = () -> {
             modeGroup.removeAllViews();
             boolean auto = BulkRunSettings.isAuto(a);
@@ -1196,10 +1241,10 @@ public final class BulkRunHelper {
         };
         refreshMode.run();
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_MODE)));
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_MODE)));
         final LinearLayout hdGroup = new LinearLayout(a);
         hdGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(hdGroup);
+        content.addView(hdGroup);
         Runnable refreshHd = () -> {
             hdGroup.removeAllViews();
             boolean normal = BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a));
@@ -1211,10 +1256,10 @@ public final class BulkRunHelper {
         };
         refreshHd.run();
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_SIZE)));
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_SIZE)));
         final LinearLayout sizeGroup = new LinearLayout(a);
         sizeGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(sizeGroup);
+        content.addView(sizeGroup);
         Runnable refreshSize = () -> {
             sizeGroup.removeAllViews();
             boolean crop = BulkRunSettings.ANSWER_CROP.equals(BulkRunSettings.sizeAnswer(a));
@@ -1229,11 +1274,13 @@ public final class BulkRunHelper {
 
         // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE_OPTION)));
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE_OPTION)));
         final LinearLayout videoGroup = new LinearLayout(a);
         videoGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(videoGroup);
+        content.addView(videoGroup);
         refreshLiveSection(videoGroup, a);
+
+        if (extra != null) extra.add(content, dialog);
 
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
@@ -1245,6 +1292,29 @@ public final class BulkRunHelper {
         Dialog shown = BulkTheme.showPanelDialog(a, panel);
         if (onDismiss != null) {
             shown.setOnDismissListener(d -> onDismiss.run());
+        }
+    }
+
+
+    /** Add Mode (Copy/Move) — wohi bulk_gallery/add_choice pref jo Gallery parhti hai. */
+    private static void refreshAddModeGroup(LinearLayout group, Activity a) {
+        group.removeAllViews();
+        int choice = BulkGalleryState.clampChoice(a.getSharedPreferences(
+            BulkGalleryState.PREFS_NAME, Activity.MODE_PRIVATE)
+            .getInt("add_choice", BulkGalleryState.CHOICE_AUTO_MOVE));
+        int[] choices = {BulkGalleryState.CHOICE_MANUAL,
+            BulkGalleryState.CHOICE_AUTO_COPY, BulkGalleryState.CHOICE_AUTO_MOVE};
+        String[] labels = {BulkStrings.ADD_CHOICE_MANUAL,
+            BulkStrings.ADD_CHOICE_AUTO_COPY, BulkStrings.ADD_CHOICE_AUTO_MOVE};
+        for (int i = 0; i < choices.length; i++) {
+            final int c = choices[i];
+            group.addView(optionRow(a, BulkStrings.t(a, labels[i]), choice == c,
+                () -> {
+                    a.getSharedPreferences(BulkGalleryState.PREFS_NAME,
+                        Activity.MODE_PRIVATE).edit()
+                        .putInt("add_choice", c).apply();
+                    refreshAddModeGroup(group, a);
+                }));
         }
     }
 
@@ -1296,10 +1366,6 @@ public final class BulkRunHelper {
         group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.THREADS_MODE_OPTION),
             BulkRunSettings.MOCKUP_THREADS.equals(mm),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_THREADS);
-                refreshLiveSection(group, a); }));
-        group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.STATIC_MODE_OPTION),
-            BulkRunSettings.MOCKUP_STATIC.equals(mm),
-            () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_STATIC);
                 refreshLiveSection(group, a); }));
         boolean soundOn = BulkRunSettings.mockupSound(a);
         group.addView(optionRow(a,
@@ -1361,27 +1427,6 @@ public final class BulkRunHelper {
         };
         sync[0].run();
         return row;
-    }
-
-    /** Setting icon se khulne wali saari Live setting. */
-    public static void showLiveSettings(Activity a, Runnable onDismiss) {
-        final android.app.Dialog dialog = new android.app.Dialog(a);
-        LinearLayout panel = BulkTheme.modalPanel(a,
-            BulkStrings.t(a, BulkStrings.LIVE_OPTION), dialog);
-        final LinearLayout group = new LinearLayout(a);
-        group.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(group);
-        refreshLiveSection(group, a);
-        TextView ok = BulkTheme.primaryButton(a,
-            BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = BulkTheme.dp(a, 14);
-        ok.setLayoutParams(lp);
-        panel.addView(ok);
-        if (onDismiss != null) dialog.setOnDismissListener(d -> onDismiss.run());
-        BulkTheme.showPanelDialog(a, panel);
     }
 
     private static void refreshSettingsSize(LinearLayout group, Activity a) {

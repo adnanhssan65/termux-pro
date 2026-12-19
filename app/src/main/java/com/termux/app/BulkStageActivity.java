@@ -201,6 +201,12 @@ public class BulkStageActivity extends Activity {
     private int mDragNumber = -1;
     private float mDragStartRawY;
     private int mDragLayoutTop;
+    // v169 smooth drag: apne section ki tartib, shuru/target
+    // index, ek row ka step (height + margin)
+    private final List<Integer> mDragSection = new ArrayList<>();
+    private int mDragFromIndex = -1;
+    private int mDragTargetIndex = -1;
+    private float mDragStep = 0f;
     private android.widget.EditText mPickerSearch;
     private LinearLayout mPickerSearchRow;
 
@@ -634,7 +640,7 @@ public class BulkStageActivity extends Activity {
         root.addView(BulkTheme.subHeader(this, BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS),
             BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE),
             BulkTheme.circleButton(this, R.drawable.ic_bulk_gear, 34,
-                v -> BulkRunHelper.showLiveSettings(this, null))));
+                v -> BulkRunHelper.showSettings(this, null, null))));
 
         ScrollView scroll = new ScrollView(this);
         // v134: unchai wala weight ab wrap (FrameLayout) par hai —
@@ -681,6 +687,11 @@ public class BulkStageActivity extends Activity {
         body.addView(mStep1View, panelLp(12));
         mDropBoxView = dropBoxPanel();
         body.addView(mDropBoxView, panelLp(12));
+        // v169 correction: Sirf Duplicate yahan hai — Add ke baad
+        // project select wali isi screen par jahan zaroorat hai
+        // (Live pill upar already hai). Setting popup me nahi;
+        // Preview Added Images ki zaroorat nahi, wo khatam.
+        body.addView(duplicateRow(), panelLp(12));
 
         // Fixed bottom action bar (design): unlock hint + Add / Run Now
         mBottomBarView = bottomBar();
@@ -692,6 +703,62 @@ public class BulkStageActivity extends Activity {
     }
 
     /** Design ki pick pill row: icon box + "Add Wallpapers" + arrow circle. */
+
+    /** Duplicate Check ki chhoti row (icon + naam + badge + chevron). */
+    private View duplicateRow() {
+        int dupCount = BulkDuplicatesStore.count(this);
+        return stageNavRow(R.drawable.ic_bulk_copy,
+            BulkStrings.t(this, BulkStrings.DUPLICATE_CHECK),
+            dupCount > 0 ? String.valueOf(dupCount) : null,
+            () -> startActivity(new Intent(this, BulkDuplicatesActivity.class)));
+    }
+
+    private LinearLayout stageNavRow(int iconRes, String label,
+            String badgeText, final Runnable onTap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
+        ImageView iv = BulkTheme.icon(this, iconRes, BulkTheme.accent(this), 17);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 17), BulkTheme.dp(this, 17)));
+        row.addView(iv);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(BulkTheme.textMain(this));
+        tv.setTextSize(13.5f);
+        tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        llp.leftMargin = BulkTheme.dp(this, 10);
+        tv.setLayoutParams(llp);
+        row.addView(tv);
+        if (badgeText != null) {
+            TextView badge = new TextView(this);
+            badge.setText(badgeText);
+            badge.setTextSize(11);
+            badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            badge.setTextColor(0xFF1A1200);
+            badge.setGravity(Gravity.CENTER);
+            badge.setBackground(BulkTheme.roundedBg(this, 0xFFFFB300, 9, 0, 0));
+            badge.setPadding(BulkTheme.dp(this, 7), BulkTheme.dp(this, 2),
+                BulkTheme.dp(this, 7), BulkTheme.dp(this, 2));
+            row.addView(badge);
+        }
+        ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
+            BulkTheme.textMuted(this), 15);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 15), BulkTheme.dp(this, 15));
+        clp.leftMargin = BulkTheme.dp(this, 8);
+        chev.setLayoutParams(clp);
+        row.addView(chev);
+        row.setClickable(true);
+        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+        return row;
+    }
+
     private View pickRow() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -950,7 +1017,7 @@ public class BulkStageActivity extends Activity {
             BulkTheme.dp(this, 34), BulkTheme.dp(this, 34));
         thp.leftMargin = BulkTheme.dp(this, 8);
         View themeBtn = BulkTheme.circleButton(this, R.drawable.ic_bulk_gear, 34,
-            v -> BulkRunHelper.showLiveSettings(this, null));
+            v -> BulkRunHelper.showSettings(this, null, null));
         themeBtn.setLayoutParams(thp);
         bar.addView(themeBtn);
         header.addView(bar);
@@ -1160,41 +1227,75 @@ public class BulkStageActivity extends Activity {
                 mDragNumber = number;
                 mDragStartRawY = e.getRawY();
                 mDragLayoutTop = panel.getTop();
+                // v169: sirf apne section ke andar drag — section
+                // ki tartib or step yahin pakka kar lo
+                mDragSection.clear();
+                mDragSection.addAll(mFavNumbers.contains(number)
+                    ? mFavNumbers : mAllNumbers);
+                mDragFromIndex = mDragSection.indexOf(number);
+                mDragTargetIndex = mDragFromIndex;
+                mDragStep = panel.getHeight() + BulkTheme.dp(this, 10);
+                if (mDragSection.size() > 1) {
+                    View other = pickerRowForNumber(
+                        mDragSection.get(mDragFromIndex == 0 ? 1 : 0));
+                    if (other != null) {
+                        mDragStep = Math.abs(other.getTop() - panel.getTop());
+                    }
+                }
                 panel.bringToFront();
-                panel.setAlpha(0.96f);
-                panel.setScaleX(1.015f);
-                panel.setScaleY(1.015f);
+                panel.setAlpha(0.97f);
+                panel.setElevation(BulkTheme.dp(this, 6));
                 if (mPickerScroll != null) {
                     mPickerScroll.requestDisallowInterceptTouchEvent(true);
                 }
                 return true;
             }
             case android.view.MotionEvent.ACTION_MOVE: {
-                if (mDragPanel != panel) return false;
-                float dy = e.getRawY() - mDragStartRawY;
-                float minTy = -mDragLayoutTop;
-                float maxTy = mPickerList.getHeight() - panel.getHeight()
-                    - mDragLayoutTop;
-                panel.setTranslationY(Math.max(minTy, Math.min(maxTy, dy)));
+                if (mDragPanel != panel || mDragStep <= 0) return false;
+                // Section ki had ke andar hi rakho — header ya
+                // doosre section par kabhi overlap nahi
+                float minTy = -mDragFromIndex * mDragStep;
+                float maxTy = (mDragSection.size() - 1 - mDragFromIndex)
+                    * mDragStep;
+                float dy = Math.max(minTy, Math.min(maxTy,
+                    e.getRawY() - mDragStartRawY));
+                panel.setTranslationY(dy);
+                int target = mDragFromIndex
+                    + Math.round(dy / mDragStep);
+                target = Math.max(0,
+                    Math.min(mDragSection.size() - 1, target));
+                if (target != mDragTargetIndex) {
+                    mDragTargetIndex = target;
+                    shiftPickerRowsForDrag();
+                }
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL: {
                 if (mDragPanel != panel) return false;
-                float centerY = mDragLayoutTop + panel.getTranslationY()
-                    + panel.getHeight() / 2f;
-                panel.setTranslationY(0f);
+                boolean commit = e.getActionMasked()
+                    == android.view.MotionEvent.ACTION_UP
+                    && mDragTargetIndex != mDragFromIndex;
+                int from = mDragFromIndex;
+                int target = mDragTargetIndex;
+                List<Integer> section = new ArrayList<>(mDragSection);
+                // Sab rows ki translation saaf, phir tartib save
+                for (Integer n : section) {
+                    View v = pickerRowForNumber(n);
+                    if (v != null) {
+                        v.animate().cancel();
+                        v.setTranslationY(0f);
+                    }
+                }
                 panel.setAlpha(1f);
-                panel.setScaleX(1f);
-                panel.setScaleY(1f);
+                panel.setElevation(0f);
                 mDragPanel = null;
+                mDragFromIndex = -1;
+                mDragTargetIndex = -1;
                 if (mPickerScroll != null) {
                     mPickerScroll.requestDisallowInterceptTouchEvent(false);
                 }
-                if (e.getActionMasked()
-                        == android.view.MotionEvent.ACTION_UP) {
-                    dropPickerDragged(number, centerY);
-                }
+                if (commit) dropPickerDragged(number, section, from, target);
                 return true;
             }
             default:
@@ -1202,21 +1303,34 @@ public class BulkStageActivity extends Activity {
         }
     }
 
-    /** Drop: apne section me nayi jagah -> poori tartib save. */
-    private void dropPickerDragged(int number, float centerY) {
-        boolean favSection = mFavNumbers.contains(number);
-        List<Integer> section = new ArrayList<>(
-            favSection ? mFavNumbers : mAllNumbers);
-        List<Float> centers = new ArrayList<>();
-        for (Integer n : section) {
-            if (n == number) continue;
-            View v = pickerRowForNumber(n);
+    /**
+     * v169: drag ke doran baqi rows naram animation se hat kar
+     * khaali jagah (gap) banati hain — dragged row ungli ke
+     * sath, baqi overlap kiye baghair upar/neeche sarakti hain.
+     */
+    private void shiftPickerRowsForDrag() {
+        for (int i = 0; i < mDragSection.size(); i++) {
+            if (i == mDragFromIndex) continue;
+            View v = pickerRowForNumber(mDragSection.get(i));
             if (v == null) continue;
-            centers.add(v.getTop() + v.getHeight() / 2f);
+            float ty = 0f;
+            if (mDragFromIndex < mDragTargetIndex
+                    && i > mDragFromIndex && i <= mDragTargetIndex) {
+                ty = -mDragStep;
+            } else if (mDragFromIndex > mDragTargetIndex
+                    && i < mDragFromIndex && i >= mDragTargetIndex) {
+                ty = mDragStep;
+            }
+            v.animate().translationY(ty).setDuration(160).start();
         }
-        int insertAt = BulkFavorites.insertionIndex(centers, centerY);
-        section.remove(Integer.valueOf(number));
-        section.add(Math.min(insertAt, section.size()), number);
+    }
+
+    /** Drop: apne section me nayi jagah -> poori tartib save. */
+    private void dropPickerDragged(int number, List<Integer> section,
+                                   int from, int target) {
+        boolean favSection = mFavNumbers.contains(number);
+        section.remove(from);
+        section.add(target, number);
         List<Integer> whole = new ArrayList<>();
         whole.addAll(favSection ? section : mFavNumbers);
         whole.addAll(favSection ? mAllNumbers : section);
@@ -1237,7 +1351,7 @@ public class BulkStageActivity extends Activity {
         return null;
     }
 
-    /** Picker ki ek row: DP + naam + count; row tap = select; image icon = bara preview popup. */
+    /** Picker ki ek row: DP + naam + count; row tap = select; DP image tap = bara preview popup. */
     private View pickerRow(final BulkProjects.ProjectInfo p) {
         final boolean isSel = p.number == mSelectedNumber;
         LinearLayout row = new LinearLayout(this);
@@ -1248,7 +1362,15 @@ public class BulkStageActivity extends Activity {
             BulkTheme.dp(this, 12), BulkTheme.dp(this, 10));
         row.setClickable(true);
 
-        row.addView(BulkPreviewUi.dpView(this, p.number, 52));
+        // v169: preview ke liye side image icon khatam — jo
+        // image show ho rahi hai usi par click karke bara
+        // preview dekho, pehle ki tarah
+        View dp = BulkPreviewUi.dpView(this, p.number, 52);
+        dp.setClickable(true);
+        dp.setContentDescription("Preview dekho");
+        dp.setOnClickListener(v -> BulkPreviewUi.showPopup(this, p, true,
+            () -> selectProjectFromPicker(p)));
+        row.addView(dp);
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -1303,23 +1425,6 @@ public class BulkStageActivity extends Activity {
         final LinearLayout rowRef = row;
         handle.setOnTouchListener((v, e) -> onPickerDragTouch(rowRef, p.number, e));
         row.addView(handle);
-
-        // Image icon (gol) — SIRF is par tap se bara preview khulta hai
-        FrameLayout iconCircle = new FrameLayout(this);
-        iconCircle.setBackground(BulkTheme.circleBg(this));
-        LinearLayout.LayoutParams icp = new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 38), BulkTheme.dp(this, 38));
-        iconCircle.setLayoutParams(icp);
-        ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_image, BulkTheme.accent(this), 18);
-        FrameLayout.LayoutParams ivp = new FrameLayout.LayoutParams(
-            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18));
-        ivp.gravity = Gravity.CENTER;
-        iv.setLayoutParams(ivp);
-        iconCircle.addView(iv);
-        iconCircle.setClickable(true);
-        iconCircle.setOnClickListener(v -> BulkPreviewUi.showPopup(this, p, true,
-            () -> selectProjectFromPicker(p)));
-        row.addView(iconCircle);
 
         row.setOnClickListener(v -> selectProjectFromPicker(p));
         return row;

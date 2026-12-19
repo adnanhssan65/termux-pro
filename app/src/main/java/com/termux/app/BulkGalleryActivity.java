@@ -127,13 +127,6 @@ public class BulkGalleryActivity extends Activity {
     // setting se alag persisted, cycle wohi 2-6
     private int mVideoCols = 4;
     private int mProjectNumber = -1;
-    // v168: hub screen skip — Show More Options ab gallery
-    // folders screen par chhoti row me (session state)
-    private static boolean sShowMoreOptions = false;
-    private LinearLayout mMoreBox;
-    private TextView mShowMoreLabel;
-    private ImageView mShowMoreChevron;
-    private TextView mDupBadge;
 
     // Grid state — v131 (Defect 2 fix): ids LOAD order me (Newest
     // pehle) + DISPLAY order ki alag list; selection image ID par.
@@ -562,28 +555,6 @@ public class BulkGalleryActivity extends Activity {
         // (pehle khaali box ata tha — coverId -1 pass ho raha tha)
         // v166: video mode me yehi list All Videos + video buckets
         // dikhati hai (apna count/cover — image state alag rehta hai)
-        // v168: Show More Options chhoti row sab se upar —
-        // Duplicate Check + Preview Added Images is ke peeche
-        body.addView(showMoreRow());
-        mMoreBox = new LinearLayout(this);
-        mMoreBox.setOrientation(LinearLayout.VERTICAL);
-        mDupBadge = new TextView(this);
-        LinearLayout.LayoutParams dupLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56));
-        dupLp.topMargin = BulkTheme.dp(this, 10);
-        mMoreBox.addView(moreOptionRow(R.drawable.ic_bulk_copy,
-            BulkStrings.t(this, BulkStrings.DUPLICATE_CHECK), mDupBadge,
-            () -> startActivity(new Intent(this, BulkDuplicatesActivity.class))), dupLp);
-        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56));
-        prevLp.topMargin = BulkTheme.dp(this, 10);
-        mMoreBox.addView(moreOptionRow(R.drawable.ic_bulk_eye,
-            BulkStrings.t(this, BulkStrings.PREVIEW_ADDED), null,
-            () -> startActivity(new Intent(this, BulkPreviewActivity.class))), prevLp);
-        body.addView(mMoreBox);
-        applyShowMoreState();
-        refreshDupBadge();
-
         LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         allLp.topMargin = BulkTheme.dp(this, 10);
@@ -612,108 +583,6 @@ public class BulkGalleryActivity extends Activity {
         }
         setContentView(root);
         BulkFonts.apply(this);
-    }
-
-    /** v168 chhoti "Show More Options" row (hub wali hi shakal). */
-    private LinearLayout showMoreRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setMinimumHeight(BulkTheme.dp(this, 40));
-        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
-        ImageView icon = BulkTheme.icon(this, R.drawable.ic_bulk_menu,
-            BulkTheme.accent(this), 16);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
-        row.addView(icon);
-        mShowMoreLabel = new TextView(this);
-        mShowMoreLabel.setTextSize(13f);
-        mShowMoreLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        mShowMoreLabel.setTextColor(BulkTheme.accent(this));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        llp.leftMargin = BulkTheme.dp(this, 10);
-        mShowMoreLabel.setLayoutParams(llp);
-        row.addView(mShowMoreLabel);
-        mShowMoreChevron = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
-            BulkTheme.accent(this), 16);
-        mShowMoreChevron.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
-        row.addView(mShowMoreChevron);
-        row.setClickable(true);
-        row.setOnClickListener(v -> {
-            sShowMoreOptions = !sShowMoreOptions;
-            applyShowMoreState();
-        });
-        return row;
-    }
-
-    private void applyShowMoreState() {
-        if (mMoreBox != null) {
-            mMoreBox.setVisibility(sShowMoreOptions ? View.VISIBLE : View.GONE);
-        }
-        if (mShowMoreLabel != null) {
-            mShowMoreLabel.setText(BulkStrings.t(this, sShowMoreOptions
-                ? BulkStrings.HIDE_OPTIONS
-                : BulkStrings.SHOW_MORE_OPTIONS));
-        }
-        if (mShowMoreChevron != null) {
-            mShowMoreChevron.setRotation(sShowMoreOptions ? -90f : 90f);
-        }
-    }
-
-    /** Show More ke andar ki pill row (hub wali hi). */
-    private LinearLayout moreOptionRow(int iconRes, String label,
-                                       TextView badge, final Runnable onTap) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
-        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
-        FrameLayout iconBox = new FrameLayout(this);
-        iconBox.setBackground(BulkTheme.iconBoxBg(this));
-        iconBox.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 34), BulkTheme.dp(this, 34)));
-        ImageView iv = BulkTheme.icon(this, iconRes, BulkTheme.accent(this), 17);
-        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(
-            BulkTheme.dp(this, 17), BulkTheme.dp(this, 17));
-        ip.gravity = Gravity.CENTER;
-        iv.setLayoutParams(ip);
-        iconBox.addView(iv);
-        row.addView(iconBox);
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextColor(BulkTheme.textMain(this));
-        tv.setTextSize(14);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = BulkTheme.dp(this, 11);
-        tv.setLayoutParams(lp);
-        row.addView(tv);
-        if (badge != null) {
-            badge.setTextSize(11);
-            badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            badge.setTextColor(0xFF1A1200);
-            badge.setGravity(Gravity.CENTER);
-            badge.setBackground(BulkTheme.roundedBg(this, 0xFFFFB300, 9, 0, 0));
-            badge.setPadding(BulkTheme.dp(this, 7), BulkTheme.dp(this, 2),
-                BulkTheme.dp(this, 7), BulkTheme.dp(this, 2));
-            badge.setVisibility(View.GONE);
-            row.addView(badge);
-        }
-        row.setClickable(true);
-        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
-        return row;
-    }
-
-    private void refreshDupBadge() {
-        if (mDupBadge == null) return;
-        int n = BulkDuplicatesStore.count(this);
-        mDupBadge.setText(String.valueOf(n));
-        mDupBadge.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -1005,15 +874,16 @@ public class BulkGalleryActivity extends Activity {
         // v166 (approved preview app-preview-2-videos): video grid
         // ka subtitle project ke naam par ("Project 28 ke liye live
         // video chunein" — project Stage se ata hai, na ho to aam
-        // line) or dayein gear ki jagah theme button hai. Image
-        // grid bilkul purana hai.
+        // line). v169: dayein gear image grid jaisa hi hai —
+        // Add Mode (Manual/Auto Copy/Move) video par bhi wahi
+        // setting se badalta hai, pehle miss tha.
         root.addView(BulkTheme.subHeader(this, mGridTitle,
             mVideoMode
                 ? (mProjectNumber > 0
                     ? BulkStrings.format(this, BulkStrings.VIDEO_GRID_SUBTITLE, mProjectNumber)
                     : BulkStrings.t(this, BulkStrings.VIDEO_GRID_SUBTITLE_GENERIC))
                 : BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE),
-            mVideoMode ? BulkTheme.themeButton(this) : gearButton()));
+            gearButton()));
 
         // v131 (Defect 2 fix): toolbar EK hi block ki surat me header
         // ke foran neeche — kisi scrollable/weighted container ke
@@ -1570,13 +1440,10 @@ public class BulkGalleryActivity extends Activity {
      */
     private void onAddPressed() {
         if (mSelectedIds.isEmpty()) return;
-        // v166: Add Videos hamesha COPY hai — Copy/Move popup ya
-        // Auto-Move preset videos par nahi lagta, original kabhi
-        // delete nahi hota. Aage wohi Stage staging flow hai.
-        if (mVideoMode) {
-            doConfirm(BulkGalleryState.MODE_COPY);
-            return;
-        }
+        // v169: Add Mode video par bhi image jaisa hi lagta hai
+        // (Manual = Copy/Move popup, Auto-Copy/Auto-Move preset).
+        // Move ho to Stage ka wohi move-intent rasta original
+        // copy-verify ke baad delete karta hai.
         int preset = BulkGalleryState.resolveMode(mAddChoice);
         if (preset != BulkGalleryState.MODE_NONE) {
             doConfirm(preset);
@@ -1605,7 +1472,8 @@ public class BulkGalleryActivity extends Activity {
     private void showCopyMovePopup() {
         android.app.Dialog dialog = new android.app.Dialog(this);
         LinearLayout panel = BulkTheme.modalPanel(this,
-            BulkStrings.format(this, BulkStrings.ADD_N_WALLPAPERS, mSelectedIds.size()),
+            BulkStrings.format(this, mVideoMode ? BulkStrings.ADD_N_VIDEOS
+                : BulkStrings.ADD_N_WALLPAPERS, mSelectedIds.size()),
             dialog);
         TextView q = new TextView(this);
         q.setText(BulkStrings.t(this, BulkStrings.COPY_OR_MOVE_Q));
@@ -1667,38 +1535,18 @@ public class BulkGalleryActivity extends Activity {
         else mCols = c;
     }
 
-    /**
-     * Gear icon ka popup (v132 redesign): Add Mode ki teen choices —
-     * Manual / Auto–Copy / Auto–Move; mojooda choice par ✓ + strong
-     * background. Tap = save (persisted) + band.
-     * v133: neeche Sort (Newest/Oldest/Name) + Grid (2–6) sections —
-     * ye bhi persisted hain or grid khula ho to foran lagte hain.
-     */
+    /** Gear icon: EK hi Settings popup (image + video dono). */
     private void showAddModeMenu() {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        LinearLayout panel = BulkTheme.modalPanel(this,
-            BulkStrings.t(this, BulkStrings.ADD_MODE), dialog);
-        // v136 (owner ki pasand): popup COMPACT — rows ~48dp,
-        // Grid choices ek chip row me, or poora content ek
-        // ScrollView ke andar taake har section har screen
-        // height par pohanch sake (Scroll Button ab neeche
-        // dabta nahi). Content/order/prefs bilkul wohi hain.
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        android.widget.ScrollView scroller = new android.widget.ScrollView(this);
-        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.62);
-        scroller.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, maxH));
-        scroller.addView(content);
-        panel.addView(scroller);
-
-        addChoiceRow(content, dialog, BulkGalleryState.CHOICE_MANUAL,
-            BulkStrings.t(this, BulkStrings.ADD_CHOICE_MANUAL));
-        addChoiceRow(content, dialog, BulkGalleryState.CHOICE_AUTO_COPY,
-            BulkStrings.t(this, BulkStrings.ADD_CHOICE_AUTO_COPY));
-        addChoiceRow(content, dialog, BulkGalleryState.CHOICE_AUTO_MOVE,
-            BulkStrings.t(this, BulkStrings.ADD_CHOICE_AUTO_MOVE));
-
+        // v169 correction: setting EK hi hai — image grid ho ya
+        // video grid, wohi BulkRunHelper.showSettings popup.
+        // Yahan sirf grid ke Sort/Grid/Scroll rows neeche judte
+        // hain; Add Mode/HD/Size/LIVE/Mockup/Sound sab usi ek
+        // setting ke andar hain, alag Video/Wallpaper popup nahi.
+        BulkRunHelper.showSettings(this, () -> {
+            mAddChoice = BulkGalleryState.clampChoice(getSharedPreferences(
+                PREFS_GALLERY, MODE_PRIVATE).getInt(KEY_ADD_CHOICE,
+                    BulkGalleryState.CHOICE_AUTO_MOVE));
+        }, (content, dialog) -> {
         content.addView(gearSectionLabel(BulkStrings.t(this, BulkStrings.SORT_SECTION)));
         final int[] sorts = {BulkGalleryState.SORT_NEWEST, BulkGalleryState.SORT_OLDEST,
             BulkGalleryState.SORT_NAME};
@@ -1731,17 +1579,14 @@ public class BulkGalleryActivity extends Activity {
         for (int cols = BulkGalleryState.MIN_COLUMNS;
              cols <= BulkGalleryState.MAX_COLUMNS; cols++) {
             final int c = cols;
-            gridChip(chipRow, dialog, c + "x", mCols == c, () -> {
-                mCols = c;
+            gridChip(chipRow, dialog, c + "x", cols() == c, () -> {
+                setCols(c);
                 saveGridPref();
-                if (mGrid != null) mGrid.setNumColumns(mCols);
+                if (mGrid != null) mGrid.setNumColumns(cols());
                 if (mInGrid) refreshGridState();
             });
         }
 
-        // v134: Scroll Button (scroll handle) Show/Hide — persisted.
-        // v136: ye setting ab sirf gallery grids wale handle ko
-        // govern karti hai (handle kahin or hota hi nahi)
         content.addView(gearSectionLabel(BulkStrings.t(this, BulkStrings.SCROLL_BUTTON)));
         settingRow(content, dialog, BulkStrings.t(this, BulkStrings.SHOW),
             BulkScrollSettings.isShown(this), () -> {
@@ -1753,8 +1598,8 @@ public class BulkGalleryActivity extends Activity {
                 BulkScrollSettings.setShown(this, false);
                 if (mScrollHandle != null) mScrollHandle.refreshGate();
             });
-        BulkTheme.showPanelDialog(this, panel);
-        BulkFonts.applyToTree(this, panel);
+        });
+        BulkFonts.apply(this);
     }
 
     /** v136: Grid section ki chip (2x–6x ek hi row me) — tap = amal + persist + band. */
@@ -1810,32 +1655,6 @@ public class BulkGalleryActivity extends Activity {
         row.setLayoutParams(rp);
         row.setOnClickListener(v -> {
             action.run();
-            dialog.dismiss();
-        });
-        panel.addView(row);
-    }
-
-    private void addChoiceRow(LinearLayout panel, final android.app.Dialog dialog,
-                              final int choice, String label) {
-        boolean selected = mAddChoice == choice;
-        TextView row = new TextView(this);
-        row.setText(selected ? label + "  ✓" : label);
-        row.setTextSize(13.5f);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setTextColor(selected ? BulkTheme.accent(this) : BulkTheme.textMain(this));
-        if (selected) row.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        row.setBackground(selected ? BulkTheme.glassPanelStrong(this)
-            : BulkTheme.glassPanel(this));
-        row.setPadding(BulkTheme.dp(this, 14), 0, BulkTheme.dp(this, 14), 0);
-        row.setClickable(true);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 48));
-        rp.topMargin = BulkTheme.dp(this, 6);
-        row.setLayoutParams(rp);
-        row.setOnClickListener(v -> {
-            mAddChoice = choice;
-            getSharedPreferences(PREFS_GALLERY, MODE_PRIVATE).edit()
-                .putInt(KEY_ADD_CHOICE, choice).apply();
             dialog.dismiss();
         });
         panel.addView(row);

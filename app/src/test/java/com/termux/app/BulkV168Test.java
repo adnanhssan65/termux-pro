@@ -153,11 +153,12 @@ public class BulkV168Test {
         String dash = read.apply(base + "BulkDashboardActivity.java");
         assertTrue(dash.contains("EXTRA_OPEN_GALLERY"));
         assertFalse(dash.contains("BulkWallpapersActivity.class"));
-        // Gallery par Show More Options
+        // v169: Gallery folders par Show More Options khatam,
+        // Duplicate/Preview Add screen gear ke andar (RunHelper)
         String gal = read.apply(base + "BulkGalleryActivity.java");
-        assertTrue(gal.contains("showMoreRow()"));
-        assertTrue(gal.contains("BulkDuplicatesActivity.class"));
-        assertTrue(gal.contains("BulkPreviewActivity.class"));
+        assertFalse(gal.contains("showMoreRow()"));
+        assertFalse(gal.contains("BulkDuplicatesActivity.class"));
+        assertFalse(gal.contains("BulkPreviewActivity.class"));
         // Select Design picker: favorites/sort alag sections
         String stage = read.apply(base + "BulkStageActivity.java");
         assertTrue(stage.contains("splitPickerForDisplay"));
@@ -173,7 +174,7 @@ public class BulkV168Test {
         assertTrue(read.apply(base + "BulkRunSettings.java")
             .contains("KEY_LIVE_MODE"));
         assertTrue(read.apply(base + "BulkRunHelper.java")
-            .contains("showLiveSettings"));
+            .contains("showSettings"));
         assertTrue(read.apply(base + "BulkStageActivity.java")
             .contains("ic_bulk_gear"));
         // Designs header: moon ki jagah eye toggle, neeche row sync
@@ -198,11 +199,12 @@ public class BulkV168Test {
 
     @Test
     public void mockupModeDefaultTikTokAndWiring() throws Exception {
-        // Default TikTok; sirf THREADS/STATIC apni jagah,
-        // khaali/ghalat value bhi default par girti hai
+        // Default TikTok; sirf THREADS apni jagah, khaali/
+        // ghalat value bhi default par girti hai. v169: Static
+        // khatam — purani STATIC pref bhi TikTok par aati hai,
+        // runner ko STATIC kabhi nahi jata
         assertEquals("TIKTOK", BulkRunSettings.MOCKUP_TIKTOK);
         assertEquals("THREADS", BulkRunSettings.MOCKUP_THREADS);
-        assertEquals("STATIC", BulkRunSettings.MOCKUP_STATIC);
         assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
             BulkRunSettings.normalizeMockupMode(null));
         assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
@@ -211,7 +213,7 @@ public class BulkV168Test {
             BulkRunSettings.normalizeMockupMode("kuch-bhi"));
         assertEquals(BulkRunSettings.MOCKUP_THREADS,
             BulkRunSettings.normalizeMockupMode("THREADS"));
-        assertEquals(BulkRunSettings.MOCKUP_STATIC,
+        assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
             BulkRunSettings.normalizeMockupMode("STATIC"));
 
         File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
@@ -241,20 +243,23 @@ public class BulkV168Test {
         assertTrue(rs.contains("setMockupMode"));
         assertTrue(read.apply(base + "BulkPanelSettings.java")
             .contains("\"run_mockup_mode\", 's', \"TIKTOK\""));
-        // Run Settings me Mockup Mode ki teen chhoti rows
+        // Run Settings me Mockup Mode ki do chhoti rows
+        // (v169: Static har jagah UI se khatam)
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains("BulkStrings.MOCKUP_MODE"));
         assertTrue(rh.contains("TIKTOK_MODE_OPTION"));
         assertTrue(rh.contains("THREADS_MODE_OPTION"));
-        assertTrue(rh.contains("STATIC_MODE_OPTION"));
+        assertFalse(rh.contains("STATIC_MODE_OPTION"));
+        assertFalse(rh.contains("MOCKUP_STATIC"));
         assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_TIKTOK)"));
         assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_THREADS)"));
-        assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_STATIC)"));
         String strings = read.apply(base + "BulkStrings.java");
         assertTrue(strings.contains("\"Mockup Mode\""));
         assertTrue(strings.contains("\"TikTok Mode\""));
         assertTrue(strings.contains("\"Threads Mode\""));
-        assertTrue(strings.contains("\"Static Mode\""));
+        assertFalse(strings.contains("\"Static Mode\""));
+        assertFalse(strings.contains("STATIC_MODE_OPTION"));
+        assertFalse(rs.contains("MOCKUP_STATIC"));
         // .mockup_mode sirf writeLiveMode ke andar (live marker
         // guard ke baad) likhti hai — baqi designs par asar nahi
         assertTrue(rh.contains("new java.io.File(dir, \".mockup_mode\")"));

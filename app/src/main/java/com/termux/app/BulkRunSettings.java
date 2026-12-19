@@ -48,10 +48,10 @@ public final class BulkRunSettings {
     private static final String KEY_MOCKUP_SOUND = "run_mockup_sound";
     private static final String KEY_VIDEO_SWITCH = "run_video_switch";
 
-    /** v168 Mockup Mode (live/video design): file me yahi value jati hai. */
+    /** Mockup Mode (live/video design): file me yahi value jati hai.
+     *  v169: Static khatam — sirf TikTok/Threads. */
     public static final String MOCKUP_TIKTOK = "TIKTOK";
     public static final String MOCKUP_THREADS = "THREADS";
-    public static final String MOCKUP_STATIC = "STATIC";
 
     /** v168 Sound toggle (live/video design): .mockup_sound me yahi value. */
     public static final String SOUND_ON = "ON";
@@ -242,13 +242,13 @@ public final class BulkRunSettings {
     }
 
     /**
-     * v168 Mockup Mode ka faisla (pure): sirf THREADS/STATIC
-     * apni jagah, baqi sab (khaali/ghalat/na-maujood) default
-     * TIKTOK par girta hai.
+     * Mockup Mode ka faisla (pure): sirf THREADS apni jagah,
+     * baqi sab (khaali/ghalat/na-maujood, purani STATIC pref
+     * samait) default TIKTOK par girta hai — runner ko STATIC
+     * kabhi nahi jata.
      */
     public static String normalizeMockupMode(String v) {
         if (MOCKUP_THREADS.equals(v)) return MOCKUP_THREADS;
-        if (MOCKUP_STATIC.equals(v)) return MOCKUP_STATIC;
         return MOCKUP_TIKTOK;
     }
 

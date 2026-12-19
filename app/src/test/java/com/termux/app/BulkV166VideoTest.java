@@ -22,7 +22,7 @@ import java.nio.file.Files;
  *     N selected, Select All, Lock, Clear, Newest sort, 4x grid
  *     (cycle wohi), swipe/drag select, play gola + duration
  *     badge, selected = hari border + check, hara "Add Videos".
- *  3. Add Videos hamesha COPY hai or wohi Stage staging flow
+ *  3. Add Videos wohi Stage staging flow (v169 se Add Mode bhi wohi)
  *     hai jo images ka hai (wohii duplicates hash, wohi commit
  *     destination <N>_wallpapers, filename/extension mehfooz);
  *     project select na ho to bhi images wala rawaiya (pehle
@@ -168,8 +168,9 @@ public class BulkV166VideoTest {
         String stage = findSource(STAGE);
         assertNotNull(g);
         assertNotNull(stage);
-        // Add Videos hamesha COPY — Move popup/preset videos par nahi
-        assertTrue(g.contains("if (mVideoMode) {\n            doConfirm(BulkGalleryState.MODE_COPY);"));
+        // v169: Add Mode video par bhi image jaisa (Manual popup /
+        // Auto Copy/Move preset) — hamesha-COPY wala rasta khatam
+        assertFalse(g.contains("doConfirm(BulkGalleryState.MODE_COPY);\n            return;"));
         // Result par EXTRA_VIDEO flag Stage ko jata hai
         assertTrue(g.contains("data.putExtra(EXTRA_VIDEO, mVideoMode)"));
         assertTrue(stage.contains("data.getBooleanExtra(BulkGalleryActivity.EXTRA_VIDEO, false)"));
