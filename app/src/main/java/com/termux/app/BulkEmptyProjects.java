@@ -9,12 +9,14 @@ import java.util.List;
  * Owner ka final faisla: koi favorites/star section nahi, koi
  * drag sort nahi, koi top card nahi. Sirf ye rule bacha hai:
  * jis project ke teeno counts (Wallpapers + Mockups + Ready)
- * ka majmooa 0 ho, woh Projects list or baqi selection
- * surfaces par default chhupa rehta hai. Projects screen par
- * neeche wali "Show All Projects" row inhe dikha deti hai
- * (session toggle); baqi surfaces par hamesha chhupe rehte
- * hain. Tartib kabhi nahi badalti — input wali hi rehti hai
- * (v165 order rules apni jagah).
+ * ka majmooa 0 ho, woh SIRF Delete & Folder wali Designs
+ * list me default chhupa rehta hai; neeche wali
+ * "Show All Designs" row inhe dikha deti hai (session
+ * toggle). v167 fix: baqi har selection surface (Add
+ * Wallpapers Select Design, Run, Preview, Ready, Output,
+ * More) par SAARE designs dikhte hain, 0 walay bhi — add
+ * karne ke liye design chunna lazmi hai. Tartib kabhi
+ * nahi badalti — input wali hi rehti hai (v165 order).
  *
  * Pure hissa (visibleNumbers) bina Android ke hai — JVM tests
  * isi par chalte hain.
@@ -39,34 +41,6 @@ public final class BulkEmptyProjects {
             if (n == null) continue;
             int total = totals != null && i < totals.length ? totals[i] : 0;
             if (showAll || total > 0 || n <= 0) out.add(n);
-        }
-        return out;
-    }
-
-    /** Ek project ke teeno counts ka majmooa (card wali hi ginti). */
-    static int contentTotal(int number) {
-        if (number <= 0) return 0;
-        java.io.File dir = BulkProjects.projectDir(number);
-        int w = BulkProjects.countFiles(
-            new java.io.File(dir, number + "_wallpapers"));
-        int[] pairs = BulkProjects.outputCounts(number);
-        return w + pairs[0] + pairs[1];
-    }
-
-    /**
-     * Selection surfaces ke liye: empty (0/0/0) projects
-     * chhupaye hue, tartib input wali hi (v165 order).
-     * Number <= 0 walay hamesha rehte hain.
-     */
-    static List<BulkProjects.ProjectInfo> visibleProjects(
-            List<BulkProjects.ProjectInfo> projects) {
-        List<BulkProjects.ProjectInfo> out = new ArrayList<>();
-        if (projects == null) return out;
-        for (BulkProjects.ProjectInfo p : projects) {
-            if (p == null) continue;
-            if (p.number <= 0 || contentTotal(p.number) > 0) {
-                out.add(p);
-            }
         }
         return out;
     }

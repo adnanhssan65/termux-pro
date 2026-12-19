@@ -191,14 +191,15 @@ public class BulkV166VideoTest {
     // ------------------------------------------------------------ picker order
 
     @Test
-    public void projectPickerUsesV165OrderEmptyHidden() throws Exception {
+    public void projectPickerUsesV165OrderAllDesignsShown() throws Exception {
         String stage = findSource(STAGE);
         assertNotNull(stage);
-        // v166 simplify: favorites ordering khatam — picker
-        // seedhi mProjects (v165) tartib me hai, empty
-        // (0/0/0) projects loadProjects me chhupe rehte hain
+        // v167 fix: favorites ordering khatam — picker seedhi
+        // mProjects (v165) tartib me hai or SAARE designs
+        // dikhte hain, 0 walay bhi (empty-hide sirf
+        // Delete & Folder list me)
         assertFalse(stage.contains("BulkFavorites"));
-        assertTrue(stage.contains("BulkEmptyProjects.visibleProjects("));
+        assertFalse(stage.contains("BulkEmptyProjects"));
         int start = stage.indexOf("private void refreshPickerList()");
         assertTrue(start >= 0);
         String body = stage.substring(start,

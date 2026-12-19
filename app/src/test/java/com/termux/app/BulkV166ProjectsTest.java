@@ -150,12 +150,8 @@ public class BulkV166ProjectsTest {
         assertEquals(nums(3, 1, 2), in);
     }
 
-    @Test
-    public void visibleProjectsNullSafe() {
-        assertTrue(BulkEmptyProjects.visibleProjects(null).isEmpty());
-        assertTrue(BulkEmptyProjects.visibleProjects(
-            new ArrayList<BulkProjects.ProjectInfo>()).isEmpty());
-    }
+    // v167: visibleProjects selection-filter khatam — empty-hide
+    // sirf Delete & Folder list (visibleNumbers) me hai
 
     // ------------------------------------------------------------ v165 promotion
 
@@ -230,12 +226,13 @@ public class BulkV166ProjectsTest {
     // ------------------------------------------------------------ other surfaces
 
     @Test
-    public void otherSurfacesEmptyHideNoFavoritesOrder() throws Exception {
+    public void otherSurfacesShowAllDesignsNoEmptyHide() throws Exception {
+        // v167 fix: selection surfaces (Add/Run/Preview/Ready/
+        // Output/More) par SAARE designs, 0 walay bhi
         for (String path : OTHER_SURFACES) {
             String src = findSource(path);
             assertFalse(path, src.contains("BulkFavorites"));
-            assertTrue(path,
-                src.contains("BulkEmptyProjects.visibleProjects("));
+            assertFalse(path, src.contains("BulkEmptyProjects"));
         }
     }
 
@@ -248,9 +245,8 @@ public class BulkV166ProjectsTest {
         assertTrue(src.contains("BulkProjects.filterRunPickerVisible("));
         assertTrue(src.contains(
             "BulkProjects.filterRunPickerToggleable(allProjects, counts)"));
-        int emptyHide = src.indexOf("BulkEmptyProjects.visibleProjects(");
-        int pickerVisible = src.indexOf("BulkProjects.filterRunPickerVisible(");
-        assertTrue(emptyHide >= 0 && pickerVisible > emptyHide);
+        // v167: Run selection par empty-hide nahi
+        assertFalse(src.contains("BulkEmptyProjects"));
         // Aakhri chuna hua project record karna khatam
         assertFalse(src.contains("recordSelected"));
     }
@@ -258,8 +254,9 @@ public class BulkV166ProjectsTest {
     @Test
     public void stagePickerV165OrderVideoIntakeKept() throws Exception {
         String src = findSource(STAGE);
-        // Add project-select seedhi mProjects tartib me
-        // (loadProjects me empty-hide pehle lag chuka hai)
+        // Add project-select seedhi mProjects tartib me;
+        // v167: saare designs (0 walay bhi) dikhte hain
+        assertFalse(src.contains("BulkEmptyProjects"));
         int start = src.indexOf("private void refreshPickerList()");
         assertTrue(start >= 0);
         String body = src.substring(start,

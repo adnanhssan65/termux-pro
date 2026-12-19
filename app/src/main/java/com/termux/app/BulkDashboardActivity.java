@@ -1423,13 +1423,12 @@ public class BulkDashboardActivity extends Activity {
                 BulkPanelSettings.runPickerHidden(this), counts);
             BulkPanelSettings.storeRunPickerHidden(this, hidden);
             runnable.clear();
-            // v166 simplify: tartib v165 wali hi — hide rule
-            // pehle lagta hai, phir empty (0/0/0) filter
-            // (ginti 2+ par auto wapas wala rule waisa hi)
-            runnable.addAll(BulkEmptyProjects.visibleProjects(
-                BulkProjects.filterRunPickerVisible(
-                    BulkProjects.filterRunnable(allProjects, counts),
-                    hidden)));
+            // v167 fix: Run selection par empty-hide NAHI
+            // (sirf Delete & Folder list me); v165 hide rule
+            // or ginti 2+ auto-wapas waisa hi
+            runnable.addAll(BulkProjects.filterRunPickerVisible(
+                BulkProjects.filterRunnable(allProjects, counts),
+                hidden));
         };
         rebuildRunnable.run();
 

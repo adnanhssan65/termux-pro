@@ -89,12 +89,8 @@ public class BulkMoreActions {
         for (BulkProjects.ProjectInfo p : all) {
             if (p.number > 0) projects.add(p);
         }
-        // v166 simplify: empty (0/0/0) projects hidden,
-        // tartib v165 wali hi
-        java.util.List<BulkProjects.ProjectInfo> visible =
-            BulkEmptyProjects.visibleProjects(projects);
-        projects.clear();
-        projects.addAll(visible);
+        // v167 fix: yahan bhi saare designs — empty-hide
+        // sirf Delete & Folder list me hai
         if (projects.isEmpty()) {
             BulkTheme.showToast(a, BulkStrings.t(a, BulkStrings.NO_PROJECTS));
             return;

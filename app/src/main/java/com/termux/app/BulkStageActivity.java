@@ -255,12 +255,11 @@ public class BulkStageActivity extends Activity {
 
     private List<BulkProjects.ProjectInfo> loadProjects() {
         try {
-            // v166 simplify: empty (0/0/0) projects hidden,
-            // tartib v165 wali hi
-            return BulkEmptyProjects.visibleProjects(
-                BulkProjects.mergeProjects(
-                    ProjectsLauncher.readProjectsList(),
-                    BulkProjects.scanDiskProjects()));
+            // v167 fix: selection me SAARE designs (0 walay
+            // bhi) — empty-hide sirf Delete & Folder list me
+            return BulkProjects.mergeProjects(
+                ProjectsLauncher.readProjectsList(),
+                BulkProjects.scanDiskProjects());
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Projects list nahi mili: " + e);
             return new ArrayList<>();
