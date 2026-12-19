@@ -1480,7 +1480,7 @@ public class BulkDashboardActivity extends Activity {
                 : lm == BulkRunSettings.LIVE_BOTH
                 ? BulkStrings.t(this, BulkStrings.BOTH_OPTION)
                 : BulkStrings.t(this, BulkStrings.ONLY_IMAGES);
-            videoSwitch.setText("⚙  " + BulkStrings.t(this, BulkStrings.LIVE)
+            videoSwitch.setText("⚙  " + BulkStrings.t(this, BulkStrings.LIVE_OPTION)
                 + ": " + name);
             videoSwitch.setTextColor(lm == 0 ? BulkTheme.textMuted(this)
                 : BulkTheme.accent(this));
@@ -1694,7 +1694,7 @@ public class BulkDashboardActivity extends Activity {
     private void refreshLiveWallpaperSection(final LinearLayout group) {
         group.removeAllViews();
         group.addView(liveSectionLabel(
-            BulkStrings.t(this, BulkStrings.LIVE), 14));
+            BulkStrings.t(this, BulkStrings.LIVE_OPTION), 14));
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         group.addView(inner);

@@ -1229,7 +1229,7 @@ public final class BulkRunHelper {
 
         // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE)));
+        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE_OPTION)));
         final LinearLayout videoGroup = new LinearLayout(a);
         videoGroup.setOrientation(LinearLayout.VERTICAL);
         panel.addView(videoGroup);
@@ -1315,7 +1315,7 @@ public final class BulkRunHelper {
     public static void showLiveSettings(Activity a, Runnable onDismiss) {
         final android.app.Dialog dialog = new android.app.Dialog(a);
         LinearLayout panel = BulkTheme.modalPanel(a,
-            BulkStrings.t(a, BulkStrings.LIVE), dialog);
+            BulkStrings.t(a, BulkStrings.LIVE_OPTION), dialog);
         final LinearLayout group = new LinearLayout(a);
         group.setOrientation(LinearLayout.VERTICAL);
         panel.addView(group);
