@@ -1752,6 +1752,18 @@ public class BulkGalleryActivity extends Activity {
                 BulkScrollSettings.setShown(this, false);
                 if (mScrollHandle != null) mScrollHandle.refreshGate();
             });
+        // v168: Video Design ON/OFF — chune hue design ke liye,
+        // image walay design ko bhi yahin se video wala karo
+        if (mProjectNumber > 0) {
+            content.addView(gearSectionLabel(
+                BulkStrings.t(this, BulkStrings.VIDEO_DESIGN)
+                    + " — Design " + mProjectNumber));
+            boolean videoOn = BulkProjects.isLiveVideoDesign(mProjectNumber);
+            settingRow(content, dialog, "ON", videoOn, () ->
+                BulkProjects.setLiveVideoDesign(mProjectNumber, true));
+            settingRow(content, dialog, "OFF", !videoOn, () ->
+                BulkProjects.setLiveVideoDesign(mProjectNumber, false));
+        }
         BulkTheme.showPanelDialog(this, panel);
         BulkFonts.applyToTree(this, panel);
     }

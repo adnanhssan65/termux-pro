@@ -550,50 +550,6 @@ public class BulkProjectsActivity extends Activity {
 
             panel.addView(actions);
 
-            // v168 setting: is design ko video wala ON/OFF —
-            // image walay design par bhi, app se hi ho jata hai
-            if (p.number > 0) {
-                final boolean videoOn = BulkProjects.isLiveVideoDesign(p.number);
-                LinearLayout vrow = new LinearLayout(this);
-                vrow.setOrientation(LinearLayout.HORIZONTAL);
-                vrow.setGravity(Gravity.CENTER_VERTICAL);
-                vrow.setBackground(BulkTheme.pillBg(this));
-                vrow.setMinimumHeight(BulkTheme.dp(this, 40));
-                vrow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
-                    BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
-                LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-                vlp.topMargin = BulkTheme.dp(this, 8);
-                vrow.setLayoutParams(vlp);
-                ImageView vicon = BulkTheme.icon(this, R.drawable.ic_bulk_video,
-                    BulkTheme.accent(this), 16);
-                vicon.setLayoutParams(new LinearLayout.LayoutParams(
-                    BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
-                vrow.addView(vicon);
-                TextView vlabel = new TextView(this);
-                vlabel.setText(BulkStrings.t(this, BulkStrings.VIDEO_DESIGN));
-                vlabel.setTextSize(13);
-                vlabel.setTextColor(BulkTheme.textMain(this));
-                LinearLayout.LayoutParams vtlp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                vtlp.leftMargin = BulkTheme.dp(this, 10);
-                vlabel.setLayoutParams(vtlp);
-                vrow.addView(vlabel);
-                TextView vstate = new TextView(this);
-                vstate.setText(videoOn ? "ON" : "OFF");
-                vstate.setTextSize(12);
-                vstate.setTypeface(Typeface.DEFAULT_BOLD);
-                vstate.setTextColor(videoOn ? BulkTheme.accent(this)
-                    : BulkTheme.textMuted(this));
-                vrow.addView(vstate);
-                vrow.setClickable(true);
-                vrow.setOnClickListener(v -> {
-                    BulkProjects.setLiveVideoDesign(p.number, !videoOn);
-                    refreshList();
-                });
-                panel.addView(vrow);
-            }
             // v158: per-project Terminal row HATA di gayi (owner:
             // ab bekaar option) — us ka popup bhi sath gaya.
             // Dashboard wali Exit Terminals row alag cheez hai.

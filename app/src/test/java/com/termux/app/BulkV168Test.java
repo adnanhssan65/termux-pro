@@ -172,7 +172,9 @@ public class BulkV168Test {
         // Video design ON/OFF setting app me
         assertTrue(read.apply(base + "BulkProjects.java")
             .contains("setLiveVideoDesign"));
-        assertTrue(read.apply(base + "BulkProjectsActivity.java")
+        assertTrue(read.apply(base + "BulkGalleryActivity.java")
+            .contains("VIDEO_DESIGN"));
+        assertFalse(read.apply(base + "BulkProjectsActivity.java")
             .contains("VIDEO_DESIGN"));
         // Designs header: moon ki jagah eye toggle, neeche row sync
         String proj = read.apply(base + "BulkProjectsActivity.java");
