@@ -556,7 +556,7 @@ public class BulkAllDesignsActivity extends Activity {
 
     /** {wallpapers, mockups, ready} — Designs rows wali hi ginti. */
     private int[] counts(int number) {
-        int w = BulkProjects.countFiles(BulkProjects.wallpapersDir(number));
+        int w = BulkProjects.inputCount(number);
         int[] out = BulkProjects.outputCounts(number);
         return new int[]{w, out[0], out[1]};
     }

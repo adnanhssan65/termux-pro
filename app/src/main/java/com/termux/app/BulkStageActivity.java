@@ -846,7 +846,7 @@ public class BulkStageActivity extends Activity {
         if (mProjectRowCount != null) {
             mProjectRowCount.setText(has
                 ? BulkStrings.format(this, BulkStrings.WALLPAPERS_COUNT,
-                    BulkProjects.countFiles(BulkProjects.wallpapersDir(sel.number)))
+                    BulkProjects.inputCount(sel.number))
                 : "");
             mProjectRowCount.setVisibility(has ? View.VISIBLE : View.GONE);
         }
@@ -1043,7 +1043,7 @@ public class BulkStageActivity extends Activity {
         texts.addView(name);
         TextView count = new TextView(this);
         count.setText(BulkStrings.format(this, BulkStrings.WALLPAPERS_COUNT,
-            BulkProjects.countFiles(BulkProjects.wallpapersDir(p.number))));
+            BulkProjects.inputCount(p.number)));
         count.setTextColor(BulkTheme.textMuted(this));
         count.setTextSize(11);
         texts.addView(count);

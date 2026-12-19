@@ -153,6 +153,41 @@ public class BulkV166ProjectsTest {
     // v167: visibleProjects selection-filter khatam — empty-hide
     // sirf Delete & Folder list (visibleNumbers) me hai
 
+
+    // ------------------------------------------------------------ v167 video input count
+
+    @Test
+    public void videoCountsAsInputLikeWallpaper() throws Exception {
+        // Video bhi wallpaper jaisa input: image+video dono gine
+        // jate hain, hidden/_temp bahar (poster trick khatam)
+        assertTrue(BulkProjects.isCountableInput("photo.jpg"));
+        assertTrue(BulkProjects.isCountableInput("clip.mp4"));
+        assertTrue(BulkProjects.isCountableInput("clip.MOV"));
+        assertFalse(BulkProjects.isCountableInput(".hidden.mp4"));
+        assertFalse(BulkProjects.isCountableInput("clip_temp.mp4"));
+        assertFalse(BulkProjects.isCountableInput("notes.txt"));
+        assertFalse(BulkProjects.isCountableInput(null));
+        File dir = Files.createTempDirectory("v167inputs").toFile();
+        try {
+            for (String name : new String[]{"a.jpg", "b.mp4", "c.mov",
+                    ".keep", "d_temp.mp4", "e.txt"}) {
+                assertTrue(new File(dir, name).createNewFile());
+            }
+            assertEquals(3, BulkProjects.countInputFiles(dir));
+            // Outputs wali ginti image-only hi rehti hai
+            assertEquals(1, BulkProjects.countFiles(dir));
+        } finally {
+            File[] kids = dir.listFiles();
+            if (kids != null) for (File k : kids) k.delete();
+            dir.delete();
+        }
+        // Run/Select counts inputCount par hain (video samet)
+        assertTrue(findSource(DASH).contains(
+            "counts.put(p.number, BulkProjects.inputCount(p.number))"));
+        assertTrue(findSource(STAGE).contains(
+            "BulkProjects.inputCount(p.number)"));
+    }
+
     // ------------------------------------------------------------ v165 promotion
 
     @Test

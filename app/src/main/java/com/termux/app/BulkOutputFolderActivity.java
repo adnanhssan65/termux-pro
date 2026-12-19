@@ -238,7 +238,7 @@ public class BulkOutputFolderActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         sb.append(base.getName()).append("/\n");
         sb.append("  ").append(n).append("_wallpapers/  (")
-            .append(BulkProjects.countFiles(BulkProjects.wallpapersDir(n))).append(")\n");
+            .append(BulkProjects.inputCount(n)).append(")\n");
         sb.append("  ").append(n).append("_Mockups/  (")
             .append(BulkProjects.countFiles(BulkProjects.mockupsDir(n))).append(")\n");
         sb.append("  ").append(n).append("_Ready_Wallpapers/  (")

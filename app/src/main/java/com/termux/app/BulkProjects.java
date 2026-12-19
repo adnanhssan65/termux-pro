@@ -187,6 +187,19 @@ public final class BulkProjects {
             || n.endsWith(".ts") || n.endsWith(".mpg") || n.endsWith(".mpeg");
     }
 
+    /**
+     * v167: INPUT ginti ke liye — wallpaper image YA video, dono
+     * ek hi hisaab. Live design me video staging me ho to design
+     * Run/Select me show hota hai or count video ka bhi ata hai
+     * (poster empty-wallpaper trick khatam). Hidden/_temp bahar.
+     */
+    public static boolean isCountableInput(String name) {
+        if (name == null || name.startsWith(".") || name.contains("_temp")) {
+            return false;
+        }
+        return isImageFile(name) || isVideoFile(name);
+    }
+
     /** Project install par banne wale subfolders (installer inhi ko banata hai). */
     public static List<String> subfolderNames(int n) {
         List<String> subs = new ArrayList<>();
@@ -828,6 +841,52 @@ public final class BulkProjects {
         return count;
     }
 
+    /** Ek folder ke INPUTS (images + videos) ki ginti — v167. */
+    public static int countInputFiles(File dir) {
+        if (dir == null) return 0;
+        File[] kids = dir.listFiles();
+        if (kids == null) return 0;
+        int count = 0;
+        for (File k : kids) {
+            if (k.isFile() && isCountableInput(k.getName())) count++;
+        }
+        return count;
+    }
+
+    /**
+     * Design ke kul inputs: staging (N_wallpapers, images+videos)
+     * + shared drop folder ke inputs (loose files + folder-system
+     * ho to N_wallpapers subfolder, naam se dedupe). Drop folder
+     * ki pehchan wali preview video kabhi nahi gini jati.
+     * Run/Select counts or 1-item hide/promotion isi ginti par
+     * chalte hain — video bhi wallpaper jaisa hi input hai.
+     */
+    public static int inputCount(int n) {
+        if (n <= 0) return 0;
+        int count = countInputFiles(wallpapersDir(n));
+        File shared = sharedProjectDir(n);
+        if (!shared.isDirectory()) return count;
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        File[] loose = shared.listFiles();
+        if (loose != null) {
+            for (File f : loose) {
+                if (!f.isFile()) continue;
+                if (f.getName().equals(BulkDropFolders.previewFileName(n))) continue;
+                if (isCountableInput(f.getName()) && taken.add(f.getName())) count++;
+            }
+        }
+        if (isFolderSystem(shared, n)) {
+            File[] sub = new File(shared, n + "_wallpapers").listFiles();
+            if (sub != null) {
+                for (File f : sub) {
+                    if (f.isFile() && isCountableInput(f.getName())
+                            && taken.add(f.getName())) count++;
+                }
+            }
+        }
+        return count;
+    }
+
     // ------------------------------------------------------------ v154: Pairs counts + batch name
 
     /** v154: TermuxMod/Project N ke andar "Pairs" folder (gallery copies ki ek hi jagah). */
@@ -1072,7 +1131,7 @@ public final class BulkProjects {
     /** Ek project ke teenon counts us ke asal folder se parho. */
     public static String countsLineFor(int n) {
         File dir = projectDir(n);
-        int w = countFiles(new File(dir, n + "_wallpapers"));
+        int w = inputCount(n);
         int m = countFiles(new File(dir, n + "_Mockups"));
         int r = countFiles(new File(dir, n + "_Ready_Wallpapers"));
         return countsLine(w, m, r);

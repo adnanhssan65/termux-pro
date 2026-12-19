@@ -497,7 +497,7 @@ public class BulkProjectsActivity extends Activity {
             // v127 RUN FILTER: 0 wallpapers wale project ka Run action
             // bilkul nahi dikhta (Batch/Delete par koi asar nahi).
             int wallCount = p.number > 0
-                ? BulkProjects.countFiles(BulkProjects.wallpapersDir(p.number)) : 0;
+                ? BulkProjects.inputCount(p.number) : 0;
             boolean first = true;
             if (BulkProjects.canRun(wallCount)) {
                 TextView run = BulkTheme.primaryButton(this, BulkStrings.t(this, BulkStrings.RUN),
@@ -627,7 +627,7 @@ public class BulkProjectsActivity extends Activity {
     /** Counts line design ke spans ke sath: labels sub, numbers bold (Mockups accent). */
     private SpannableStringBuilder countsSpans(int n) {
         File dir = BulkProjects.projectDir(n);
-        int w = BulkProjects.countFiles(new File(dir, n + "_wallpapers"));
+        int w = BulkProjects.inputCount(n);
         // v154: Mockups/Ready ab engine folders se NAHI — TermuxMod
         // ke EK hi "Pairs" folder se, number ki parity par
         // (odd = Mockups, even = Ready)
@@ -683,7 +683,7 @@ public class BulkProjectsActivity extends Activity {
      */
     private int contentTotal(int n) {
         File dir = BulkProjects.projectDir(n);
-        int w = BulkProjects.countFiles(new File(dir, n + "_wallpapers"));
+        int w = BulkProjects.inputCount(n);
         int[] pairs = BulkProjects.outputCounts(n);
         return w + pairs[0] + pairs[1];
     }

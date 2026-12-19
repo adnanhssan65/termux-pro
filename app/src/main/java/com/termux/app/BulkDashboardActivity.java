@@ -1408,8 +1408,7 @@ public class BulkDashboardActivity extends Activity {
                 ProjectsLauncher.readProjectsList(), BulkProjects.scanDiskProjects()));
             for (BulkProjects.ProjectInfo p : allProjects) {
                 if (p.number > 0) {
-                    counts.put(p.number, BulkProjects.countFiles(
-                        BulkProjects.wallpapersDir(p.number)));
+                    counts.put(p.number, BulkProjects.inputCount(p.number));
                 }
             }
         } catch (Exception e) {
