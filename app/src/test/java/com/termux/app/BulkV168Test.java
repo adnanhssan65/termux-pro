@@ -275,6 +275,81 @@ public class BulkV168Test {
     }
 
     @Test
+    public void soundToggleDefaultOnAndWiring() throws Exception {
+        // File value ON/OFF hi jati hai
+        assertEquals("ON", BulkRunSettings.SOUND_ON);
+        assertEquals("OFF", BulkRunSettings.SOUND_OFF);
+        assertEquals(BulkRunSettings.SOUND_ON,
+            BulkRunSettings.mockupSoundValue(true));
+        assertEquals(BulkRunSettings.SOUND_OFF,
+            BulkRunSettings.mockupSoundValue(false));
+
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        String root = null;
+        for (int i = 0; i < 8 && dir != null; i++) {
+            if (new File(dir, "app/build.gradle").isFile()) {
+                root = dir.getPath();
+                break;
+            }
+            dir = dir.getParentFile();
+        }
+        assertTrue(root != null);
+        final String rootF = root;
+        java.util.function.Function<String, String> read = rel -> {
+            try {
+                return new String(Files.readAllBytes(
+                    new File(rootF, rel).toPath()), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        String base = "app/src/main/java/com/termux/app/";
+        // Pref save + default ON
+        String rs = read.apply(base + "BulkRunSettings.java");
+        assertTrue(rs.contains("\"run_mockup_sound\""));
+        assertTrue(rs.contains("getBoolean(KEY_MOCKUP_SOUND, true)"));
+        assertTrue(rs.contains("setMockupSound"));
+        assertTrue(read.apply(base + "BulkPanelSettings.java")
+            .contains("\"run_mockup_sound\", 'b', \"true\""));
+        // Run Settings me Mockup Mode ke neeche alag Sound toggle row
+        String rh = read.apply(base + "BulkRunHelper.java");
+        assertTrue(rh.contains("BulkStrings.SOUND)"));
+        assertTrue(rh.contains("SOUND_ON_OPTION"));
+        assertTrue(rh.contains("SOUND_OFF_OPTION"));
+        assertTrue(rh.contains("setMockupSound(a, !on)"));
+        int mockupSection = rh.indexOf("refreshSettingsMockup(mockupGroup, a);");
+        int soundSection = rh.indexOf("refreshSettingsSound(soundGroup, a);");
+        assertTrue(mockupSection >= 0 && soundSection > mockupSection);
+        String strings = read.apply(base + "BulkStrings.java");
+        assertTrue(strings.contains("\"Sound\""));
+        assertTrue(strings.contains("\"Sound On\""));
+        assertTrue(strings.contains("\"Sound Off\""));
+        // .mockup_sound sirf writeLiveMode ke andar (live marker
+        // guard ke baad) likhti hai — baqi designs par asar nahi
+        assertTrue(rh.contains("new java.io.File(dir, \".mockup_sound\")"));
+        assertTrue(rh.contains("mockupSoundValue(soundOn)"));
+        int guard = rh.indexOf("isLiveVideoDesign(number)) return false");
+        int write = rh.indexOf("\".mockup_sound\"");
+        assertTrue(guard >= 0 && write > guard);
+        // Sab run paths (auto/manual/terminal) saved sound bhejte
+        // hain: 3 writeLiveMode calls, har ek ke sath mockupSound(a)
+        // (chotha mockupSound(a) Run Settings ki refresh ka hai)
+        int calls = 0, idx = 0;
+        while ((idx = rh.indexOf("writeLiveMode(p.number", idx)) >= 0) {
+            calls++;
+            idx++;
+        }
+        assertEquals(3, calls);
+        int reads = 0;
+        idx = 0;
+        while ((idx = rh.indexOf("BulkRunSettings.mockupSound(a)", idx)) >= 0) {
+            reads++;
+            idx++;
+        }
+        assertEquals(4, reads);
+    }
+
+    @Test
     public void bundledRangeNowOneToTwentyEight() {
         assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 28; n++) {

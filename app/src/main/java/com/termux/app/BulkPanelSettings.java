@@ -434,6 +434,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, "run_answer_hd", 's', "1"));
         REGISTRY.add(new Entry(PREFS, "run_answer_size", 's', "2"));
         REGISTRY.add(new Entry(PREFS, "run_mockup_mode", 's', "TIKTOK"));
+        REGISTRY.add(new Entry(PREFS, "run_mockup_sound", 'b', "true"));
         // Recreate (BulkRecreateSettings ki keys)
         REGISTRY.add(new Entry(PREFS, "recreate_folders_auto", 'b', "false"));
         REGISTRY.add(new Entry(PREFS, "recreate_videos_auto", 'b', "false"));

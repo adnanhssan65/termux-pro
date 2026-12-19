@@ -45,11 +45,16 @@ public final class BulkRunSettings {
     private static final String KEY_HD = "run_answer_hd";
     private static final String KEY_SIZE = "run_answer_size";
     private static final String KEY_MOCKUP_MODE = "run_mockup_mode";
+    private static final String KEY_MOCKUP_SOUND = "run_mockup_sound";
 
     /** v168 Mockup Mode (live/video design): file me yahi value jati hai. */
     public static final String MOCKUP_TIKTOK = "TIKTOK";
     public static final String MOCKUP_THREADS = "THREADS";
     public static final String MOCKUP_STATIC = "STATIC";
+
+    /** v168 Sound toggle (live/video design): .mockup_sound me yahi value. */
+    public static final String SOUND_ON = "ON";
+    public static final String SOUND_OFF = "OFF";
     private static final String KEY_RUN_VIEW_TERMINAL = "run_view_terminal";
 
     private BulkRunSettings() {}
@@ -253,6 +258,20 @@ public final class BulkRunSettings {
 
     public static void setMockupMode(Context c, String mode) {
         prefs(c).edit().putString(KEY_MOCKUP_MODE, normalizeMockupMode(mode)).apply();
+    }
+
+    /** v168 Sound toggle ki file value (pure): ON ya OFF. */
+    public static String mockupSoundValue(boolean on) {
+        return on ? SOUND_ON : SOUND_OFF;
+    }
+
+    /** Saved Sound toggle — default ON. */
+    public static boolean mockupSound(Context c) {
+        return prefs(c).getBoolean(KEY_MOCKUP_SOUND, true);
+    }
+
+    public static void setMockupSound(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_MOCKUP_SOUND, on).apply();
     }
 
     // ------------------------------------------------------------ v151: run view

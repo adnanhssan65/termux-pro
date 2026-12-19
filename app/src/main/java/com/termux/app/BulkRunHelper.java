@@ -155,12 +155,14 @@ public final class BulkRunHelper {
      * (.p<N>_mode, jo w21/w28 parhte hain) me likh do, taake
      * asal output par asar ho. Sath hi Run Settings ka Mockup
      * Mode bhi project folder ki .mockup_mode file me
-     * (TIKTOK/THREADS/STATIC) — yehi ek rasta hai, is liye
-     * sab run paths (auto/manual/terminal) par dono files
-     * hamesha sath likhti hain. Sirf marker walay design par;
-     * baqi designs par koi asar nahi.
+     * (TIKTOK/THREADS/STATIC) aur Sound toggle .mockup_sound
+     * file me (ON/OFF) — yehi ek rasta hai, is liye sab run
+     * paths (auto/manual/terminal) par teeno files hamesha
+     * sath likhti hain. Sirf marker walay design par; baqi
+     * designs par koi asar nahi.
      */
-    static boolean writeLiveMode(int number, boolean normal, String mockupMode) {
+    static boolean writeLiveMode(int number, boolean normal, String mockupMode,
+                                 boolean soundOn) {
         try {
             if (number <= 0 || !BulkProjects.isLiveVideoDesign(number)) return false;
             java.io.File dir = BulkProjects.projectDir(number);
@@ -172,6 +174,10 @@ public final class BulkRunHelper {
                 new java.io.File(dir, ".mockup_mode"));
             mw.write(BulkRunSettings.normalizeMockupMode(mockupMode) + "\n");
             mw.close();
+            java.io.FileWriter sw = new java.io.FileWriter(
+                new java.io.File(dir, ".mockup_sound"));
+            sw.write(BulkRunSettings.mockupSoundValue(soundOn) + "\n");
+            sw.close();
             return true;
         } catch (Exception e) {
             return false;
@@ -208,7 +214,8 @@ public final class BulkRunHelper {
         }
         writeLiveMode(p.number,
             BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
-            BulkRunSettings.mockupMode(a));
+            BulkRunSettings.mockupMode(a),
+            BulkRunSettings.mockupSound(a));
         List<String> answers = BulkRunSettings.answersForProfile(
             profile, BulkRunSettings.hdAnswer(a), BulkRunSettings.sizeAnswer(a));
         dispatchRun(a, p,
@@ -317,7 +324,8 @@ public final class BulkRunHelper {
         }
         if ("process".equals(action)) writeLiveMode(p.number,
             BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
-            BulkRunSettings.mockupMode(a));
+            BulkRunSettings.mockupMode(a),
+            BulkRunSettings.mockupSound(a));
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
             a.runOnUiThread(() -> {
@@ -1119,7 +1127,8 @@ public final class BulkRunHelper {
         TextView run = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.NAV_RUN), v -> {
             dialog.dismiss();
             writeLiveMode(p.number, hdNormal[0],
-                BulkRunSettings.mockupMode(a));
+                BulkRunSettings.mockupMode(a),
+                BulkRunSettings.mockupSound(a));
             List<String> answers = BulkRunSettings.answersForProfile(profile,
                 hdNormal[0] ? BulkRunSettings.ANSWER_NORMAL : BulkRunSettings.ANSWER_HD,
                 sizeCrop[0] ? BulkRunSettings.ANSWER_CROP : BulkRunSettings.ANSWER_ORIGINAL);
@@ -1215,6 +1224,14 @@ public final class BulkRunHelper {
         panel.addView(mockupGroup);
         refreshSettingsMockup(mockupGroup, a);
 
+        // v168: Sound — Mockup Mode ke neeche alag toggle row,
+        // default ON, tap par foran pref save.
+        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SOUND)));
+        final LinearLayout soundGroup = new LinearLayout(a);
+        soundGroup.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(soundGroup);
+        refreshSettingsSound(soundGroup, a);
+
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1261,6 +1278,19 @@ public final class BulkRunHelper {
             BulkRunSettings.MOCKUP_STATIC.equals(mode),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_STATIC);
                 refreshSettingsMockup(group, a); }));
+    }
+
+    /** Ek hi toggle row: tap par ON/OFF ulta, pref foran save. */
+    private static void refreshSettingsSound(LinearLayout group, Activity a) {
+        group.removeAllViews();
+        boolean on = BulkRunSettings.mockupSound(a);
+        group.addView(optionRow(a,
+            BulkStrings.t(a, on ? BulkStrings.SOUND_ON_OPTION
+                : BulkStrings.SOUND_OFF_OPTION)
+                + (on ? "  " + BulkStrings.t(a, BulkStrings.DEFAULT_TAG) : ""),
+            on,
+            () -> { BulkRunSettings.setMockupSound(a, !on);
+                refreshSettingsSound(group, a); }));
     }
 
     private static void refreshSettingsSize(LinearLayout group, Activity a) {
