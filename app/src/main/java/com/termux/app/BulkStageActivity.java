@@ -255,14 +255,12 @@ public class BulkStageActivity extends Activity {
 
     private List<BulkProjects.ProjectInfo> loadProjects() {
         try {
-            // v166: favorites + custom (drag) tartib yahan
-            // bhi; empty (0/0/0) default hidden, favorite
-            // hamesha visible
-            return BulkFavorites.visibleProjects(this,
-                BulkFavorites.reorderProjects(this,
-                    BulkProjects.mergeProjects(
-                        ProjectsLauncher.readProjectsList(),
-                        BulkProjects.scanDiskProjects())));
+            // v166 simplify: empty (0/0/0) projects hidden,
+            // tartib v165 wali hi
+            return BulkEmptyProjects.visibleProjects(
+                BulkProjects.mergeProjects(
+                    ProjectsLauncher.readProjectsList(),
+                    BulkProjects.scanDiskProjects()));
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Projects list nahi mili: " + e);
             return new ArrayList<>();
@@ -995,19 +993,8 @@ public class BulkStageActivity extends Activity {
         mPickerList.removeAllViews();
         boolean any = false;
         boolean first = true;
-        // v166: Add project-select list favorites/custom order me —
-        // BulkFavorites.applyOrder tartib deta hai (favorites upar),
-        // search filter us ke baad wohi purana lagta hai
-        List<Integer> projectNumbers = new ArrayList<>();
-        Map<Integer, BulkProjects.ProjectInfo> byNumber = new HashMap<>();
         for (BulkProjects.ProjectInfo p : mProjects) {
             if (p.number <= 0) continue;
-            projectNumbers.add(p.number);
-            byNumber.put(p.number, p);
-        }
-        for (Integer number : BulkFavorites.applyOrder(this, projectNumbers)) {
-            BulkProjects.ProjectInfo p = byNumber.get(number);
-            if (p == null) continue;
             if (!BulkPreviewSource.matchesQuery(p.name, p.number, mPickerQuery)) continue;
             any = true;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

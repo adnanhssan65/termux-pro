@@ -89,13 +89,12 @@ public class BulkMoreActions {
         for (BulkProjects.ProjectInfo p : all) {
             if (p.number > 0) projects.add(p);
         }
-        // v166: favorites + custom (drag) tartib yahan bhi;
-        // empty (0/0/0) default hidden, favorite hamesha visible
-        java.util.List<BulkProjects.ProjectInfo> ordered =
-            BulkFavorites.visibleProjects(a,
-                BulkFavorites.reorderProjects(a, projects));
+        // v166 simplify: empty (0/0/0) projects hidden,
+        // tartib v165 wali hi
+        java.util.List<BulkProjects.ProjectInfo> visible =
+            BulkEmptyProjects.visibleProjects(projects);
         projects.clear();
-        projects.addAll(ordered);
+        projects.addAll(visible);
         if (projects.isEmpty()) {
             BulkTheme.showToast(a, BulkStrings.t(a, BulkStrings.NO_PROJECTS));
             return;

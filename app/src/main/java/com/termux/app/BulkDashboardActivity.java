@@ -1389,17 +1389,13 @@ public class BulkDashboardActivity extends Activity {
                 BulkPanelSettings.runPickerHidden(this), counts);
             BulkPanelSettings.storeRunPickerHidden(this, hidden);
             runnable.clear();
-            // v166: favorites + custom (drag) tartib picker me
-            // bhi — v165 hide rule pehle lagta hai, phir empty
-            // (0/0/0) filter (favorite hamesha visible), tartib
-            // sirf dikhne walon par (chhupa favorite chhupa hi
-            // rehta hai, ginti 2+ par auto wapas wala rule
-            // waisa hi)
-            runnable.addAll(BulkFavorites.reorderProjects(this,
-                BulkFavorites.visibleProjects(this,
-                    BulkProjects.filterRunPickerVisible(
-                        BulkProjects.filterRunnable(allProjects, counts),
-                        hidden))));
+            // v166 simplify: tartib v165 wali hi — hide rule
+            // pehle lagta hai, phir empty (0/0/0) filter
+            // (ginti 2+ par auto wapas wala rule waisa hi)
+            runnable.addAll(BulkEmptyProjects.visibleProjects(
+                BulkProjects.filterRunPickerVisible(
+                    BulkProjects.filterRunnable(allProjects, counts),
+                    hidden)));
         };
         rebuildRunnable.run();
 
@@ -1412,8 +1408,6 @@ public class BulkDashboardActivity extends Activity {
                 shown++;
                 listBox.addView(quickRunRow(p, counts.get(p.number), () -> {
                     dialog.dismiss();
-                    // v166: aakhri chuna hua project record
-                    BulkFavorites.recordSelected(this, p.number);
                     BulkRunHelper.startRun(this, p);
                 }));
             }
@@ -1495,11 +1489,9 @@ public class BulkDashboardActivity extends Activity {
         note.setLayoutParams(np);
         panel.addView(note);
 
-        // Sirf theek-1 ginti wale projects (owner correction);
-        // v166: sheet ki tartib bhi favorites/custom wali hi
+        // Sirf theek-1 ginti wale projects (owner correction)
         java.util.List<BulkProjects.ProjectInfo> toggleable =
-            BulkProjects.filterRunPickerToggleable(
-                BulkFavorites.reorderProjects(this, allProjects), counts);
+            BulkProjects.filterRunPickerToggleable(allProjects, counts);
         final java.util.Set<Integer> hidden = BulkPanelSettings.runPickerHidden(this);
         if (toggleable.isEmpty()) {
             TextView none = new TextView(this);

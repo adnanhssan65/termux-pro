@@ -10,12 +10,9 @@ import org.junit.Test;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Arrays;
-import java.util.List;
 
 /**
- * Termux Mod v166 (video worker) — Video Picker (features A+B)
- * + Add project-select me favorites ordering:
+ * Termux Mod v166 (video worker) — Video Picker (features A+B):
  *  1. Add Wallpapers header: top-right pill ab "Video Picker"
  *     hai (wohi jagah/style jo System Picker pill ki thi);
  *     System Picker ab pill ke neeche, divider ke just upar gol
@@ -33,8 +30,9 @@ import java.util.List;
  *     par lagta hai.
  *  4. Image query (v157 frozen, DATE_ADDED DESC, sirf {_ID})
  *     bilkul nahi badli — video query us se alag hai.
- *  5. Add project-select list BulkFavorites.applyOrder se
- *     tartib leti hai.
+ *  5. Add project-select list v165 tartib me hai (v166
+ *     simplify: favorites ordering khatam), empty (0/0/0)
+ *     projects loadProjects me chhupe rehte hain.
  */
 public class BulkV166VideoTest {
 
@@ -44,8 +42,6 @@ public class BulkV166VideoTest {
         "app/src/main/java/com/termux/app/BulkStageActivity.java";
     private static final String STRINGS =
         "app/src/main/java/com/termux/app/BulkStrings.java";
-    private static final String FAVORITES =
-        "app/src/main/java/com/termux/app/BulkFavorites.java";
     private static final String VIDEO_ICON =
         "app/src/main/res/drawable/ic_bulk_video.xml";
 
@@ -192,25 +188,23 @@ public class BulkV166VideoTest {
         assertTrue(stage.contains("BulkStaging.canCommit(mSelectedNumber, mStaged.size())"));
     }
 
-    // ------------------------------------------------------------ favorites ordering
+    // ------------------------------------------------------------ picker order
 
     @Test
-    public void projectPickerUsesFavoritesOrder() throws Exception {
+    public void projectPickerUsesV165OrderEmptyHidden() throws Exception {
         String stage = findSource(STAGE);
         assertNotNull(stage);
-        assertTrue(stage.contains("BulkFavorites.applyOrder(this, projectNumbers)"));
-        // Agreed API mojood hai (stub ho ya asal — dono par yehi shakal)
-        String fav = findSource(FAVORITES);
-        assertNotNull(fav);
-        assertTrue(fav.contains("public static boolean isFavorite(Context"));
-        assertTrue(fav.contains("public static void toggle(Context"));
-        assertTrue(fav.contains("public static List<Integer> applyOrder(Context"));
-        assertTrue(fav.contains("public static void saveCustomOrder(Context"));
-        // Stub ho to applyOrder input waisa hi wapas karta hai
-        if (fav.contains("STUB")) {
-            List<Integer> in = Arrays.asList(28, 21, 1);
-            assertEquals(in, BulkFavorites.applyOrder(null, in));
-        }
+        // v166 simplify: favorites ordering khatam — picker
+        // seedhi mProjects (v165) tartib me hai, empty
+        // (0/0/0) projects loadProjects me chhupe rehte hain
+        assertFalse(stage.contains("BulkFavorites"));
+        assertTrue(stage.contains("BulkEmptyProjects.visibleProjects("));
+        int start = stage.indexOf("private void refreshPickerList()");
+        assertTrue(start >= 0);
+        String body = stage.substring(start,
+            Math.min(stage.length(), start + 1200));
+        assertTrue(body.contains(
+            "for (BulkProjects.ProjectInfo p : mProjects)"));
     }
 
     // ------------------------------------------------------------ strings

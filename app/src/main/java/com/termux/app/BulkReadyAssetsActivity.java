@@ -166,14 +166,12 @@ public class BulkReadyAssetsActivity extends Activity {
 
     private List<BulkProjects.ProjectInfo> loadProjects() {
         try {
-            // v166: favorites + custom (drag) tartib yahan
-            // bhi; empty (0/0/0) default hidden, favorite
-            // hamesha visible
-            return BulkFavorites.visibleProjects(this,
-                BulkFavorites.reorderProjects(this,
-                    BulkProjects.mergeProjects(
-                        ProjectsLauncher.readProjectsList(),
-                        BulkProjects.scanDiskProjects())));
+            // v166 simplify: empty (0/0/0) projects hidden,
+            // tartib v165 wali hi
+            return BulkEmptyProjects.visibleProjects(
+                BulkProjects.mergeProjects(
+                    ProjectsLauncher.readProjectsList(),
+                    BulkProjects.scanDiskProjects()));
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Projects list nahi mili: " + e);
             return new ArrayList<>();
