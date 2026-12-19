@@ -618,16 +618,17 @@ public class BulkGalleryActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.secondaryBg(this));
-        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
-            BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setMinimumHeight(BulkTheme.dp(this, 40));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
         ImageView icon = BulkTheme.icon(this, R.drawable.ic_bulk_menu,
-            BulkTheme.accent(this), 18);
+            BulkTheme.accent(this), 16);
         icon.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
         row.addView(icon);
         mShowMoreLabel = new TextView(this);
-        mShowMoreLabel.setTextSize(13.5f);
+        mShowMoreLabel.setTextSize(13f);
         mShowMoreLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         mShowMoreLabel.setTextColor(BulkTheme.accent(this));
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
