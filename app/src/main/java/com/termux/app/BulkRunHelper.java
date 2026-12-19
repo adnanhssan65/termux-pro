@@ -149,6 +149,27 @@ public final class BulkRunHelper {
         }
     }
 
+    /**
+     * v168: video (live) design par image walay SAB run option
+     * kaam karein — HD/Normal choice runner ki mode file
+     * (.p<N>_mode, jo w21/w28 parhte hain) me likh do, taake
+     * asal output par asar ho. Sirf marker walay design par;
+     * baqi designs ki setting bilkul waisi hi.
+     */
+    static boolean writeLiveMode(int number, boolean normal) {
+        try {
+            if (number <= 0 || !BulkProjects.isLiveVideoDesign(number)) return false;
+            java.io.File f = new java.io.File(
+                BulkProjects.projectDir(number), ".p" + number + "_mode");
+            java.io.FileWriter w = new java.io.FileWriter(f);
+            w.write(normal ? "NORMAL\n" : "HD\n");
+            w.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static void doStartRun(final Activity a, final BulkProjects.ProjectInfo p,
                                    final Runnable onLaunched) {
         if (a == null || p == null) return;
@@ -177,6 +198,8 @@ public final class BulkRunHelper {
             showManualPopup(a, p, cmd, onLaunched, profile);
             return;
         }
+        writeLiveMode(p.number,
+            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)));
         List<String> answers = BulkRunSettings.answersForProfile(
             profile, BulkRunSettings.hdAnswer(a), BulkRunSettings.sizeAnswer(a));
         dispatchRun(a, p,
@@ -283,6 +306,8 @@ public final class BulkRunHelper {
             if (onLaunched != null) onLaunched.run();
             return;
         }
+        if ("process".equals(action)) writeLiveMode(p.number,
+            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)));
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
             a.runOnUiThread(() -> {
@@ -1083,6 +1108,7 @@ public final class BulkRunHelper {
 
         TextView run = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.NAV_RUN), v -> {
             dialog.dismiss();
+            writeLiveMode(p.number, hdNormal[0]);
             List<String> answers = BulkRunSettings.answersForProfile(profile,
                 hdNormal[0] ? BulkRunSettings.ANSWER_NORMAL : BulkRunSettings.ANSWER_HD,
                 sizeCrop[0] ? BulkRunSettings.ANSWER_CROP : BulkRunSettings.ANSWER_ORIGINAL);

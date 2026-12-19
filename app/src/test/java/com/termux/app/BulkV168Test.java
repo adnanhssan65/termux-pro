@@ -165,6 +165,10 @@ public class BulkV168Test {
         assertTrue(stage.contains("ALL_DESIGNS_HEADER"));
         assertTrue(stage.contains("BulkFavorites.toggle"));
         assertTrue(stage.contains("onPickerDragTouch"));
+        // Video design HD/Normal asal mode file me
+        String rh = read.apply(base + "BulkRunHelper.java");
+        assertTrue(rh.contains("writeLiveMode(p.number"));
+        assertTrue(rh.contains("\".p\" + number + \"_mode\""));
         // Designs header: moon ki jagah eye toggle, neeche row sync
         String proj = read.apply(base + "BulkProjectsActivity.java");
         assertTrue(proj.contains("ic_bulk_eye"));
