@@ -1635,7 +1635,7 @@ public class BulkGalleryActivity extends Activity {
         return label;
     }
 
-    /** Gear popup ki radio row (addChoiceRow wali hi shakal): tap = amal + persist + band.
+    /** Gear popup ki radio row (purani radio row wali hi shakal): tap = amal + persist + band.
      *  v136: COMPACT — pakki 48dp height, tight padding, zara chhota text. */
     private void settingRow(LinearLayout panel, final android.app.Dialog dialog,
                             String label, boolean selected, final Runnable action) {
