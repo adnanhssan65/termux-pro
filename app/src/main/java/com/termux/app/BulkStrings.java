@@ -532,7 +532,7 @@ public final class BulkStrings {
             "%d khaali design chhupe hain");
         // v166 final — Home ki Delete row + All Designs
         // (preview wale alfaaz dono zubano me wahi)
-        put(HOME_DELETE, "Delete & Batch", "Delete & Batch");
+        put(HOME_DELETE, "Delete & Folder", "Delete & Folder");
         put(ALL_DESIGNS, "All Designs", "All Designs");
         put(ALL_DESIGNS_SUBTITLE, "%d designs - tap to open",
             "%d designs - tap to open");
@@ -550,7 +550,7 @@ public final class BulkStrings {
             "Template lagane ke liye neeche \"%s\" dabao.");
         put(ADD_NEW_PROJECT_ZIP, "Add New Design (ZIP)", "Naya Design Add Karo (ZIP)");
         put(RUN, "Run", "Chalao");
-        put(BATCH, "Batch", "Batch");
+        put(BATCH, "Folder", "Folder");
         put(DELETE, "Delete", "Delete Karo");
         put(REMOVE_PROJECT, "Remove Design", "Design Remove Karo");
         put(AUTO_SCAN, "Auto Scan", "Auto Scan");

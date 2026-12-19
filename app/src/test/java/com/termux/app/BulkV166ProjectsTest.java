@@ -36,9 +36,9 @@ import java.util.List;
  *     BulkEmptyProjects empty-hide helper bacha hai — koi
  *     star/favorite prefs ya logic kahin nahi.
  *  6. FINAL scope: Home par Projects row ka label
- *     "Delete & Batch" (red trash icon/color/layout purana
+ *     "Delete & Folder" (purana folder icon/color/layout
  *     hi, sirf text badla; kaam wahi Designs list); home rows
- *     exactly Add Wallpapers / Run / Delete & Batch / Preview
+ *     exactly Add Wallpapers / Run / Delete & Folder / Preview
  *     Ready Assets / Terminal. "All Designs" Home par NAHI —
  *     sidebar drawer
  *     me sab se upar hai (sidebar se Home / Add Wallpapers /
@@ -371,7 +371,7 @@ public class BulkV166ProjectsTest {
     @Test
     public void homeDeleteRowAndSidebarAllDesigns() throws Exception {
         String dash = findSource(DASH);
-        // Home Delete & Batch row: SIRF text change — purana folder
+        // Home Delete & Folder row: SIRF text change — purana folder
         // icon/color/layout exact, kaam wahi Designs list
         int del = dash.indexOf("case BulkPanelSettings.ROW_PROJECTS:");
         int prev = dash.indexOf("case BulkPanelSettings.ROW_PREVIEW:");
@@ -382,9 +382,9 @@ public class BulkV166ProjectsTest {
         assertFalse(delRow.contains("ic_bulk_trash"));
         assertFalse(delRow.contains("BulkTheme.danger"));
         assertTrue(delRow.contains("BulkProjectsActivity.class"));
-        assertEquals("Delete & Batch",
+        assertEquals("Delete & Folder",
             BulkStrings.get(BulkStrings.HOME_DELETE, false));
-        assertEquals("Delete & Batch",
+        assertEquals("Delete & Folder",
             BulkStrings.get(BulkStrings.HOME_DELETE, true));
         // Home rows exactly 5 — All Designs Home par NAHI
         assertEquals(java.util.Arrays.asList(
