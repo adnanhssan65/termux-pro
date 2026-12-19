@@ -128,10 +128,11 @@ public class BulkV168Test {
             dir = dir.getParentFile();
         }
         assertTrue(root != null);
+        final String rootF = root;
         java.util.function.Function<String, String> read = rel -> {
             try {
                 return new String(Files.readAllBytes(
-                    new File(root, rel).toPath()), StandardCharsets.UTF_8);
+                    new File(rootF, rel).toPath()), StandardCharsets.UTF_8);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
