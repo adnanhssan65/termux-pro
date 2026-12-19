@@ -1226,21 +1226,14 @@ public final class BulkRunHelper {
         };
         refreshSize.run();
 
-        // v168: Mockup Mode — chhoti radio rows, default TikTok,
-        // tap par foran pref save (baqi sections wala hi tareeqa).
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.MOCKUP_MODE)));
-        final LinearLayout mockupGroup = new LinearLayout(a);
-        mockupGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(mockupGroup);
-        refreshSettingsMockup(mockupGroup, a);
 
         // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
 
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.VIDEO_DESIGN)));
+        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE)));
         final LinearLayout videoGroup = new LinearLayout(a);
         videoGroup.setOrientation(LinearLayout.VERTICAL);
         panel.addView(videoGroup);
-        refreshSettingsVideo(videoGroup, a);
+        refreshLiveSection(videoGroup, a);
 
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
@@ -1274,24 +1267,40 @@ public final class BulkRunHelper {
             () -> { BulkRunSettings.setHdAnswer(a, true); refreshSettingsHd(group, a); }));
     }
 
-    private static void refreshSettingsMockup(LinearLayout group, Activity a) {
+
+    /** LIVE ke andar: Sirf Images/Video/Dono + Mockup Mode + Sound. */
+    public static void refreshLiveSection(LinearLayout group, Activity a) {
         group.removeAllViews();
-        String mode = BulkRunSettings.mockupMode(a);
+        int mode = BulkRunSettings.liveMode(a);
         group.addView(optionRow(a,
-            BulkStrings.t(a, BulkStrings.TIKTOK_MODE_OPTION)
-                + "  " + BulkStrings.t(a, BulkStrings.DEFAULT_TAG),
-            BulkRunSettings.MOCKUP_TIKTOK.equals(mode),
+            BulkStrings.t(a, BulkStrings.ONLY_IMAGES),
+            mode == BulkRunSettings.LIVE_IMAGES,
+            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_IMAGES);
+                refreshLiveSection(group, a); }));
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.ONLY_VIDEO),
+            mode == BulkRunSettings.LIVE_VIDEO,
+            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_VIDEO);
+                refreshLiveSection(group, a); }));
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.BOTH_OPTION),
+            mode == BulkRunSettings.LIVE_BOTH,
+            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_BOTH);
+                refreshLiveSection(group, a); }));
+        group.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.MOCKUP_MODE)));
+        String mm = BulkRunSettings.mockupMode(a);
+        group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.TIKTOK_MODE_OPTION),
+            BulkRunSettings.MOCKUP_TIKTOK.equals(mm),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_TIKTOK);
-                refreshSettingsMockup(group, a); }));
+                refreshLiveSection(group, a); }));
         group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.THREADS_MODE_OPTION),
-            BulkRunSettings.MOCKUP_THREADS.equals(mode),
+            BulkRunSettings.MOCKUP_THREADS.equals(mm),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_THREADS);
-                refreshSettingsMockup(group, a); }));
+                refreshLiveSection(group, a); }));
         group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.STATIC_MODE_OPTION),
-            BulkRunSettings.MOCKUP_STATIC.equals(mode),
+            BulkRunSettings.MOCKUP_STATIC.equals(mm),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_STATIC);
-                refreshSettingsMockup(group, a); }));
-        // Sound bhi Mockup Mode ke andar — alag section nahi
+                refreshLiveSection(group, a); }));
         boolean soundOn = BulkRunSettings.mockupSound(a);
         group.addView(optionRow(a,
             BulkStrings.t(a, BulkStrings.SOUND) + ": "
@@ -1299,18 +1308,28 @@ public final class BulkRunHelper {
                     : BulkStrings.SOUND_OFF_OPTION),
             soundOn,
             () -> { BulkRunSettings.setMockupSound(a, !soundOn);
-                refreshSettingsMockup(group, a); }));
+                refreshLiveSection(group, a); }));
     }
 
-    private static void refreshSettingsVideo(LinearLayout group, Activity a) {
-        group.removeAllViews();
-        boolean on = BulkRunSettings.videoSwitch(a);
-        group.addView(optionRow(a, "ON", on,
-            () -> { BulkRunSettings.setVideoSwitch(a, true);
-                refreshSettingsVideo(group, a); }));
-        group.addView(optionRow(a, "OFF", !on,
-            () -> { BulkRunSettings.setVideoSwitch(a, false);
-                refreshSettingsVideo(group, a); }));
+    /** Setting icon se khulne wali saari Live setting. */
+    public static void showLiveSettings(Activity a, Runnable onDismiss) {
+        final android.app.Dialog dialog = new android.app.Dialog(a);
+        LinearLayout panel = BulkTheme.modalPanel(a,
+            BulkStrings.t(a, BulkStrings.LIVE), dialog);
+        final LinearLayout group = new LinearLayout(a);
+        group.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(group);
+        refreshLiveSection(group, a);
+        TextView ok = BulkTheme.primaryButton(a,
+            BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = BulkTheme.dp(a, 14);
+        ok.setLayoutParams(lp);
+        panel.addView(ok);
+        if (onDismiss != null) dialog.setOnDismissListener(d -> onDismiss.run());
+        BulkTheme.showPanelDialog(a, panel);
     }
 
     private static void refreshSettingsSize(LinearLayout group, Activity a) {

@@ -271,16 +271,29 @@ public final class BulkRunSettings {
         return prefs(c).getBoolean(KEY_MOCKUP_SOUND, true);
     }
 
-    /** Video switch: default OFF = sirf images; ON = video bhi. */
-    public static boolean videoSwitch(Context c) {
-        boolean on = prefs(c).getBoolean(KEY_VIDEO_SWITCH, false);
-        BulkProjects.sVideoSwitch = on;
-        return on;
+    // LIVE mode: 0 Sirf Images (default), 1 Sirf Video, 2 Dono
+    public static final int LIVE_IMAGES = 0;
+    public static final int LIVE_VIDEO = 1;
+    public static final int LIVE_BOTH = 2;
+    private static final String KEY_LIVE_MODE = "run_live_mode";
+
+    public static int liveMode(Context c) {
+        int m = prefs(c).getInt(KEY_LIVE_MODE,
+            prefs(c).getBoolean(KEY_VIDEO_SWITCH, false) ? LIVE_BOTH : LIVE_IMAGES);
+        if (m < 0 || m > 2) m = LIVE_IMAGES;
+        BulkProjects.sLiveMode = m;
+        return m;
     }
 
-    public static void setVideoSwitch(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_VIDEO_SWITCH, on).apply();
-        BulkProjects.sVideoSwitch = on;
+    public static void setLiveMode(Context c, int mode) {
+        int m = (mode < 0 || mode > 2) ? LIVE_IMAGES : mode;
+        prefs(c).edit().putInt(KEY_LIVE_MODE, m)
+            .putBoolean(KEY_VIDEO_SWITCH, m != LIVE_IMAGES).apply();
+        BulkProjects.sLiveMode = m;
+    }
+
+    public static boolean videoSwitch(Context c) {
+        return liveMode(c) != LIVE_IMAGES;
     }
 
     public static void setMockupSound(Context c, boolean on) {

@@ -208,7 +208,7 @@ public class BulkStageActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        BulkRunSettings.videoSwitch(this);
+        BulkRunSettings.liveMode(this);
         BulkTheme.applyWindow(this);
         // v157: pre-run gate ke extras (host mode hai ya nahi)
         Intent gateIntent = getIntent();
@@ -629,8 +629,11 @@ public class BulkStageActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BulkTheme.appBg(this));
 
+        // Upar moon ki jagah setting icon — Live saari setting
         root.addView(BulkTheme.subHeader(this, BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS),
-            BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE)));
+            BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE),
+            BulkTheme.circleButton(this, R.drawable.ic_bulk_gear, 34,
+                v -> BulkRunHelper.showLiveSettings(this, null))));
 
         ScrollView scroll = new ScrollView(this);
         // v134: unchai wala weight ab wrap (FrameLayout) par hai —
@@ -937,7 +940,8 @@ public class BulkStageActivity extends Activity {
         LinearLayout.LayoutParams thp = new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 34), BulkTheme.dp(this, 34));
         thp.leftMargin = BulkTheme.dp(this, 8);
-        View themeBtn = BulkTheme.themeButton(this);
+        View themeBtn = BulkTheme.circleButton(this, R.drawable.ic_bulk_gear, 34,
+            v -> BulkRunHelper.showLiveSettings(this, null));
         themeBtn.setLayoutParams(thp);
         bar.addView(themeBtn);
         header.addView(bar);

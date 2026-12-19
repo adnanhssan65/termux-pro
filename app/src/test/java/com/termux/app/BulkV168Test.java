@@ -171,11 +171,11 @@ public class BulkV168Test {
         assertTrue(rh.contains("\".p\" + number + \"_mode\""));
         // Video switch global default OFF, do jagah sync
         assertTrue(read.apply(base + "BulkRunSettings.java")
-            .contains("KEY_VIDEO_SWITCH"));
+            .contains("KEY_LIVE_MODE"));
         assertTrue(read.apply(base + "BulkRunHelper.java")
-            .contains("refreshSettingsVideo"));
-        assertTrue(read.apply(base + "BulkDashboardActivity.java")
-            .contains("VIDEO_DESIGN"));
+            .contains("showLiveSettings"));
+        assertTrue(read.apply(base + "BulkStageActivity.java")
+            .contains("ic_bulk_gear"));
         // Designs header: moon ki jagah eye toggle, neeche row sync
         String proj = read.apply(base + "BulkProjectsActivity.java");
         assertTrue(proj.contains("ic_bulk_eye"));

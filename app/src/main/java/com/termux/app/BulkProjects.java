@@ -147,8 +147,8 @@ public final class BulkProjects {
      * asar nahi — baqi sab pehle jaisa exact.
      */
     public static final String LIVE_VIDEO_MARKER = ".live_video";
-    /** Global video switch (default OFF): OFF = sirf images. */
-    public static volatile boolean sVideoSwitch = false;
+    /** LIVE mode: 0 Sirf Images (default), 1 Sirf Video, 2 Dono. */
+    public static volatile int sLiveMode = 0;
 
     /** Marker pehchan (pure): is folder me .live_video hai? */
     public static boolean hasLiveVideoMarker(File designDir) {
@@ -182,7 +182,7 @@ public final class BulkProjects {
     }
 
     public static boolean isLiveVideoDesign(int n) {
-        if (n <= 0 || !sVideoSwitch) return false;
+        if (n <= 0 || sLiveMode == 0) return false;
         if (hasLiveVideoMarker(projectDir(n))
                 || hasLiveVideoMarker(sharedProjectDir(n))) {
             return true;
@@ -970,12 +970,31 @@ public final class BulkProjects {
      * Run/Select counts or 1-item hide/promotion isi ginti par
      * chalte hain — video bhi wallpaper jaisa hi input hai.
      */
+    public static boolean countableForLiveMode(String name) {
+        if (sLiveMode == 1) {
+            return name != null && !name.startsWith(".")
+                && !name.contains("_temp") && isVideoFile(name);
+        }
+        return isCountableInput(name);
+    }
+
+    public static int countVideoFiles(File dir) {
+        if (dir == null) return 0;
+        File[] kids = dir.listFiles();
+        if (kids == null) return 0;
+        int count = 0;
+        for (File k : kids) {
+            if (k.isFile() && countableForLiveMode(k.getName())) count++;
+        }
+        return count;
+    }
+
     public static int inputCount(int n) {
         if (n <= 0) return 0;
-        // Video switch OFF: sirf images (mixing/confusion nahi)
-        if (!sVideoSwitch) return countFiles(wallpapersDir(n));
-        // ON: image + video dono input gine jate hain
-        int count = countInputFiles(wallpapersDir(n), true);
+        if (sLiveMode == 0) return countFiles(wallpapersDir(n));
+        int count = sLiveMode == 1
+            ? countVideoFiles(wallpapersDir(n))
+            : countInputFiles(wallpapersDir(n), true);
         File shared = sharedProjectDir(n);
         if (!shared.isDirectory()) return count;
         java.util.Set<String> taken = new java.util.HashSet<>();
@@ -984,14 +1003,14 @@ public final class BulkProjects {
             for (File f : loose) {
                 if (!f.isFile()) continue;
                 if (f.getName().equals(BulkDropFolders.previewFileName(n))) continue;
-                if (isCountableInput(f.getName()) && taken.add(f.getName())) count++;
+                if (countableForLiveMode(f.getName()) && taken.add(f.getName())) count++;
             }
         }
         if (isFolderSystem(shared, n)) {
             File[] sub = new File(shared, n + "_wallpapers").listFiles();
             if (sub != null) {
                 for (File f : sub) {
-                    if (f.isFile() && isCountableInput(f.getName())
+                    if (f.isFile() && countableForLiveMode(f.getName())
                             && taken.add(f.getName())) count++;
                 }
             }

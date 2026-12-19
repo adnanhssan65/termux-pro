@@ -86,7 +86,7 @@ public class BulkDashboardActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        BulkRunSettings.videoSwitch(this);
+        BulkRunSettings.liveMode(this);
         // v144: fresh install par saved settings khud wapas (sidebar
         // Backup) — UI banne se pehle, taake naam/theme/font wapas
         // wali halat me hi lagu hon. Flag/file ki shart helper me hai.
@@ -1474,20 +1474,23 @@ public class BulkDashboardActivity extends Activity {
         panel.addView(videoSwitch);
         final Runnable[] syncVideoSwitch = new Runnable[1];
         syncVideoSwitch[0] = () -> {
-            boolean on = BulkRunSettings.videoSwitch(this);
-            videoSwitch.setText(BulkStrings.t(this, BulkStrings.VIDEO_DESIGN)
-                + ": " + (on ? "ON" : "OFF"));
-            videoSwitch.setTextColor(on ? BulkTheme.accent(this)
-                : BulkTheme.textMuted(this));
+            int lm = BulkRunSettings.liveMode(this);
+            String name = lm == BulkRunSettings.LIVE_VIDEO
+                ? BulkStrings.t(this, BulkStrings.ONLY_VIDEO)
+                : lm == BulkRunSettings.LIVE_BOTH
+                ? BulkStrings.t(this, BulkStrings.BOTH_OPTION)
+                : BulkStrings.t(this, BulkStrings.ONLY_IMAGES);
+            videoSwitch.setText("⚙  " + BulkStrings.t(this, BulkStrings.LIVE)
+                + ": " + name);
+            videoSwitch.setTextColor(lm == 0 ? BulkTheme.textMuted(this)
+                : BulkTheme.accent(this));
             videoSwitch.setBackground(BulkTheme.pillBg(this));
         };
         syncVideoSwitch[0].run();
-        videoSwitch.setOnClickListener(v -> {
-            BulkRunSettings.setVideoSwitch(this,
-                !BulkRunSettings.videoSwitch(this));
-            syncVideoSwitch[0].run();
-            dialog.dismiss(); showQuickRun();
-        });
+        videoSwitch.setOnClickListener(v ->
+            BulkRunHelper.showLiveSettings(this, () -> {
+                dialog.dismiss(); showQuickRun();
+            }));
 
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
@@ -1691,60 +1694,11 @@ public class BulkDashboardActivity extends Activity {
     private void refreshLiveWallpaperSection(final LinearLayout group) {
         group.removeAllViews();
         group.addView(liveSectionLabel(
-            BulkStrings.t(this, BulkStrings.LIVE_WALLPAPER_SECTION), 14));
-        group.addView(liveSectionLabel(
-            BulkStrings.t(this, BulkStrings.MOCKUP_MODE), 8));
-        String mode = BulkRunSettings.mockupMode(this);
-        group.addView(liveRadioRow(
-            BulkStrings.t(this, BulkStrings.TIKTOK_MODE_OPTION)
-                + "  " + BulkStrings.t(this, BulkStrings.DEFAULT_TAG),
-            BulkRunSettings.MOCKUP_TIKTOK.equals(mode),
-            () -> {
-                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_TIKTOK);
-                refreshLiveWallpaperSection(group);
-            }));
-        group.addView(liveRadioRow(
-            BulkStrings.t(this, BulkStrings.THREADS_MODE_OPTION),
-            BulkRunSettings.MOCKUP_THREADS.equals(mode),
-            () -> {
-                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_THREADS);
-                refreshLiveWallpaperSection(group);
-            }));
-        group.addView(liveRadioRow(
-            BulkStrings.t(this, BulkStrings.STATIC_MODE_OPTION),
-            BulkRunSettings.MOCKUP_STATIC.equals(mode),
-            () -> {
-                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_STATIC);
-                refreshLiveWallpaperSection(group);
-            }));
-
-        // Sound — alag on/off toggle row (default ON wali hi pref)
-        LinearLayout soundRow = new LinearLayout(this);
-        soundRow.setOrientation(LinearLayout.HORIZONTAL);
-        soundRow.setGravity(Gravity.CENTER_VERTICAL);
-        soundRow.setBackground(BulkTheme.pillBg(this));
-        soundRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 4);
-        soundRow.setLayoutParams(slp);
-        soundRow.setClickable(true);
-        TextView soundLabel = new TextView(this);
-        soundLabel.setText(BulkStrings.t(this, BulkStrings.SOUND));
-        soundLabel.setTextSize(13.5f);
-        soundLabel.setTypeface(medium());
-        soundLabel.setTextColor(BulkTheme.textMain(this));
-        soundRow.addView(soundLabel, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        final android.widget.Switch soundSwitch = new android.widget.Switch(this);
-        soundSwitch.setChecked(BulkRunSettings.mockupSound(this));
-        soundSwitch.setOnCheckedChangeListener((button, on) ->
-            BulkRunSettings.setMockupSound(this, on));
-        soundRow.addView(soundSwitch);
-        soundRow.setOnClickListener(v -> soundSwitch.toggle());
-        group.addView(soundRow);
-
+            BulkStrings.t(this, BulkStrings.LIVE), 14));
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        group.addView(inner);
+        BulkRunHelper.refreshLiveSection(inner, this);
         BulkFonts.applyToTree(this, group);
     }
 

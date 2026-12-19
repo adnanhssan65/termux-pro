@@ -197,7 +197,7 @@ public class BulkGalleryActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        BulkRunSettings.videoSwitch(this);
+        BulkRunSettings.liveMode(this);
         BulkTheme.applyWindow(this);
         // v166 blink fix: buckets ka MediaStore scan async hai or
         // pehle is doran koi content view hi nahi tha — khaali
