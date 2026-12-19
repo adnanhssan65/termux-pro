@@ -48,10 +48,10 @@
         android:name=".app.TermuxApplication"
         android:allowBackup="false"
         android:banner="@drawable/banner"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/application_name"
+        android:icon="@mipmap/ic_launcher_mockstudio"
+        android:label="@string/launcher_name_mock_studio"
         android:requestLegacyExternalStorage="true"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher_mockstudio_round"
         android:supportsRtl="false"
         android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar"
         tools:targetApi="m">

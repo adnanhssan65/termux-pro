@@ -487,6 +487,17 @@ public class BulkV166ProjectsTest {
         String manifest = findSource("app/src/main/AndroidManifest.xml");
         assertTrue(manifest.contains(".app.BulkAllDesignsActivity"));
         assertTrue(manifest.contains("android:label=\"All Designs\""));
+        // v166 base/installer icon+naam Mock Studio (download/
+        // install screen par purana Termux Mod logo nahi)
+        int appTag = manifest.indexOf("<application");
+        String appHead = manifest.substring(appTag,
+            manifest.indexOf(">", appTag));
+        assertTrue(appHead.contains(
+            "android:icon=\"@mipmap/ic_launcher_mockstudio\""));
+        assertTrue(appHead.contains(
+            "android:roundIcon=\"@mipmap/ic_launcher_mockstudio_round\""));
+        assertTrue(appHead.contains(
+            "android:label=\"@string/launcher_name_mock_studio\""));
         String workflow = findSource(".github/workflows/bulk-build.yml");
         assertTrue(workflow.contains("com.termux.app.BulkAllDesignsActivity"));
     }
