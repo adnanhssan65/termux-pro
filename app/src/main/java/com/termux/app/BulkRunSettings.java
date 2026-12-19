@@ -44,6 +44,12 @@ public final class BulkRunSettings {
     private static final String KEY_MODE = "run_answer_mode";
     private static final String KEY_HD = "run_answer_hd";
     private static final String KEY_SIZE = "run_answer_size";
+    private static final String KEY_MOCKUP_MODE = "run_mockup_mode";
+
+    /** v168 Mockup Mode (live/video design): file me yahi value jati hai. */
+    public static final String MOCKUP_TIKTOK = "TIKTOK";
+    public static final String MOCKUP_THREADS = "THREADS";
+    public static final String MOCKUP_STATIC = "STATIC";
     private static final String KEY_RUN_VIEW_TERMINAL = "run_view_terminal";
 
     private BulkRunSettings() {}
@@ -227,6 +233,26 @@ public final class BulkRunSettings {
 
     public static void setSizeAnswer(Context c, boolean crop) {
         prefs(c).edit().putString(KEY_SIZE, crop ? ANSWER_CROP : ANSWER_ORIGINAL).apply();
+    }
+
+    /**
+     * v168 Mockup Mode ka faisla (pure): sirf THREADS/STATIC
+     * apni jagah, baqi sab (khaali/ghalat/na-maujood) default
+     * TIKTOK par girta hai.
+     */
+    public static String normalizeMockupMode(String v) {
+        if (MOCKUP_THREADS.equals(v)) return MOCKUP_THREADS;
+        if (MOCKUP_STATIC.equals(v)) return MOCKUP_STATIC;
+        return MOCKUP_TIKTOK;
+    }
+
+    /** Saved Mockup Mode — default TikTok. */
+    public static String mockupMode(Context c) {
+        return normalizeMockupMode(prefs(c).getString(KEY_MOCKUP_MODE, MOCKUP_TIKTOK));
+    }
+
+    public static void setMockupMode(Context c, String mode) {
+        prefs(c).edit().putString(KEY_MOCKUP_MODE, normalizeMockupMode(mode)).apply();
     }
 
     // ------------------------------------------------------------ v151: run view

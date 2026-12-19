@@ -190,6 +190,91 @@ public class BulkV168Test {
     }
 
     @Test
+    public void mockupModeDefaultTikTokAndWiring() throws Exception {
+        // Default TikTok; sirf THREADS/STATIC apni jagah,
+        // khaali/ghalat value bhi default par girti hai
+        assertEquals("TIKTOK", BulkRunSettings.MOCKUP_TIKTOK);
+        assertEquals("THREADS", BulkRunSettings.MOCKUP_THREADS);
+        assertEquals("STATIC", BulkRunSettings.MOCKUP_STATIC);
+        assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
+            BulkRunSettings.normalizeMockupMode(null));
+        assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
+            BulkRunSettings.normalizeMockupMode(""));
+        assertEquals(BulkRunSettings.MOCKUP_TIKTOK,
+            BulkRunSettings.normalizeMockupMode("kuch-bhi"));
+        assertEquals(BulkRunSettings.MOCKUP_THREADS,
+            BulkRunSettings.normalizeMockupMode("THREADS"));
+        assertEquals(BulkRunSettings.MOCKUP_STATIC,
+            BulkRunSettings.normalizeMockupMode("STATIC"));
+
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        String root = null;
+        for (int i = 0; i < 8 && dir != null; i++) {
+            if (new File(dir, "app/build.gradle").isFile()) {
+                root = dir.getPath();
+                break;
+            }
+            dir = dir.getParentFile();
+        }
+        assertTrue(root != null);
+        final String rootF = root;
+        java.util.function.Function<String, String> read = rel -> {
+            try {
+                return new String(Files.readAllBytes(
+                    new File(rootF, rel).toPath()), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        String base = "app/src/main/java/com/termux/app/";
+        // Pref save + default TikTok
+        String rs = read.apply(base + "BulkRunSettings.java");
+        assertTrue(rs.contains("\"run_mockup_mode\""));
+        assertTrue(rs.contains("getString(KEY_MOCKUP_MODE, MOCKUP_TIKTOK)"));
+        assertTrue(rs.contains("setMockupMode"));
+        assertTrue(read.apply(base + "BulkPanelSettings.java")
+            .contains("\"run_mockup_mode\", 's', \"TIKTOK\""));
+        // Run Settings me Mockup Mode ki teen chhoti rows
+        String rh = read.apply(base + "BulkRunHelper.java");
+        assertTrue(rh.contains("BulkStrings.MOCKUP_MODE"));
+        assertTrue(rh.contains("TIKTOK_MODE_OPTION"));
+        assertTrue(rh.contains("THREADS_MODE_OPTION"));
+        assertTrue(rh.contains("STATIC_MODE_OPTION"));
+        assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_TIKTOK)"));
+        assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_THREADS)"));
+        assertTrue(rh.contains("setMockupMode(a, BulkRunSettings.MOCKUP_STATIC)"));
+        String strings = read.apply(base + "BulkStrings.java");
+        assertTrue(strings.contains("\"Mockup Mode\""));
+        assertTrue(strings.contains("\"TikTok Mode\""));
+        assertTrue(strings.contains("\"Threads Mode\""));
+        assertTrue(strings.contains("\"Static Mode\""));
+        // .mockup_mode sirf writeLiveMode ke andar (live marker
+        // guard ke baad) likhti hai — baqi designs par asar nahi
+        assertTrue(rh.contains("new java.io.File(dir, \".mockup_mode\")"));
+        assertTrue(rh.contains(
+            "normalizeMockupMode(mockupMode)"));
+        int guard = rh.indexOf("isLiveVideoDesign(number)) return false");
+        int write = rh.indexOf("\".mockup_mode\"");
+        assertTrue(guard >= 0 && write > guard);
+        // Sab run paths (auto/manual/terminal) saved mode bhejte
+        // hain: 3 writeLiveMode calls, har ek ke sath mockupMode(a)
+        // (chotha mockupMode(a) Run Settings ki refresh ka hai)
+        int calls = 0, idx = 0;
+        while ((idx = rh.indexOf("writeLiveMode(p.number", idx)) >= 0) {
+            calls++;
+            idx++;
+        }
+        assertEquals(3, calls);
+        int reads = 0;
+        idx = 0;
+        while ((idx = rh.indexOf("BulkRunSettings.mockupMode(a)", idx)) >= 0) {
+            reads++;
+            idx++;
+        }
+        assertEquals(4, reads);
+    }
+
+    @Test
     public void bundledRangeNowOneToTwentyEight() {
         assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 28; n++) {

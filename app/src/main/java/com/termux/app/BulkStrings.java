@@ -287,6 +287,10 @@ public final class BulkStrings {
     public static final String ORIGINAL_OPTION = "original_option";
     public static final String CROP_OPTION = "crop_option";
     public static final String DEFAULT_TAG = "default_tag";
+    public static final String MOCKUP_MODE = "mockup_mode";
+    public static final String TIKTOK_MODE_OPTION = "tiktok_mode_option";
+    public static final String THREADS_MODE_OPTION = "threads_mode_option";
+    public static final String STATIC_MODE_OPTION = "static_mode_option";
     public static final String PROCESSING = "processing";
     public static final String RUN_DONE = "run_done";
     public static final String RUN_FAILED = "run_failed";
@@ -831,6 +835,10 @@ public final class BulkStrings {
         put(ORIGINAL_OPTION, "Original Size", "Original Size");
         put(CROP_OPTION, "Crop 9:16", "Crop 9:16");
         put(DEFAULT_TAG, "(Default)", "(Default)");
+        put(MOCKUP_MODE, "Mockup Mode", "Mockup Mode");
+        put(TIKTOK_MODE_OPTION, "TikTok Mode", "TikTok Mode");
+        put(THREADS_MODE_OPTION, "Threads Mode", "Threads Mode");
+        put(STATIC_MODE_OPTION, "Static Mode", "Static Mode");
         put(PROCESSING, "Processing…", "Process Ho Raha Hai…");
         put(RUN_DONE, "Finished ✔", "Ho Gaya ✔");
         put(RUN_FAILED, "Failed ✖", "Fail Ho Gaya ✖");

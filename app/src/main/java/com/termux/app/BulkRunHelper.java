@@ -153,17 +153,25 @@ public final class BulkRunHelper {
      * v168: video (live) design par image walay SAB run option
      * kaam karein — HD/Normal choice runner ki mode file
      * (.p<N>_mode, jo w21/w28 parhte hain) me likh do, taake
-     * asal output par asar ho. Sirf marker walay design par;
-     * baqi designs ki setting bilkul waisi hi.
+     * asal output par asar ho. Sath hi Run Settings ka Mockup
+     * Mode bhi project folder ki .mockup_mode file me
+     * (TIKTOK/THREADS/STATIC) — yehi ek rasta hai, is liye
+     * sab run paths (auto/manual/terminal) par dono files
+     * hamesha sath likhti hain. Sirf marker walay design par;
+     * baqi designs par koi asar nahi.
      */
-    static boolean writeLiveMode(int number, boolean normal) {
+    static boolean writeLiveMode(int number, boolean normal, String mockupMode) {
         try {
             if (number <= 0 || !BulkProjects.isLiveVideoDesign(number)) return false;
-            java.io.File f = new java.io.File(
-                BulkProjects.projectDir(number), ".p" + number + "_mode");
-            java.io.FileWriter w = new java.io.FileWriter(f);
+            java.io.File dir = BulkProjects.projectDir(number);
+            java.io.FileWriter w = new java.io.FileWriter(
+                new java.io.File(dir, ".p" + number + "_mode"));
             w.write(normal ? "NORMAL\n" : "HD\n");
             w.close();
+            java.io.FileWriter mw = new java.io.FileWriter(
+                new java.io.File(dir, ".mockup_mode"));
+            mw.write(BulkRunSettings.normalizeMockupMode(mockupMode) + "\n");
+            mw.close();
             return true;
         } catch (Exception e) {
             return false;
@@ -199,7 +207,8 @@ public final class BulkRunHelper {
             return;
         }
         writeLiveMode(p.number,
-            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)));
+            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
+            BulkRunSettings.mockupMode(a));
         List<String> answers = BulkRunSettings.answersForProfile(
             profile, BulkRunSettings.hdAnswer(a), BulkRunSettings.sizeAnswer(a));
         dispatchRun(a, p,
@@ -307,7 +316,8 @@ public final class BulkRunHelper {
             return;
         }
         if ("process".equals(action)) writeLiveMode(p.number,
-            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)));
+            BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a)),
+            BulkRunSettings.mockupMode(a));
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
             a.runOnUiThread(() -> {
@@ -1108,7 +1118,8 @@ public final class BulkRunHelper {
 
         TextView run = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.NAV_RUN), v -> {
             dialog.dismiss();
-            writeLiveMode(p.number, hdNormal[0]);
+            writeLiveMode(p.number, hdNormal[0],
+                BulkRunSettings.mockupMode(a));
             List<String> answers = BulkRunSettings.answersForProfile(profile,
                 hdNormal[0] ? BulkRunSettings.ANSWER_NORMAL : BulkRunSettings.ANSWER_HD,
                 sizeCrop[0] ? BulkRunSettings.ANSWER_CROP : BulkRunSettings.ANSWER_ORIGINAL);
@@ -1196,6 +1207,14 @@ public final class BulkRunHelper {
         };
         refreshSize.run();
 
+        // v168: Mockup Mode — chhoti radio rows, default TikTok,
+        // tap par foran pref save (baqi sections wala hi tareeqa).
+        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.MOCKUP_MODE)));
+        final LinearLayout mockupGroup = new LinearLayout(a);
+        mockupGroup.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(mockupGroup);
+        refreshSettingsMockup(mockupGroup, a);
+
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1223,6 +1242,25 @@ public final class BulkRunHelper {
             !normal, () -> { BulkRunSettings.setHdAnswer(a, false); refreshSettingsHd(group, a); }));
         group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.NORMAL_OPTION), normal,
             () -> { BulkRunSettings.setHdAnswer(a, true); refreshSettingsHd(group, a); }));
+    }
+
+    private static void refreshSettingsMockup(LinearLayout group, Activity a) {
+        group.removeAllViews();
+        String mode = BulkRunSettings.mockupMode(a);
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.TIKTOK_MODE_OPTION)
+                + "  " + BulkStrings.t(a, BulkStrings.DEFAULT_TAG),
+            BulkRunSettings.MOCKUP_TIKTOK.equals(mode),
+            () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_TIKTOK);
+                refreshSettingsMockup(group, a); }));
+        group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.THREADS_MODE_OPTION),
+            BulkRunSettings.MOCKUP_THREADS.equals(mode),
+            () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_THREADS);
+                refreshSettingsMockup(group, a); }));
+        group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.STATIC_MODE_OPTION),
+            BulkRunSettings.MOCKUP_STATIC.equals(mode),
+            () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_STATIC);
+                refreshSettingsMockup(group, a); }));
     }
 
     private static void refreshSettingsSize(LinearLayout group, Activity a) {
