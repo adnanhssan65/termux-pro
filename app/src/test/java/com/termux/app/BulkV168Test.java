@@ -108,7 +108,12 @@ public class BulkV168Test {
         // Koi favorite/custom na ho to number tartib (purana)
         assertEquals(Arrays.asList(1, 2, 3), BulkFavorites.order(
             Arrays.asList(3, 1, 2), null, null));
-        assertEquals("Mock Studio", BulkNotificationBrand.NAME);
+        assertEquals("Mock Studio", BulkNotificationBrand.DEFAULT_NAME);
+        // Identity logo alag alag, default Mock Studio
+        assertTrue(BulkNotificationBrand.smallIconRes(BulkPanelSettings.ICON_MOCKSTUDIO)
+            != BulkNotificationBrand.smallIconRes(BulkPanelSettings.ICON_WALLFRAME));
+        assertTrue(BulkNotificationBrand.largeIconRes(BulkPanelSettings.ICON_PRO)
+            != BulkNotificationBrand.largeIconRes(BulkPanelSettings.ICON_MOCKSTUDIO));
     }
 
     @Test
@@ -134,7 +139,8 @@ public class BulkV168Test {
         String base = "app/src/main/java/com/termux/app/";
         // Notification Mock Studio
         String svc = read.apply(base + "TermuxService.java");
-        assertTrue(svc.contains("BulkNotificationBrand.NAME"));
+        assertTrue(svc.contains("BulkNotificationBrand.name(this)"));
+        assertTrue(svc.contains("BulkNotificationBrand.channelName(this)"));
         assertFalse(svc.contains("ic_service_notification"));
         // Delete/Add: bundled removed design wapas na aye,
         // Add par bin entry saaf
@@ -165,7 +171,8 @@ public class BulkV168Test {
             .contains("BulkFavorites"));
         // Asal app naam Mock Studio: sidebar footer + default naam,
         // purana "Termux Mod v165" kahin visible nahi
-        assertTrue(dash.contains("Mock Studio v168"));
+        assertTrue(dash.contains("iconNameKey(BulkPanelSettings.iconChoice(this))) + \" v168\""));
+        assertFalse(dash.contains("\"Mock Studio v168\""));
         assertFalse(dash.contains("Termux Mod v165"));
         assertEquals("Mock Studio", BulkPanelSettings.DEFAULT_NAME);
         assertTrue(read.apply("app/src/main/res/values/strings.xml")

@@ -1144,15 +1144,12 @@ public class BulkDashboardActivity extends Activity {
             logoIv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 36), BulkTheme.dp(this, 36)));
             header.addView(logoIv);
         } else {
-            TextView logo = new TextView(this);
-            logo.setText(">_");
-            logo.setTextSize(14);
-            logo.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            logo.setTextColor(BulkTheme.accent(this));
-            logo.setGravity(Gravity.CENTER);
-            logo.setBackground(BulkTheme.roundedBg(this, BulkTheme.accentSoft(this), 12, BulkTheme.accentStrong(this), 1));
-            logo.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 36), BulkTheme.dp(this, 36)));
-            header.addView(logo);
+            android.widget.ImageView logoIv2 = new android.widget.ImageView(this);
+            logoIv2.setImageResource(BulkNotificationBrand.largeIconRes(BulkPanelSettings.iconChoice(this)));
+            logoIv2.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            logoIv2.setBackground(BulkTheme.roundedBg(this, BulkTheme.accentSoft(this), 12, BulkTheme.accentStrong(this), 1));
+            logoIv2.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 36), BulkTheme.dp(this, 36)));
+            header.addView(logoIv2);
         }
 
         LinearLayout headTexts = new LinearLayout(this);
@@ -1264,7 +1261,7 @@ public class BulkDashboardActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView version = new TextView(this);
-        version.setText("Mock Studio v168");
+        version.setText(BulkStrings.t(this, BulkStrings.iconNameKey(BulkPanelSettings.iconChoice(this))) + " v168");
         version.setTextSize(11);
         version.setTextColor(BulkTheme.textMuted(this));
         footer.addView(version, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

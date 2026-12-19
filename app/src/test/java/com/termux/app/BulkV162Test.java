@@ -86,7 +86,7 @@ public class BulkV162Test {
         String gradle = findSource(GRADLE);
         assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Mock Studio v168"));
+        assertTrue(dash.contains("iconNameKey(BulkPanelSettings.iconChoice(this))) + \" v168\""));
     }
 
     // ------------------------------------------------------------ 1. Terminal popup

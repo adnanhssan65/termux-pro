@@ -274,7 +274,7 @@ public class RunCommandService extends Service {
         // Build the notification
         Notification.Builder builder =  NotificationUtils.geNotificationBuilder(this,
             TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_ID, Notification.PRIORITY_LOW,
-            BulkNotificationBrand.NAME, null, null,
+            BulkNotificationBrand.name(this), null, null,
             null, null, NotificationUtils.NOTIFICATION_MODE_SILENT);
         if (builder == null)  return null;
 
@@ -291,7 +291,7 @@ public class RunCommandService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
 
         NotificationUtils.setupNotificationChannel(this, TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_ID,
-            BulkNotificationBrand.CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW);
+            BulkNotificationBrand.channelName(this), NotificationManager.IMPORTANCE_LOW);
     }
 
 }

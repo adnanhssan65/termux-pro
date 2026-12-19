@@ -255,7 +255,7 @@ public class BulkV148Test {
     public void versionBumpedTo150() throws Exception {
         String dash = findSource("app/src/main/java/com/termux/app/BulkDashboardActivity.java");
         assertNotNull(dash);
-        assertTrue(dash.contains("Mock Studio v168"));
+        assertTrue(dash.contains("iconNameKey(BulkPanelSettings.iconChoice(this))) + \" v168\""));
         String gradle = findSource("app/build.gradle");
         assertNotNull(gradle);
         assertTrue(gradle.contains("versionCode 165"));
