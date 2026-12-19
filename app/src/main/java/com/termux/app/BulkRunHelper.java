@@ -1234,13 +1234,7 @@ public final class BulkRunHelper {
         panel.addView(mockupGroup);
         refreshSettingsMockup(mockupGroup, a);
 
-        // v168: Sound — Mockup Mode ke neeche alag toggle row,
-        // default ON, tap par foran pref save.
-        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SOUND)));
-        final LinearLayout soundGroup = new LinearLayout(a);
-        soundGroup.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(soundGroup);
-        refreshSettingsSound(soundGroup, a);
+        // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
 
         panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.VIDEO_DESIGN)));
         final LinearLayout videoGroup = new LinearLayout(a);
@@ -1297,19 +1291,15 @@ public final class BulkRunHelper {
             BulkRunSettings.MOCKUP_STATIC.equals(mode),
             () -> { BulkRunSettings.setMockupMode(a, BulkRunSettings.MOCKUP_STATIC);
                 refreshSettingsMockup(group, a); }));
-    }
-
-    /** Ek hi toggle row: tap par ON/OFF ulta, pref foran save. */
-    private static void refreshSettingsSound(LinearLayout group, Activity a) {
-        group.removeAllViews();
-        boolean on = BulkRunSettings.mockupSound(a);
+        // Sound bhi Mockup Mode ke andar — alag section nahi
+        boolean soundOn = BulkRunSettings.mockupSound(a);
         group.addView(optionRow(a,
-            BulkStrings.t(a, on ? BulkStrings.SOUND_ON_OPTION
-                : BulkStrings.SOUND_OFF_OPTION)
-                + (on ? "  " + BulkStrings.t(a, BulkStrings.DEFAULT_TAG) : ""),
-            on,
-            () -> { BulkRunSettings.setMockupSound(a, !on);
-                refreshSettingsSound(group, a); }));
+            BulkStrings.t(a, BulkStrings.SOUND) + ": "
+                + BulkStrings.t(a, soundOn ? BulkStrings.SOUND_ON_OPTION
+                    : BulkStrings.SOUND_OFF_OPTION),
+            soundOn,
+            () -> { BulkRunSettings.setMockupSound(a, !soundOn);
+                refreshSettingsMockup(group, a); }));
     }
 
     private static void refreshSettingsVideo(LinearLayout group, Activity a) {
