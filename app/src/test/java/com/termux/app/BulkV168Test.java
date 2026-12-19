@@ -350,6 +350,64 @@ public class BulkV168Test {
     }
 
     @Test
+    public void listSettingsRunRowAndLiveWallpaperSection() throws Exception {
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        String root = null;
+        for (int i = 0; i < 8 && dir != null; i++) {
+            if (new File(dir, "app/build.gradle").isFile()) {
+                root = dir.getPath();
+                break;
+            }
+            dir = dir.getParentFile();
+        }
+        assertTrue(root != null);
+        final String rootF = root;
+        java.util.function.Function<String, String> read = rel -> {
+            try {
+                return new String(Files.readAllBytes(
+                    new File(rootF, rel).toPath()), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        String base = "app/src/main/java/com/termux/app/";
+        String dash = read.apply(base + "BulkDashboardActivity.java");
+        // Upar screenshot wala hissa: Run Settings row (tap par
+        // Run Settings) + hidden design note hamesha + toggles
+        assertTrue(dash.contains("BulkStrings.RUN_SETTINGS"));
+        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this,"));
+        assertTrue(dash.contains("RUN_PICKER_AUTO_NOTE"));
+        assertTrue(dash.contains("panel.addView(note);"));
+        assertFalse(dash.contains("if (!toggleable.isEmpty()) panel.addView(note)"));
+        assertTrue(dash.contains("filterRunPickerToggleable(allProjects, counts, liveVideo)"));
+        // Neeche LIVE WALLPAPER section: Mockup Mode radio rows
+        // + Sound alag toggle, tartib Run row ke baad
+        assertTrue(dash.contains("LIVE_WALLPAPER_SECTION"));
+        assertTrue(read.apply(base + "BulkStrings.java")
+            .contains("\"LIVE WALLPAPER\""));
+        assertTrue(dash.indexOf("BulkRunHelper.showRunSettings(this,")
+            < dash.indexOf("refreshLiveWallpaperSection(liveGroup);\n        panel.addView(liveGroup);"));
+        // Wahi prefs jo Run Settings istemal karta hai (sync):
+        // yahan ke getter/setter Run Settings walay hi hain
+        assertTrue(dash.contains("BulkRunSettings.mockupMode(this)"));
+        assertTrue(dash.contains(
+            "setMockupMode(this, BulkRunSettings.MOCKUP_TIKTOK)"));
+        assertTrue(dash.contains(
+            "setMockupMode(this, BulkRunSettings.MOCKUP_THREADS)"));
+        assertTrue(dash.contains(
+            "setMockupMode(this, BulkRunSettings.MOCKUP_STATIC)"));
+        assertTrue(dash.contains("BulkRunSettings.mockupSound(this)"));
+        assertTrue(dash.contains("setMockupSound(this, on)"));
+        // Run Settings me badla hua band hote hi yahan refresh
+        String rh = read.apply(base + "BulkRunHelper.java");
+        assertTrue(rh.contains(
+            "showRunSettings(final Activity a, final Runnable onDismiss)"));
+        assertTrue(rh.contains("setOnDismissListener"));
+        assertTrue(dash.contains(
+            "() -> refreshLiveWallpaperSection(liveGroup)"));
+    }
+
+    @Test
     public void bundledRangeNowOneToTwentyEight() {
         assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 28; n++) {

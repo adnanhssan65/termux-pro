@@ -1169,6 +1169,16 @@ public final class BulkRunHelper {
 
     /** Quick Run screen ke gear se khulti hai — global, instant save. */
     public static void showRunSettings(final Activity a) {
+        showRunSettings(a, null);
+    }
+
+    /**
+     * v168: onDismiss wala rasta List Settings ke liye hai —
+     * Run Settings band hote hi neeche wali List Settings ka
+     * LIVE WALLPAPER section wahi prefs dobara parh kar
+     * refresh ho jata hai (ek jagah badlo, doosri jagah wahi).
+     */
+    public static void showRunSettings(final Activity a, final Runnable onDismiss) {
         final Dialog dialog = new Dialog(a);
         LinearLayout panel = BulkTheme.modalPanel(a, BulkStrings.t(a, BulkStrings.RUN_SETTINGS), dialog);
 
@@ -1239,7 +1249,10 @@ public final class BulkRunHelper {
         ok.setLayoutParams(op);
         panel.addView(ok);
 
-        BulkTheme.showPanelDialog(a, panel);
+        Dialog shown = BulkTheme.showPanelDialog(a, panel);
+        if (onDismiss != null) {
+            shown.setOnDismissListener(d -> onDismiss.run());
+        }
     }
 
     private static void refreshModeGroup(LinearLayout group, Activity a) {

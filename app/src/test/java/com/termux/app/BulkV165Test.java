@@ -291,9 +291,10 @@ public class BulkV165Test {
         assertTrue(dash.contains("filterRunPickerToggleable"));
         assertTrue(dash.contains("filterRunPickerVisible"));
         assertTrue(dash.contains("clearAutoEnabledHidden"));
-        // v168: Run Settings row List Settings sheet se khatam (Adnan);
-        // Run Settings ab Control Panel se milta hai.
-        assertFalse(dash.contains("BulkRunHelper.showRunSettings(this)"));
+        // v168 (Adnan screenshot): Run Settings row List Settings
+        // sheet ke upar wapas hai — tap par Run Settings khulta
+        // hai, band hone par LIVE WALLPAPER section refresh.
+        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this,"));
         String ps = findSource(PANEL_SETTINGS);
         assertTrue(ps.contains("KEY_RUN_PICKER_HIDDEN = \"run_picker_hidden\""));
         assertTrue(ps.contains("setRunPickerProjectHidden"));

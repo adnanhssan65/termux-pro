@@ -294,6 +294,7 @@ public final class BulkStrings {
     public static final String SOUND = "sound";
     public static final String SOUND_ON_OPTION = "sound_on_option";
     public static final String SOUND_OFF_OPTION = "sound_off_option";
+    public static final String LIVE_WALLPAPER_SECTION = "live_wallpaper_section";
     public static final String PROCESSING = "processing";
     public static final String RUN_DONE = "run_done";
     public static final String RUN_FAILED = "run_failed";
@@ -845,6 +846,7 @@ public final class BulkStrings {
         put(SOUND, "Sound", "Sound");
         put(SOUND_ON_OPTION, "Sound On", "Sound On");
         put(SOUND_OFF_OPTION, "Sound Off", "Sound Off");
+        put(LIVE_WALLPAPER_SECTION, "LIVE WALLPAPER", "LIVE WALLPAPER");
         put(PROCESSING, "Processing…", "Process Ho Raha Hai…");
         put(RUN_DONE, "Finished ✔", "Ho Gaya ✔");
         put(RUN_FAILED, "Failed ✖", "Fail Ho Gaya ✖");

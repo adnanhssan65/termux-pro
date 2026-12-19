@@ -1419,7 +1419,9 @@ public class BulkDashboardActivity extends Activity {
      * BulkProjects.filterRunnable). Upar gear icon = List Settings
      * sheet (v165: sirf 1-item projects ke "Show in this list"
      * toggles; OFF wale picker se chhupte hain, ginti 2+ par
-     * auto wapas; v168 Run Settings row sheet se khatam hai).
+     * auto wapas; v168: upar Run Settings row, neeche LIVE
+     * WALLPAPER section — Mockup Mode + Sound, Run Settings
+     * wali hi prefs ke sath sync).
      * Tap par BulkRunHelper run
      * karta hai.
      */
@@ -1527,8 +1529,9 @@ public class BulkDashboardActivity extends Activity {
         });
 
         // v165: gear = List Settings sheet (sirf 1-item projects ke
-        // "Show in this list" toggles). v168: Run Settings row yahan
-        // se khatam (Adnan) — wo Control Panel se milta hai.
+        // "Show in this list" toggles). v168: sheet ke upar Run
+        // Settings row (tap par Run Settings) or neeche LIVE
+        // WALLPAPER section (Mockup Mode + Sound).
         gear.setOnClickListener(v -> showRunPickerSheet(allProjects, counts, liveVideo, () -> {
             rebuildRunnable.run();
             refreshList.run();
@@ -1544,8 +1547,15 @@ public class BulkDashboardActivity extends Activity {
      * (default ON). OFF kiya hua project picker se chhup jata
      * hai (choice persisted rehti hai); ginti 2+ ho jaye to woh
      * project picker me aam tor par khud dikhta hai or is list
-     * se bhi nikal jata hai. v168: Run Settings row is sheet se
-     * khatam hai (Adnan) — sirf toggles rehte hain.
+     * se bhi nikal jata hai. v168 (Adnan screenshot): upar
+     * "Run Settings" row (chevron, tap par Run Settings khule)
+     * + hidden design note + toggles/No matching designs waisa
+     * hi; neeche "LIVE WALLPAPER" section — Mockup Mode ki
+     * TikTok/Threads/Static radio rows + Sound ka alag on/off
+     * toggle. Wahi prefs (run_mockup_mode/run_mockup_sound)
+     * jo Run Settings istemal karta hai, is liye dono jagah
+     * hamesha sync: yahan badlo to Run Settings me wahi,
+     * Run Settings me badlo to band hote hi yahan refresh.
      */
     private void showRunPickerSheet(
             final java.util.List<BulkProjects.ProjectInfo> allProjects,
@@ -1556,6 +1566,38 @@ public class BulkDashboardActivity extends Activity {
         LinearLayout panel = BulkTheme.modalPanel(this,
             BulkStrings.t(this, BulkStrings.RUN_PICKER_LIST_SETTINGS), sheet);
 
+        // v168: neeche wala LIVE WALLPAPER section pehle bana lo
+        // taake Run Settings band hone par ye refresh ho sake;
+        // panel me ye sab se aakhir me lagta hai.
+        final LinearLayout liveGroup = new LinearLayout(this);
+        liveGroup.setOrientation(LinearLayout.VERTICAL);
+
+        // Upar wala hissa screenshot jaisa hi: "Run Settings"
+        // row (chevron) — tap par Run Settings khulta hai,
+        // band hote hi LIVE WALLPAPER section sync refresh.
+        LinearLayout rsRow = new LinearLayout(this);
+        rsRow.setOrientation(LinearLayout.HORIZONTAL);
+        rsRow.setGravity(Gravity.CENTER_VERTICAL);
+        rsRow.setBackground(BulkTheme.pillBg(this));
+        rsRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
+        rsRow.setClickable(true);
+        TextView rsLabel = new TextView(this);
+        rsLabel.setText(BulkStrings.t(this, BulkStrings.RUN_SETTINGS));
+        rsLabel.setTextSize(13.5f);
+        rsLabel.setTypeface(medium());
+        rsLabel.setTextColor(BulkTheme.textMain(this));
+        rsRow.addView(rsLabel, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView rsChev = new TextView(this);
+        rsChev.setText("›");
+        rsChev.setTextSize(17);
+        rsChev.setTextColor(BulkTheme.textMuted(this));
+        rsRow.addView(rsChev);
+        rsRow.setOnClickListener(v -> BulkRunHelper.showRunSettings(this,
+            () -> refreshLiveWallpaperSection(liveGroup)));
+        panel.addView(rsRow);
+
         TextView note = new TextView(this);
         note.setText(BulkStrings.t(this, BulkStrings.RUN_PICKER_AUTO_NOTE));
         note.setTextSize(11.5f);
@@ -1565,10 +1607,12 @@ public class BulkDashboardActivity extends Activity {
         np.setMargins(0, BulkTheme.dp(this, 10), 0, BulkTheme.dp(this, 2));
         note.setLayoutParams(np);
 
+        // Hidden design note hamesha dikhta hai (screenshot)
+        panel.addView(note);
+
         // Sirf theek-1 ginti wale projects; v168 live-video bahar
         java.util.List<BulkProjects.ProjectInfo> toggleable =
             BulkProjects.filterRunPickerToggleable(allProjects, counts, liveVideo);
-        if (!toggleable.isEmpty()) panel.addView(note);
         final java.util.Set<Integer> hidden = BulkPanelSettings.runPickerHidden(this);
         if (toggleable.isEmpty()) {
             TextView none = new TextView(this);
@@ -1588,15 +1632,141 @@ public class BulkDashboardActivity extends Activity {
                 }));
             }
             scroll.addView(col);
+            // v168: neeche LIVE WALLPAPER section bhi hai, is
+            // liye toggle list ki unchai kam rakhi hai taake
+            // poora popup screen par fit rahe (list scroll hoti hai)
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (getResources().getDisplayMetrics().heightPixels * 0.5));
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.3));
             sp.topMargin = BulkTheme.dp(this, 6);
             scroll.setLayoutParams(sp);
             panel.addView(scroll);
         }
 
+        // Neeche: LIVE WALLPAPER section (Mockup Mode + Sound)
+        refreshLiveWallpaperSection(liveGroup);
+        panel.addView(liveGroup);
+
         BulkTheme.showPanelDialog(this, panel);
+    }
+
+    /**
+     * v168: List Settings ke neeche wala LIVE WALLPAPER section.
+     * Mockup Mode ki teen chhoti radio rows + Sound ka alag
+     * on/off toggle — wahi prefs jo Run Settings istemal karta
+     * hai (BulkRunSettings.mockupMode/mockupSound), tap par
+     * foran save, is liye dono jagah hamesha sync rehte hain.
+     */
+    private void refreshLiveWallpaperSection(final LinearLayout group) {
+        group.removeAllViews();
+        group.addView(liveSectionLabel(
+            BulkStrings.t(this, BulkStrings.LIVE_WALLPAPER_SECTION), 14));
+        group.addView(liveSectionLabel(
+            BulkStrings.t(this, BulkStrings.MOCKUP_MODE), 8));
+        String mode = BulkRunSettings.mockupMode(this);
+        group.addView(liveRadioRow(
+            BulkStrings.t(this, BulkStrings.TIKTOK_MODE_OPTION)
+                + "  " + BulkStrings.t(this, BulkStrings.DEFAULT_TAG),
+            BulkRunSettings.MOCKUP_TIKTOK.equals(mode),
+            () -> {
+                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_TIKTOK);
+                refreshLiveWallpaperSection(group);
+            }));
+        group.addView(liveRadioRow(
+            BulkStrings.t(this, BulkStrings.THREADS_MODE_OPTION),
+            BulkRunSettings.MOCKUP_THREADS.equals(mode),
+            () -> {
+                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_THREADS);
+                refreshLiveWallpaperSection(group);
+            }));
+        group.addView(liveRadioRow(
+            BulkStrings.t(this, BulkStrings.STATIC_MODE_OPTION),
+            BulkRunSettings.MOCKUP_STATIC.equals(mode),
+            () -> {
+                BulkRunSettings.setMockupMode(this, BulkRunSettings.MOCKUP_STATIC);
+                refreshLiveWallpaperSection(group);
+            }));
+
+        // Sound — alag on/off toggle row (default ON wali hi pref)
+        LinearLayout soundRow = new LinearLayout(this);
+        soundRow.setOrientation(LinearLayout.HORIZONTAL);
+        soundRow.setGravity(Gravity.CENTER_VERTICAL);
+        soundRow.setBackground(BulkTheme.pillBg(this));
+        soundRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = BulkTheme.dp(this, 4);
+        soundRow.setLayoutParams(slp);
+        soundRow.setClickable(true);
+        TextView soundLabel = new TextView(this);
+        soundLabel.setText(BulkStrings.t(this, BulkStrings.SOUND));
+        soundLabel.setTextSize(13.5f);
+        soundLabel.setTypeface(medium());
+        soundLabel.setTextColor(BulkTheme.textMain(this));
+        soundRow.addView(soundLabel, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final android.widget.Switch soundSwitch = new android.widget.Switch(this);
+        soundSwitch.setChecked(BulkRunSettings.mockupSound(this));
+        soundSwitch.setOnCheckedChangeListener((button, on) ->
+            BulkRunSettings.setMockupSound(this, on));
+        soundRow.addView(soundSwitch);
+        soundRow.setOnClickListener(v -> soundSwitch.toggle());
+        group.addView(soundRow);
+
+        BulkFonts.applyToTree(this, group);
+    }
+
+    /** LIVE WALLPAPER section ki chhoti si heading row. */
+    private TextView liveSectionLabel(String text, int topMarginDp) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(11);
+        t.setTextColor(BulkTheme.textMuted(this));
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = BulkTheme.dp(this, topMarginDp);
+        lp.bottomMargin = BulkTheme.dp(this, 6);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** Mockup Mode ki chhoti radio row (Run Settings wali hi shakal). */
+    private LinearLayout liveRadioRow(String text, boolean selected,
+                                      final Runnable onTap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(selected ? BulkTheme.secondaryBg(this) : BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = BulkTheme.dp(this, 6);
+        row.setLayoutParams(lp);
+        row.setClickable(true);
+
+        TextView dot = new TextView(this);
+        dot.setText(selected ? "●" : "○");
+        dot.setTextColor(selected ? BulkTheme.accent(this) : BulkTheme.textMuted(this));
+        dot.setTextSize(13);
+        row.addView(dot);
+
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(13.5f);
+        label.setTypeface(medium());
+        label.setTextColor(BulkTheme.textMain(this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = BulkTheme.dp(this, 9);
+        label.setLayoutParams(llp);
+        row.addView(label);
+
+        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+        return row;
     }
 
     /** v165: settings sheet ki ek toggle row — project naam + "Show in this list" switch. */
