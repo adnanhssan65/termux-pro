@@ -169,6 +169,11 @@ public class BulkV168Test {
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains("writeLiveMode(p.number"));
         assertTrue(rh.contains("\".p\" + number + \"_mode\""));
+        // Video design ON/OFF setting app me
+        assertTrue(read.apply(base + "BulkProjects.java")
+            .contains("setLiveVideoDesign"));
+        assertTrue(read.apply(base + "BulkProjectsActivity.java")
+            .contains("VIDEO_DESIGN"));
         // Designs header: moon ki jagah eye toggle, neeche row sync
         String proj = read.apply(base + "BulkProjectsActivity.java");
         assertTrue(proj.contains("ic_bulk_eye"));
