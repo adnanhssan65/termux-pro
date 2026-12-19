@@ -378,6 +378,8 @@ public class BulkV166ProjectsTest {
         assertEquals("Designs", BulkStrings.get(BulkStrings.PROJECTS, false));
         assertEquals("Designs", BulkStrings.get(BulkStrings.PROJECTS, true));
         assertEquals("Design", BulkStrings.get(BulkStrings.PROJECT_BTN, false));
+        assertEquals("Add New Design ZIP",
+            BulkStrings.get(BulkStrings.ADD_NEW_PROJECT_ZIP, false));
         assertEquals("Design %d", BulkStrings.get(BulkStrings.PROJECT_N, false));
         assertEquals("Show All Designs",
             BulkStrings.get(BulkStrings.SHOW_ALL_PROJECTS, false));

@@ -548,7 +548,7 @@ public final class BulkStrings {
         put(NO_PROJECTS, "No Designs Installed", "Koi Design Install Nahi");
         put(NO_PROJECTS_SUB, "Tap \"%s\" below to install a template.",
             "Template lagane ke liye neeche \"%s\" dabao.");
-        put(ADD_NEW_PROJECT_ZIP, "Add New Design (ZIP)", "Naya Design Add Karo (ZIP)");
+        put(ADD_NEW_PROJECT_ZIP, "Add New Design ZIP", "Naya Design Add Karo (ZIP)");
         put(RUN, "Run", "Chalao");
         put(BATCH, "Folder", "Folder");
         put(DELETE, "Delete", "Delete Karo");

@@ -141,7 +141,7 @@ public class BulkProjectsActivity extends Activity {
         plus.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
         btnWrap.addView(plus);
         TextView plusText = new TextView(this);
-        plusText.setText(BulkStrings.t(this, BulkStrings.PROJECT_BTN));
+        plusText.setText(BulkStrings.t(this, BulkStrings.ADD_NEW_PROJECT_ZIP));
         plusText.setTextSize(13.5f);
         plusText.setTypeface(Typeface.DEFAULT_BOLD);
         plusText.setTextColor(BulkTheme.onAccent(this));
