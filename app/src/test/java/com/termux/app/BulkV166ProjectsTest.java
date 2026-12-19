@@ -239,7 +239,7 @@ public class BulkV166ProjectsTest {
         assertFalse(src.contains("refreshStatusStrip(projects)"));
         // Koi favorites/star section nahi
         assertFalse(src.contains("BulkFavorites"));
-        assertTrue(src.contains("FAVORITES_HEADER"));
+        assertFalse(src.contains("FAVORITES_HEADER"));
         assertFalse(src.contains("ALL_PROJECTS_HEADER"));
         assertFalse(src.contains("LAST_SELECTED_PROJECT"));
         assertFalse(src.contains("sectionHeader"));
