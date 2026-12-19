@@ -173,7 +173,9 @@ public class BulkV166ProjectsTest {
                     ".keep", "d_temp.mp4", "e.txt"}) {
                 assertTrue(new File(dir, name).createNewFile());
             }
-            assertEquals(3, BulkProjects.countInputFiles(dir));
+            assertEquals(3, BulkProjects.countInputFiles(dir, true));
+            // Bina marker (video off): sirf image — purani ginti
+            assertEquals(1, BulkProjects.countInputFiles(dir, false));
             // Outputs wali ginti image-only hi rehti hai
             assertEquals(1, BulkProjects.countFiles(dir));
         } finally {
@@ -186,6 +188,30 @@ public class BulkV166ProjectsTest {
             "counts.put(p.number, BulkProjects.inputCount(p.number))"));
         assertTrue(findSource(STAGE).contains(
             "BulkProjects.inputCount(p.number)"));
+    }
+
+
+    @Test
+    public void liveVideoMarkerRecognition() throws Exception {
+        // Marker wala design = video design; bina marker wala nahi
+        File dir = Files.createTempDirectory("v167marker").toFile();
+        try {
+            assertFalse(BulkProjects.hasLiveVideoMarker(dir));
+            assertTrue(new File(dir, BulkProjects.LIVE_VIDEO_MARKER)
+                .createNewFile());
+            assertTrue(BulkProjects.hasLiveVideoMarker(dir));
+            assertEquals(".live_video", BulkProjects.LIVE_VIDEO_MARKER);
+            assertFalse(BulkProjects.hasLiveVideoMarker(null));
+        } finally {
+            File[] kids = dir.listFiles();
+            if (kids != null) for (File k : kids) k.delete();
+            dir.delete();
+        }
+        // Scope guard source me: marker na ho to purani ginti
+        String src = findSource(
+            "app/src/main/java/com/termux/app/BulkProjects.java");
+        assertTrue(src.contains("if (!isLiveVideoDesign(n))"));
+        assertTrue(src.contains("return countFiles(wallpapersDir(n));"));
     }
 
     // ------------------------------------------------------------ v165 promotion

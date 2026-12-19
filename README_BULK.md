@@ -130,3 +130,13 @@ Build milne ke baad kisi asal phone par ye check kar lena:
 
 Pin ki hui versions `PINS.txt` file me hain (Termux ka base commit, Docker image).
 Packages ki mukammal list har build ke sath `dpkg-list.txt` artifact me ajati hai.
+
+## Live video designs (.live_video marker)
+
+Video (live wallpaper) design ke ZIP/folder me ek khaali marker file
+`.live_video` rakho (design folder ki root me, runner script ke sath).
+App marker dekh kar samajhti hai ke ye video design hai: sirf tab
+staging/shared folder ki videos input count me gini jati hain aur
+design Run/Select me video ke sath show hota hai. Bina marker walay
+design par video ka count/show par koi asar nahi. Purane live
+designs (21/28) ke folder me app marker khud bana deti hai.

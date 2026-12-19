@@ -138,6 +138,44 @@ public final class BulkProjects {
         return new File(projectDir(n), n + "_wallpapers");
     }
 
+    /**
+     * v167 live-video marker: design folder me ".live_video" file
+     * ho to woh video design hai — sirf usi par video input count/
+     * show logic chalti hai. Naye video designs ke ZIP me ye file
+     * shamil hogi, har dafa app update nahi chahiye. Bina marker
+     * walay design me video aa bhi jaye to count/show par koi
+     * asar nahi — baqi sab pehle jaisa exact.
+     */
+    public static final String LIVE_VIDEO_MARKER = ".live_video";
+
+    /** Marker pehchan (pure): is folder me .live_video hai? */
+    public static boolean hasLiveVideoMarker(File designDir) {
+        return designDir != null
+            && new File(designDir, LIVE_VIDEO_MARKER).isFile();
+    }
+
+    /**
+     * Design video wala hai? Engine folder ya shared folder me
+     * marker dekho. Purane live designs 21/28 ke liye migration:
+     * engine folder mojood ho to marker app khud bana deti hai
+     * (poster empty-wallpaper trick khatam) — ye sirf ek-dafa
+     * pehchan hai, asal logic marker par hai, number par nahi.
+     */
+    public static boolean isLiveVideoDesign(int n) {
+        if (n <= 0) return false;
+        if (hasLiveVideoMarker(projectDir(n))
+                || hasLiveVideoMarker(sharedProjectDir(n))) {
+            return true;
+        }
+        if ((n == 21 || n == 28) && projectDir(n).isDirectory()) {
+            try {
+                new File(projectDir(n), LIVE_VIDEO_MARKER).createNewFile();
+            } catch (Exception ignored) {}
+            return true;
+        }
+        return false;
+    }
+
     public static File mockupsDir(int n) {
         return new File(projectDir(n), n + "_Mockups");
     }
@@ -841,14 +879,16 @@ public final class BulkProjects {
         return count;
     }
 
-    /** Ek folder ke INPUTS (images + videos) ki ginti — v167. */
-    public static int countInputFiles(File dir) {
+    /** Ek folder ke INPUTS ki ginti — video sirf live design par. */
+    public static int countInputFiles(File dir, boolean includeVideo) {
         if (dir == null) return 0;
         File[] kids = dir.listFiles();
         if (kids == null) return 0;
         int count = 0;
         for (File k : kids) {
-            if (k.isFile() && isCountableInput(k.getName())) count++;
+            if (!k.isFile()) continue;
+            if (includeVideo ? isCountableInput(k.getName())
+                    : isCountableWallpaper(k.getName())) count++;
         }
         return count;
     }
@@ -863,7 +903,12 @@ public final class BulkProjects {
      */
     public static int inputCount(int n) {
         if (n <= 0) return 0;
-        int count = countInputFiles(wallpapersDir(n));
+        // Scope guard: marker na ho to bilkul purani ginti
+        // (sirf staging images) — video ka koi asar nahi
+        if (!isLiveVideoDesign(n)) {
+            return countFiles(wallpapersDir(n));
+        }
+        int count = countInputFiles(wallpapersDir(n), true);
         File shared = sharedProjectDir(n);
         if (!shared.isDirectory()) return count;
         java.util.Set<String> taken = new java.util.HashSet<>();
