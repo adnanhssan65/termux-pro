@@ -191,6 +191,15 @@ public class BulkGalleryActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         BulkTheme.applyWindow(this);
+        // v166 blink fix: buckets ka MediaStore scan async hai or
+        // pehle is doran koi content view hi nahi tha — khaali
+        // window theme ke windowBackground rang me flash hoti thi
+        // (system DayNight vs palette ka rang alag ho to kaala/
+        // safed blink). Themed khaali root pehle laga do; asal
+        // folder screen scan ke baad is ki jagah le leti hai.
+        View blank = new View(this);
+        blank.setBackgroundColor(BulkTheme.appBg(this));
+        setContentView(blank);
         // v132 redesign: Add Mode setting load (factory default Auto–Move)
         mAddChoice = BulkGalleryState.clampChoice(getSharedPreferences(
             PREFS_GALLERY, MODE_PRIVATE).getInt(KEY_ADD_CHOICE,
