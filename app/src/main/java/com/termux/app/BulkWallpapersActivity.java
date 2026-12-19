@@ -26,11 +26,22 @@ import com.termux.R;
  * v129: user ke phone par hub sirf pehli row dikha raha tha (baqi
  * options ghayab) — is liye ab har row EXPLICIT fixed height (56dp)
  * ke sath ScrollView ke andar banti hai; koi row measure me dab
- * nahi sakti, teeno hamesha nazar ati hain.
+ * nahi sakti.
+ *
+ * v166 final: "Add Wallpapers" row hamesha dikhti hai; Duplicate
+ * Check + Preview Added Images default "Show More Options" chhoti
+ * row ke peeche chhupe hain — tap par khulte hain, dobara tap par
+ * chhup jate hain (label Hide Options). Session state hai.
  */
 public class BulkWallpapersActivity extends Activity {
 
     private TextView mDupBadge;
+
+    // v166 final: Show More Options ki halat (session)
+    private static boolean sShowMoreOptions = false;
+    private LinearLayout mMoreBox;
+    private TextView mShowMoreLabel;
+    private ImageView mShowMoreChevron;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,24 +134,81 @@ public class BulkWallpapersActivity extends Activity {
         scroll.addView(body);
         root.addView(scroll);
 
+        // Add Wallpapers row hamesha visible
         body.addView(hubRow(R.drawable.ic_bulk_image,
             BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS), null,
             () -> startActivity(new Intent(this, BulkStageActivity.class))),
             rowLp(0));
 
+        // v166 final: baqi do options Show More Options ke peeche
+        body.addView(showMoreRow(), rowLp(12));
+
+        mMoreBox = new LinearLayout(this);
+        mMoreBox.setOrientation(LinearLayout.VERTICAL);
         mDupBadge = new TextView(this);
-        body.addView(hubRow(R.drawable.ic_bulk_copy,
+        mMoreBox.addView(hubRow(R.drawable.ic_bulk_copy,
             BulkStrings.t(this, BulkStrings.DUPLICATE_CHECK), mDupBadge,
             () -> startActivity(new Intent(this, BulkDuplicatesActivity.class))),
             rowLp(12));
-
-        body.addView(hubRow(R.drawable.ic_bulk_eye,
+        mMoreBox.addView(hubRow(R.drawable.ic_bulk_eye,
             BulkStrings.t(this, BulkStrings.PREVIEW_ADDED), null,
             () -> startActivity(new Intent(this, BulkPreviewActivity.class))),
             rowLp(12));
+        body.addView(mMoreBox);
+        applyShowMoreState();
 
         refreshDupBadge();
         return root;
+    }
+
+    /** v166 final: chhoti "Show More Options" row (icon + naam + chevron). */
+    private LinearLayout showMoreRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.secondaryBg(this));
+        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
+        ImageView icon = BulkTheme.icon(this, R.drawable.ic_bulk_menu,
+            BulkTheme.accent(this), 18);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        row.addView(icon);
+        mShowMoreLabel = new TextView(this);
+        mShowMoreLabel.setTextSize(13.5f);
+        mShowMoreLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mShowMoreLabel.setTextColor(BulkTheme.accent(this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        llp.leftMargin = BulkTheme.dp(this, 10);
+        mShowMoreLabel.setLayoutParams(llp);
+        row.addView(mShowMoreLabel);
+        mShowMoreChevron = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
+            BulkTheme.accent(this), 16);
+        mShowMoreChevron.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
+        row.addView(mShowMoreChevron);
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            sShowMoreOptions = !sShowMoreOptions;
+            applyShowMoreState();
+        });
+        return row;
+    }
+
+    /** Show More ki halat lagu karo: box visibility + label + chevron. */
+    private void applyShowMoreState() {
+        if (mMoreBox != null) {
+            mMoreBox.setVisibility(sShowMoreOptions ? View.VISIBLE : View.GONE);
+        }
+        if (mShowMoreLabel != null) {
+            mShowMoreLabel.setText(BulkStrings.t(this, sShowMoreOptions
+                ? BulkStrings.HIDE_OPTIONS
+                : BulkStrings.SHOW_MORE_OPTIONS));
+        }
+        if (mShowMoreChevron != null) {
+            mShowMoreChevron.setRotation(sShowMoreOptions ? -90f : 90f);
+        }
     }
 
     /** Hub row ki pakki height — 56dp, kabhi wrap-measure par nahi. */

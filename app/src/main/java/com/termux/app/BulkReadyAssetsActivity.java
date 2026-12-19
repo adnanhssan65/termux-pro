@@ -880,7 +880,7 @@ public class BulkReadyAssetsActivity extends Activity {
         tp.leftMargin = BulkTheme.dp(this, 11);
         texts.setLayoutParams(tp);
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextColor(BulkTheme.textMain(this));
         name.setTextSize(14);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -922,7 +922,7 @@ public class BulkReadyAssetsActivity extends Activity {
 
         // Wapas row
         TextView back = new TextView(this);
-        back.setText("‹  " + p.name);
+        back.setText("‹  " + p.displayName());
         back.setTextColor(BulkTheme.accent(this));
         back.setTextSize(13.5f);
         back.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

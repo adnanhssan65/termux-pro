@@ -180,11 +180,13 @@ public final class BulkPreviewSource {
     // ------------------------------------------------------------ search filter
 
     /**
-     * Project search ka filter (Add-flow Select Project + Projects
-     * screen, dono par yahi): query khaali ho to sab match. Warna
-     * query (chhoti, trim shuda) project ke NAAM me ya NUMBER ki
-     * string me mile to match — "10" Project 10 ko, "proj" sab ko,
-     * "project 1" naam se match karta hai.
+     * Design search ka filter (Add-flow Select Design + Designs /
+     * All Designs screen, sab par yahi): query khaali ho to sab
+     * match. Warna query (chhoti, trim shuda) design ke NAAM me ya
+     * NUMBER ki string me mile to match — "10" Design 10 ko,
+     * "design 1" naam se match karta hai. v166 final: purani aadat
+     * se "project"/"proj" likha jaye to bhi wahi design milta hai
+     * (naam Design hai, purana lafz alias hai).
      */
     public static boolean matchesQuery(String projectName, int projectNumber, String query) {
         if (query == null) return true;
@@ -192,6 +194,11 @@ public final class BulkPreviewSource {
         if (q.isEmpty()) return true;
         String name = projectName == null ? "" : projectName.toLowerCase(Locale.US);
         if (name.contains(q)) return true;
+        // Alias: Design <-> Project dono taraf
+        String qAlias = q.replace("project", "design").replace("proj", "desi");
+        if (!qAlias.equals(q) && name.contains(qAlias)) return true;
+        String nameAlias = name.replace("design", "project");
+        if (!nameAlias.equals(name) && nameAlias.contains(q)) return true;
         if (projectNumber > 0 && String.valueOf(projectNumber).contains(q)) return true;
         return false;
     }

@@ -134,7 +134,7 @@ public final class BulkProjectInstaller {
             }
             lastFixReport = fixReport;
             if (!staging.renameTo(target)) {
-                throw new Exception("Project folder asal jagah par nahi ja saka.");
+                throw new Exception("Design folder asal jagah par nahi ja saka.");
             }
         } catch (Exception e) {
             deleteRecursive(staging);

@@ -222,7 +222,7 @@ public final class BulkRunHelper {
      */
     private static void dispatchRun(final Activity a, final BulkProjects.ProjectInfo p,
                                     final String pipedCommand, final Runnable onLaunched) {
-        BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.name));
+        BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.displayName()));
         dispatchView(a, p, pipedCommand, onLaunched);
     }
 
@@ -510,7 +510,7 @@ public final class BulkRunHelper {
                                          final String pipedCommand,
                                          final Runnable onLaunched) {
         final Dialog dialog = new Dialog(a);
-        final ConsoleViews cv = buildConsolePanel(a, p.name, dialog,
+        final ConsoleViews cv = buildConsolePanel(a, p.displayName(), dialog,
             () -> dialog.dismiss(), () -> {});
         // v153 (owner-approved naya design): header ke neeche
         // wali brand line KHATAM — naam ab footer ki chhoti
@@ -1045,7 +1045,7 @@ public final class BulkRunHelper {
                                         final Runnable onLaunched,
                                         final BulkRunSettings.PromptProfile profile) {
         final Dialog dialog = new Dialog(a);
-        LinearLayout panel = BulkTheme.modalPanel(a, p.name, dialog);
+        LinearLayout panel = BulkTheme.modalPanel(a, p.displayName(), dialog);
         // v137: DEFAULT tag usi option par jo script ka asal default
         // hai (ADNAN: HD; SYSTEM: Normal)
         final boolean hdIsDefault = profile != BulkRunSettings.PromptProfile.SYSTEM;
@@ -1265,7 +1265,7 @@ public final class BulkRunHelper {
             Process proc = procRef[0];
             if (proc != null) killProcessTree(proc);
         };
-        final ConsoleViews cv = buildConsolePanel(a, p.name, dialog,
+        final ConsoleViews cv = buildConsolePanel(a, p.displayName(), dialog,
             () -> dialog.dismiss(), cancelRun);
         final LinearLayout panel = cv.panel;
 
@@ -1279,7 +1279,7 @@ public final class BulkRunHelper {
         });
 
         // v129: Home ke live-log card ke liye — run ki shuruaat darj karo
-        BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.name));
+        BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.displayName()));
 
         final BulkRunProgress progress = new BulkRunProgress();
         final StringBuilder tail = new StringBuilder();
@@ -1387,7 +1387,7 @@ public final class BulkRunHelper {
             final int kind = completionKind(cancelled[0], exit);
             String doneMsg = BulkStrings.format(a, kind == 0
                 ? BulkStrings.LOG_RUN_CANCEL
-                : (kind == 1 ? BulkStrings.LOG_RUN_DONE : BulkStrings.LOG_RUN_FAIL), p.name);
+                : (kind == 1 ? BulkStrings.LOG_RUN_DONE : BulkStrings.LOG_RUN_FAIL), p.displayName());
             if (progress.hasProgress()) {
                 doneMsg += " — " + progress.done() + "/" + progress.total()
                     + " • " + totalText;
@@ -1441,7 +1441,7 @@ public final class BulkRunHelper {
                                          BulkRunProgress progress, long startMs) {
         if (!progress.hasProgress()) return;
         long elapsed = android.os.SystemClock.elapsedRealtime() - startMs;
-        BulkLog.setStatus(p.name + " — " + progress.done() + "/" + progress.total()
+        BulkLog.setStatus(p.displayName() + " — " + progress.done() + "/" + progress.total()
             + " • " + BulkRunProgress.formatElapsed(elapsed));
     }
 

@@ -70,7 +70,7 @@ public class BulkProjectsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTitle("Projects");
+        setTitle(BulkStrings.t(this, BulkStrings.PROJECTS));
         buildShell();
     }
 
@@ -290,7 +290,7 @@ public class BulkProjectsActivity extends Activity {
         java.util.List<BulkProjects.ProjectInfo> shown = new java.util.ArrayList<>();
         for (BulkProjects.ProjectInfo p : ordered) {
             if (!visible.contains(p.number)) continue;
-            if (BulkPreviewSource.matchesQuery(p.name, p.number, sQuery)) shown.add(p);
+            if (BulkPreviewSource.matchesQuery(p.displayName(), p.number, sQuery)) shown.add(p);
         }
         if (shown.isEmpty()) {
             if (searching) {
@@ -333,10 +333,13 @@ public class BulkProjectsActivity extends Activity {
      * rehta hai.
      */
     private LinearLayout showAllRow(int hiddenEmptyCount) {
+        // v166 final (preview): list icon + accent label +
+        // "N empty designs hidden" subtitle + chevron (band
+        // halat me neeche, khuli halat me upar)
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(BulkTheme.pillBg(this));
+        row.setBackground(BulkTheme.secondaryBg(this));
         row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
             BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -344,31 +347,40 @@ public class BulkProjectsActivity extends Activity {
             ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, BulkTheme.dp(this, 2), 0, BulkTheme.dp(this, 12));
         row.setLayoutParams(lp);
-        ImageView eye = BulkTheme.icon(this, R.drawable.ic_bulk_eye,
+        ImageView listIcon = BulkTheme.icon(this, R.drawable.ic_bulk_menu,
             BulkTheme.accent(this), 18);
-        eye.setLayoutParams(new LinearLayout.LayoutParams(
+        listIcon.setLayoutParams(new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
-        row.addView(eye);
+        row.addView(listIcon);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(this);
         label.setText(BulkStrings.t(this, sShowAllEmpty
             ? BulkStrings.HIDE_EMPTY_PROJECTS
             : BulkStrings.SHOW_ALL_PROJECTS));
-        label.setTextSize(13);
+        label.setTextSize(13.5f);
         label.setTypeface(Typeface.DEFAULT_BOLD);
-        label.setTextColor(BulkTheme.textMain(this));
+        label.setTextColor(BulkTheme.accent(this));
+        texts.addView(label);
+        if (!sShowAllEmpty && hiddenEmptyCount > 0) {
+            TextView sub = new TextView(this);
+            sub.setText(BulkStrings.format(this,
+                BulkStrings.EMPTY_DESIGNS_HIDDEN_FMT, hiddenEmptyCount));
+            sub.setTextSize(11);
+            sub.setTextColor(BulkTheme.textMuted(this));
+            texts.addView(sub);
+        }
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         llp.leftMargin = BulkTheme.dp(this, 10);
-        label.setLayoutParams(llp);
-        row.addView(label);
-        if (!sShowAllEmpty && hiddenEmptyCount > 0) {
-            TextView count = new TextView(this);
-            count.setText(String.valueOf(hiddenEmptyCount));
-            count.setTextSize(12);
-            count.setTypeface(Typeface.DEFAULT_BOLD);
-            count.setTextColor(BulkTheme.textMuted(this));
-            row.addView(count);
-        }
+        texts.setLayoutParams(llp);
+        row.addView(texts);
+        ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
+            BulkTheme.accent(this), 16);
+        chev.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
+        chev.setRotation(sShowAllEmpty ? -90f : 90f);
+        row.addView(chev);
         row.setClickable(true);
         row.setOnClickListener(v -> {
             sShowAllEmpty = !sShowAllEmpty;
@@ -438,7 +450,7 @@ public class BulkProjectsActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextSize(14);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setTextColor(BulkTheme.textMain(this));
@@ -542,7 +554,7 @@ public class BulkProjectsActivity extends Activity {
         if (p == null || p.number <= 0) return;
         final Dialog dialog = new Dialog(this);
         LinearLayout panel = BulkTheme.modalPanel(this,
-            p.name + " — " + BulkStrings.t(this, BulkStrings.BATCH_NAME), dialog);
+            p.displayName() + " — " + BulkStrings.t(this, BulkStrings.BATCH_NAME), dialog);
 
         LinearLayout fieldRow = new LinearLayout(this);
         fieldRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -723,7 +735,7 @@ public class BulkProjectsActivity extends Activity {
 
         final Dialog dialog = new Dialog(this);
         LinearLayout panel = BulkTheme.modalPanel(this,
-            p.name + " — " + BulkStrings.t(this, BulkStrings.DELETE), dialog);
+            p.displayName() + " — " + BulkStrings.t(this, BulkStrings.DELETE), dialog);
 
         final LinearLayout group = new LinearLayout(this);
         group.setOrientation(LinearLayout.VERTICAL);
@@ -837,7 +849,7 @@ public class BulkProjectsActivity extends Activity {
         try {
             startActivity(new Intent(this, BulkAddProjectActivity.class));
         } catch (Exception e) {
-            Toast.makeText(this, "Project add wali screen nahi khul saki.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Design add wali screen nahi khul saki.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1038,7 +1050,7 @@ public class BulkProjectsActivity extends Activity {
         if (!last) lp.rightMargin = BulkTheme.dp(this, 8);
         box.setLayoutParams(lp);
         TextView name = new TextView(this);
-        name.setText("Project " + number);
+        name.setText("Design " + number);
         name.setTextSize(nameSp);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         // Dark card har theme me dark hai — naam hamesha safed
@@ -1157,7 +1169,7 @@ public class BulkProjectsActivity extends Activity {
                     if (checked.contains(p.number)) {
                         sel.add(p);
                         if (names.length() > 0) names.append(", ");
-                        names.append(p.name);
+                        names.append(p.displayName());
                     }
                 }
                 BulkTheme.showConfirm(this,
@@ -1170,7 +1182,7 @@ public class BulkProjectsActivity extends Activity {
                         for (BulkProjects.ProjectInfo p : sel) {
                             try {
                                 BulkProjectInstaller.removeProjectToBin(
-                                    this, p.number, p.name);
+                                    this, p.number, p.displayName());
                                 moved++;
                             } catch (Exception e) {
                                 Logger.logError(LOG_TAG, "Bin move fail Project "
@@ -1243,7 +1255,7 @@ public class BulkProjectsActivity extends Activity {
         cb.setOnCheckedChangeListener((button, on) -> onChange.onChange(on));
         row.addView(cb);
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextColor(BulkTheme.textMain(this));
         name.setTextSize(13.5f);
         name.setTypeface(Typeface.DEFAULT_BOLD);

@@ -839,7 +839,7 @@ public class BulkStageActivity extends Activity {
             }
         }
         if (mProjectRowName != null) {
-            mProjectRowName.setText(has ? sel.name
+            mProjectRowName.setText(has ? sel.displayName()
                 : BulkStrings.t(this, BulkStrings.CHOOSE_PROJECT));
             mProjectRowName.setTextColor(has
                 ? BulkTheme.textMain(this) : BulkTheme.textMuted(this));
@@ -995,7 +995,7 @@ public class BulkStageActivity extends Activity {
         boolean first = true;
         for (BulkProjects.ProjectInfo p : mProjects) {
             if (p.number <= 0) continue;
-            if (!BulkPreviewSource.matchesQuery(p.name, p.number, mPickerQuery)) continue;
+            if (!BulkPreviewSource.matchesQuery(p.displayName(), p.number, mPickerQuery)) continue;
             any = true;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1035,7 +1035,7 @@ public class BulkStageActivity extends Activity {
         tp.leftMargin = BulkTheme.dp(this, 11);
         texts.setLayoutParams(tp);
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextColor(BulkTheme.textMain(this));
         name.setTextSize(14);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -1865,7 +1865,7 @@ public class BulkStageActivity extends Activity {
                     return;
                 }
                 String msg = BulkStrings.format(BulkStageActivity.this,
-                        BulkStrings.ADDED_TOAST, result.copied, sel.name)
+                        BulkStrings.ADDED_TOAST, result.copied, sel.displayName())
                     + (result.failed > 0 ? BulkStrings.format(BulkStageActivity.this,
                         BulkStrings.FAIL_SUFFIX, result.failed) : "");
                 BulkTheme.showToast(BulkStageActivity.this, msg);

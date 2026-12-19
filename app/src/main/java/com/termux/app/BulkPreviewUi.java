@@ -383,7 +383,7 @@ public final class BulkPreviewUi {
     public static void showPopup(final Activity a, final BulkProjects.ProjectInfo p,
                                  boolean withSelect, final Runnable onSelect) {
         final Dialog dialog = new Dialog(a);
-        LinearLayout panel = BulkTheme.modalPanel(a, p.name, dialog);
+        LinearLayout panel = BulkTheme.modalPanel(a, p.displayName(), dialog);
 
         TextView sub = new TextView(a);
         sub.setText(BulkStrings.t(a, BulkStrings.FRAME_PREVIEW));

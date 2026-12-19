@@ -217,6 +217,6 @@ public class BulkV166VideoTest {
         assertTrue(s.contains("put(ALL_VIDEOS, \"All Videos\""));
         assertTrue(s.contains("put(ADD_VIDEOS, \"Add Videos\""));
         assertTrue(s.contains("\"Tip: Swipe/drag across videos to select\""));
-        assertTrue(s.contains("\"Project %d ke liye live video chunein\""));
+        assertTrue(s.contains("\"Design %d ke liye live video chunein\""));
     }
 }

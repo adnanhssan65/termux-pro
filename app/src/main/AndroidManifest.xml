@@ -394,13 +394,20 @@
         <activity
             android:name=".app.BulkAddProjectActivity"
             android:exported="false"
-            android:label="Naya Project Add Karo" />
+            android:label="Naya Design Add Karo" />
 
-        <!-- v125: Projects screen (design ki alag screen) -->
+        <!-- v125: Designs screen (v166 final: naam Design;
+             Home par yehi screen "Delete" row se khulti hai) -->
         <activity
             android:name=".app.BulkProjectsActivity"
             android:exported="false"
-            android:label="Projects" />
+            android:label="Designs" />
+
+        <!-- v166 final: All Designs gallery grid -->
+        <activity
+            android:name=".app.BulkAllDesignsActivity"
+            android:exported="false"
+            android:label="All Designs" />
 
         <!-- v125: Duplicates screen (staging duplicates holding) -->
         <activity

@@ -177,7 +177,7 @@ public class BulkOutputFolderActivity extends Activity {
         box.addView(wrap);
 
         List<String> labels = new ArrayList<>();
-        for (BulkProjects.ProjectInfo p : mProjects) labels.add(p.name);
+        for (BulkProjects.ProjectInfo p : mProjects) labels.add(p.displayName());
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, 0, labels) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {

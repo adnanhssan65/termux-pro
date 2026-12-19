@@ -465,7 +465,7 @@ public class BulkAddProjectActivity extends Activity {
                     }
                     showState(2);
                 } else {
-                    showError(fError != null ? fError : "Project add nahi ho saka.");
+                    showError(fError != null ? fError : "Design add nahi ho saka.");
                 }
             });
         }).start();

@@ -868,10 +868,13 @@ public class BulkDashboardActivity extends Activity {
         wave.setLayoutParams(waveLp);
         column.addView(wave);
 
-        // Pill rows (v129 tartib): Add Wallpapers / Run / Projects /
-        // Preview Ready Assets / Terminal (Terminal hamesha LAST)
+        // Pill rows (v166 final tartib): Add Wallpapers / Run /
+        // Delete / Preview Ready Assets / Terminal (Terminal
+        // hamesha LAST). Delete row purani Projects row hi hai —
+        // sirf label/icon badla, kaam wahi Designs list. All
+        // Designs Home par NAHI hai — sidebar drawer me hai.
         // v135: tartib + show/hide Control Panel ki Home Rows setting
-        // se — default bilkul v129 wali hi tartib hai.
+        // se — default yahi tartib hai.
         LinearLayout pills = new LinearLayout(this);
         pills.setOrientation(LinearLayout.VERTICAL);
         pills.setPadding(BulkTheme.dp(this, 20), BulkTheme.dp(this, 6), BulkTheme.dp(this, 20), 0);
@@ -886,8 +889,12 @@ public class BulkDashboardActivity extends Activity {
                         v -> showQuickRun());
                     break;
                 case BulkPanelSettings.ROW_PROJECTS:
-                    p = pill(R.drawable.ic_bulk_folder, BulkStrings.t(this, BulkStrings.PROJECTS),
-                        v -> openScreen(BulkProjectsActivity.class, "Projects screen nahi khul saki."));
+                    // v166 final: label "Delete" + red trash icon
+                    // (preview) — option wahi, Designs list khulti hai
+                    p = pill(R.drawable.ic_bulk_trash,
+                        BulkStrings.t(this, BulkStrings.HOME_DELETE), null,
+                        BulkTheme.danger(this),
+                        v -> openScreen(BulkProjectsActivity.class, "Designs screen nahi khul saki."));
                     break;
                 case BulkPanelSettings.ROW_PREVIEW:
                     p = pill(R.drawable.ic_bulk_eye, BulkStrings.t(this, BulkStrings.PREVIEW_READY),
@@ -1013,7 +1020,19 @@ public class BulkDashboardActivity extends Activity {
     }
 
     private LinearLayout pill(int iconRes, String label, View.OnClickListener click) {
-        int height = BulkTheme.dp(this, 52);
+        return pill(iconRes, label, null, 0, click);
+    }
+
+    /**
+     * v166 final pill variant: subtitle ho to label ke neeche
+     * chhoti line or row thodi unchi; accentColor != 0 ho to
+     * icon + chevron circle usi rang me (Delete row ka red,
+     * preview jaisa).
+     */
+    private LinearLayout pill(int iconRes, String label, String subtitle,
+                              int accentColor, View.OnClickListener click) {
+        int tint = accentColor != 0 ? accentColor : BulkTheme.accent(this);
+        int height = BulkTheme.dp(this, subtitle != null ? 60 : 52);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1027,7 +1046,7 @@ public class BulkDashboardActivity extends Activity {
         iconBox.setGravity(Gravity.CENTER);
         iconBox.setBackground(BulkTheme.iconBoxBg(this));
         iconBox.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 34), BulkTheme.dp(this, 34)));
-        android.widget.ImageView iv = BulkTheme.icon(this, iconRes, BulkTheme.accent(this), 18);
+        android.widget.ImageView iv = BulkTheme.icon(this, iconRes, tint, 18);
         iv.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
         iconBox.addView(iv);
         row.addView(iconBox);
@@ -1039,19 +1058,38 @@ public class BulkDashboardActivity extends Activity {
         divider.setLayoutParams(divLp);
         row.addView(divider);
 
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
         TextView text = new TextView(this);
         text.setText(label);
         text.setTextSize(14.5f);
         text.setTypeface(medium());
         text.setTextColor(BulkTheme.textMain(this));
         text.setSingleLine(true);
-        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        texts.addView(text);
+        if (subtitle != null) {
+            TextView sub = new TextView(this);
+            sub.setText(subtitle);
+            sub.setTextSize(10.5f);
+            sub.setTextColor(BulkTheme.textMuted(this));
+            sub.setSingleLine(true);
+            texts.addView(sub);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout arrow = new LinearLayout(this);
         arrow.setGravity(Gravity.CENTER);
-        arrow.setBackground(BulkTheme.arrowCircleBg(this));
+        if (accentColor != 0) {
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(BulkTheme.glassBg(this));
+            circle.setStroke(BulkTheme.dp(this, 1.2f), accentColor);
+            arrow.setBackground(circle);
+        } else {
+            arrow.setBackground(BulkTheme.arrowCircleBg(this));
+        }
         arrow.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 26), BulkTheme.dp(this, 26)));
-        android.widget.ImageView av = BulkTheme.icon(this, R.drawable.ic_bulk_chevron, BulkTheme.accent(this), 14);
+        android.widget.ImageView av = BulkTheme.icon(this, R.drawable.ic_bulk_chevron, tint, 14);
         av.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
         arrow.addView(av);
         row.addView(arrow);
@@ -1142,19 +1180,16 @@ public class BulkDashboardActivity extends Activity {
         hLine.setLayoutParams(hlLp);
         drawer.addView(hLine);
 
-        // Nav rows (design ki tartib)
-        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.HOME), true, v -> closeDrawer()));
-        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS), false, v -> {
+        // Nav rows (v166 final): Home / Add Wallpapers /
+        // Projects sidebar se khatam — All Designs sab se
+        // upar hai, baqi tartib purani wali hi hai.
+        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.ALL_DESIGNS), false, v -> {
             closeDrawer();
-            openScreen(BulkWallpapersActivity.class, "Wallpapers wali screen nahi khul saki.");
-        }));
-        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.PROJECTS), false, v -> {
-            closeDrawer();
-            openScreen(BulkProjectsActivity.class, "Projects screen nahi khul saki.");
+            openScreen(BulkAllDesignsActivity.class, "All Designs screen nahi khul saki.");
         }));
         drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.NEW_PROJECT_ZIP), false, v -> {
             closeDrawer();
-            openScreen(BulkAddProjectActivity.class, "Project add wali screen nahi khul saki.");
+            openScreen(BulkAddProjectActivity.class, "Design add wali screen nahi khul saki.");
         }));
 
         drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.PREVIEW_READY), false, v -> {
@@ -1404,7 +1439,7 @@ public class BulkDashboardActivity extends Activity {
             String q = search.getText() == null ? "" : search.getText().toString().trim().toLowerCase();
             int shown = 0;
             for (final BulkProjects.ProjectInfo p : runnable) {
-                if (!q.isEmpty() && !p.name.toLowerCase().contains(q)) continue;
+                if (!BulkPreviewSource.matchesQuery(p.displayName(), p.number, q)) continue;
                 shown++;
                 listBox.addView(quickRunRow(p, counts.get(p.number), () -> {
                     dialog.dismiss();
@@ -1540,7 +1575,7 @@ public class BulkDashboardActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextSize(13.5f);
         name.setTypeface(medium());
         name.setTextColor(BulkTheme.textMain(this));
@@ -1575,7 +1610,7 @@ public class BulkDashboardActivity extends Activity {
         row.setLayoutParams(lp);
 
         TextView name = new TextView(this);
-        name.setText(p.name);
+        name.setText(p.displayName());
         name.setTextColor(BulkTheme.textMain(this));
         name.setTextSize(13.5f);
         name.setTypeface(medium());

@@ -59,20 +59,21 @@ public final class BulkRecycleBin {
         return new File(binRoot(), "project_" + n + ".meta");
     }
 
-    /** Meta file me display naam likho (khaali ho to "Project N"). */
+    /** Meta file me display naam likho (khaali ho to "Design N"). */
     public static void writeMeta(int n, String displayName) {
         try {
             //noinspection ResultOfMethodCallIgnored
             binRoot().mkdirs();
             String name = displayName != null && !displayName.trim().isEmpty()
-                ? displayName.trim() : "Project " + n;
+                ? displayName.trim() : "Design " + n;
             try (FileOutputStream out = new FileOutputStream(metaFile(n))) {
                 out.write(name.getBytes(StandardCharsets.UTF_8));
             }
         } catch (Exception ignored) {}
     }
 
-    /** Entry ka display naam (meta se; na mile to "Project N"). */
+    /** Entry ka display naam (meta se; na mile to "Design N").
+     *  v166 final: purani meta me "Project N" ho to bhi Design. */
     public static String displayName(int n) {
         try {
             File f = metaFile(n);
@@ -84,11 +85,11 @@ public final class BulkRecycleBin {
                 }
                 if (read > 0) {
                     String s = new String(buf, 0, read, StandardCharsets.UTF_8).trim();
-                    if (!s.isEmpty()) return s;
+                    if (!s.isEmpty()) return BulkProjects.displayName(s, n);
                 }
             }
         } catch (Exception ignored) {}
-        return "Project " + n;
+        return "Design " + n;
     }
 
     /** Bin me mojood project numbers, chhote se bare. */

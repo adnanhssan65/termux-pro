@@ -828,7 +828,8 @@ public class BulkControlPanelActivity extends Activity {
     private String homeRowLabel(String id) {
         switch (id) {
             case BulkPanelSettings.ROW_RUN: return S(BulkStrings.NAV_RUN);
-            case BulkPanelSettings.ROW_PROJECTS: return S(BulkStrings.PROJECTS);
+            // v166 final: Home par ye row "Delete" hai — yahan bhi wahi
+            case BulkPanelSettings.ROW_PROJECTS: return S(BulkStrings.HOME_DELETE);
             case BulkPanelSettings.ROW_PREVIEW: return S(BulkStrings.PREVIEW_READY);
             case BulkPanelSettings.ROW_TERMINAL: return S(BulkStrings.TERMINAL);
             case BulkPanelSettings.ROW_ADD:

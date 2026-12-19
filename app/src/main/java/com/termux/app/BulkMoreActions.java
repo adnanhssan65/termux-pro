@@ -100,7 +100,7 @@ public class BulkMoreActions {
             return;
         }
         String[] names = new String[projects.size()];
-        for (int i = 0; i < projects.size(); i++) names[i] = projects.get(i).name;
+        for (int i = 0; i < projects.size(); i++) names[i] = projects.get(i).displayName();
         BulkTheme.showChoice(a, BulkStrings.t(a, BulkStrings.EXPORT_PROJECT), names,
             idx -> exportProject(a, projects.get(idx)));
     }
@@ -113,7 +113,7 @@ public class BulkMoreActions {
         LinearLayout panel = BulkTheme.modalPanel(a,
             BulkStrings.t(a, BulkStrings.EXPORT_PROJECT), dialog);
         TextView label = new TextView(a);
-        label.setText(BulkStrings.t(a, BulkStrings.EXPORTING) + "  " + p.name);
+        label.setText(BulkStrings.t(a, BulkStrings.EXPORTING) + "  " + p.displayName());
         label.setTextColor(BulkTheme.textSub(a));
         label.setTextSize(12.5f);
         panel.addView(label);
@@ -132,7 +132,7 @@ public class BulkMoreActions {
                 pct -> a.runOnUiThread(() -> BulkTheme.setProgress(track, pct)));
             a.runOnUiThread(() -> {
                 try { dialog.dismiss(); } catch (Exception ignored) {}
-                BulkLog.add((ok ? "✔ Export: " : "✖ Export fail: ") + p.name);
+                BulkLog.add((ok ? "✔ Export: " : "✖ Export fail: ") + p.displayName());
                 if (ok) showExportDone(a, dst);
                 else BulkTheme.showToast(a, "Export fail ho gaya.");
             });

@@ -50,7 +50,7 @@ public final class BulkLogStyle {
     private static final Pattern TIME_TAIL =
         Pattern.compile("^ • (.+)$");
     private static final Pattern PROGRESS =
-        Pattern.compile("^(Project .+?) — (\\d+)/(\\d+) • (.+)$");
+        Pattern.compile("^((?:Project|Design) .+?) — (\\d+)/(\\d+) • (.+)$");
     private static final Pattern MOVED =
         Pattern.compile("^(\\d+) original\\(s\\) deleted from gallery \\(moved\\)$");
 

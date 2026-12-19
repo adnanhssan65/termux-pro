@@ -49,7 +49,7 @@ public final class BulkProjects {
     /** Ek project ki mukammal maloomat jo dashboard / chooser me chahiye. */
     public static final class ProjectInfo {
         public final int number;          // -1 = number maloom nahi
-        public final String name;         // dikhai dene wala naam, masalan "Project 8"
+        public final String name;         // andar ka naam (conf wala), masalan "Project 8"
         public final String workCmd;      // null = chalane ki command nahi ban saki
         public final String batchCmd;
         public final String deleteCmd;
@@ -68,9 +68,29 @@ public final class BulkProjects {
         public File dir() {
             return number > 0 ? projectDir(number) : null;
         }
+
+        /** Dikhai dene wala naam — v166 final: "Design 8". */
+        public String displayName() {
+            return BulkProjects.displayName(name, number);
+        }
     }
 
     // ------------------------------------------------------------ numbers / names
+
+    /**
+     * v166 final (pure): dikhai dene wala naam — Project ki jagah
+     * Design. Andar ka naam (projects.conf, folder, prefs) bilkul
+     * waisa hi rehta hai; sirf UI par "Project 8" ki jagah
+     * "Design 8" dikhta hai. Custom naam me bhi Project/Design
+     * wala lafz badal jata hai; khaali naam par number se banta hai.
+     */
+    public static String displayName(String name, int number) {
+        String s = name == null ? "" : name.trim();
+        if (s.isEmpty()) return number > 0 ? "Design " + number : "";
+        s = s.replaceAll("(?i)\\bprojects\\b", "Designs");
+        s = s.replaceAll("(?i)\\bproject\\b", "Design");
+        return s;
+    }
 
     public static String projectDirName(int n) {
         return "mockup_project_" + n;

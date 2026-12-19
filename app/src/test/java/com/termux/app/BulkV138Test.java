@@ -220,7 +220,7 @@ public class BulkV138Test {
                 BulkStrings.REMOVE_FAILED}) {
             assertTrue("dono zubanein lazmi: " + key, BulkStrings.hasBothLanguages(key));
         }
-        assertEquals("Remove Project", BulkStrings.get(BulkStrings.REMOVE_PROJECT, false));
-        assertEquals("Project Remove Karo", BulkStrings.get(BulkStrings.REMOVE_PROJECT, true));
+        assertEquals("Remove Design", BulkStrings.get(BulkStrings.REMOVE_PROJECT, false));
+        assertEquals("Design Remove Karo", BulkStrings.get(BulkStrings.REMOVE_PROJECT, true));
     }
 }

@@ -22,8 +22,8 @@ import java.util.List;
  *     strip bhi NAHI — list seedhi shuru hoti hai.
  *  2. Empty (0/0/0) projects Projects list me default
  *     chhupe rehte hain; neeche chhoti row (icon + naam)
- *     "Show All Projects" inhe dikhati hai, phir wahi row
- *     "Hide Empty Projects" ban jati hai (session toggle).
+ *     "Show All Designs" inhe dikhati hai, phir wahi row
+ *     "Hide Empty Designs" ban jati hai (session toggle).
  *     Search bhi isi hide/show halat ka paband hai.
  *  3. Baqi sab v165 jaisa: rows (thumb/naam/counts/
  *     chevron), Batch/Delete expand, search, theme icon,
@@ -35,6 +35,21 @@ import java.util.List;
  *  5. BulkFavorites.java delete ho chuka hai; sirf
  *     BulkEmptyProjects empty-hide helper bacha hai — koi
  *     star/favorite prefs ya logic kahin nahi.
+ *  6. FINAL scope: Home par Projects row ka label "Delete"
+ *     (red trash, kaam wahi Designs list); home rows exactly
+ *     Add Wallpapers / Run / Delete / Preview Ready Assets /
+ *     Terminal. "All Designs" Home par NAHI — sidebar drawer
+ *     me sab se upar hai (sidebar se Home / Add Wallpapers /
+ *     Projects khatam; baqi: New Design (ZIP), Preview Ready
+ *     Assets, Terminal, Permissions, Control Panel, More
+ *     Settings, Check for Updates, About, Contact Admin).
+ *     All Designs gallery grid screen kholti hai (search + thumbnail
+ *     cards + "N mockups", tap = preview popup; 0-mockup
+ *     designs bhi dikhte hain — preview me hain, empty-hide
+ *     yahan nahi). Har visible jagah Project -> Design
+ *     ("Design 1", "Designs", "+ Design", "Show All
+ *     Designs", "Hide Empty Designs"); andar ke naam
+ *     (class/folder/prefs/conf) bilkul waisay hi.
  */
 public class BulkV166ProjectsTest {
 
@@ -183,7 +198,8 @@ public class BulkV166ProjectsTest {
         assertTrue(src.contains("showAllRow(hiddenEmpty)"));
         assertTrue(src.contains("BulkStrings.SHOW_ALL_PROJECTS"));
         assertTrue(src.contains("BulkStrings.HIDE_EMPTY_PROJECTS"));
-        assertTrue(src.contains("R.drawable.ic_bulk_eye"));
+        assertTrue(src.contains("R.drawable.ic_bulk_menu"));
+        assertTrue(src.contains("BulkStrings.EMPTY_DESIGNS_HIDDEN_FMT"));
         // Session toggle (persist nahi)
         assertTrue(src.contains("private static boolean sShowAllEmpty = false"));
         assertTrue(src.contains("sShowAllEmpty = !sShowAllEmpty"));
@@ -269,12 +285,200 @@ public class BulkV166ProjectsTest {
         String src = findSource(STRINGS);
         assertTrue(src.contains("SHOW_ALL_PROJECTS = \"show_all_projects\""));
         assertTrue(src.contains("HIDE_EMPTY_PROJECTS = \"hide_empty_projects\""));
-        assertTrue(src.contains("put(SHOW_ALL_PROJECTS, \"Show All Projects\""));
-        assertTrue(src.contains("put(HIDE_EMPTY_PROJECTS, \"Hide Empty Projects\""));
+        assertTrue(src.contains("put(SHOW_ALL_PROJECTS, \"Show All Designs\""));
+        assertTrue(src.contains("put(HIDE_EMPTY_PROJECTS, \"Hide Empty Designs\""));
         assertFalse(src.contains("FAVORITES_HEADER"));
         assertFalse(src.contains("ALL_PROJECTS_HEADER"));
         assertFalse(src.contains("LAST_SELECTED_PROJECT"));
         assertFalse(src.contains("FAVORITES — HAMESHA UPAR"));
         assertFalse(src.contains("DRAG KARKE SORT KAREIN"));
+    }
+
+    // ------------------------------------------------------------ v166 final: rename
+
+    @Test
+    public void displayNameRenamesProjectToDesign() {
+        assertEquals("Design 8", BulkProjects.displayName("Project 8", 8));
+        assertEquals("Design 26", BulkProjects.displayName("Project 26", 26));
+        assertEquals("Design 3", BulkProjects.displayName("", 3));
+        assertEquals("Design 3", BulkProjects.displayName(null, 3));
+        assertEquals("My Design", BulkProjects.displayName("My Project", 5));
+        assertEquals("Designs", BulkProjects.displayName("Projects", -1));
+        // Andar ke naam waisay hi — folder/conf kabhi nahi badalte
+        assertEquals("mockup_project_8", BulkProjects.projectDirName(8));
+        assertEquals("Project 8 | w8 | b8 | d8", BulkProjects.confLine(8));
+    }
+
+    @Test
+    public void designRenameStringsBothLanguages() {
+        assertEquals("Designs", BulkStrings.get(BulkStrings.PROJECTS, false));
+        assertEquals("Designs", BulkStrings.get(BulkStrings.PROJECTS, true));
+        assertEquals("Design", BulkStrings.get(BulkStrings.PROJECT_BTN, false));
+        assertEquals("Design %d", BulkStrings.get(BulkStrings.PROJECT_N, false));
+        assertEquals("Show All Designs",
+            BulkStrings.get(BulkStrings.SHOW_ALL_PROJECTS, false));
+        assertEquals("Hide Empty Designs",
+            BulkStrings.get(BulkStrings.HIDE_EMPTY_PROJECTS, false));
+        assertEquals("Tap a design for Run, Batch & Delete",
+            BulkStrings.get(BulkStrings.PROJECTS_SUBTITLE, false));
+        assertEquals("Design search karein...",
+            BulkStrings.get(BulkStrings.SEARCH_PROJECT, true));
+        assertEquals("Select Design",
+            BulkStrings.get(BulkStrings.SELECT_PROJECT, false));
+        // Kisi bhi visible string me Project nahi bacha — sirf
+        // asal folder path/naam (TermuxMod/Project N,
+        // mockup_project_<N>) jahan lafz sach hai
+        for (String key : BulkStrings.keys()) {
+            for (boolean urdu : new boolean[]{false, true}) {
+                String v = BulkStrings.get(key, urdu)
+                    .replace("TermuxMod/Project", "")
+                    .replace("mockup_project_", "");
+                assertFalse(key + " (" + (urdu ? "ur" : "en") + "): " + v,
+                    v.contains("Project") || v.contains("project"));
+            }
+        }
+    }
+
+    @Test
+    public void searchAliasDesignAndProject() {
+        assertTrue(BulkPreviewSource.matchesQuery("Design 7", 7, "design 7"));
+        assertTrue(BulkPreviewSource.matchesQuery("Design 7", 7, "project 7"));
+        assertTrue(BulkPreviewSource.matchesQuery("Design 7", 7, "proj"));
+        assertTrue(BulkPreviewSource.matchesQuery("Design 10", 10, "10"));
+        assertFalse(BulkPreviewSource.matchesQuery("Design 7", 7, "xyz"));
+    }
+
+    @Test
+    public void logStyleParsesDesignAndOldProjectLines() {
+        BulkLogStyle.Parsed now =
+            BulkLogStyle.parse("Design 13 — 37/100 \u2022 02:15");
+        assertEquals(BulkLogStyle.Kind.RUN_PROGRESS, now.kind);
+        assertEquals("Design 13", now.project);
+        // Purani stored lines bhi styled rehti hain
+        BulkLogStyle.Parsed old =
+            BulkLogStyle.parse("Project 13 — 37/100 \u2022 02:15");
+        assertEquals(BulkLogStyle.Kind.RUN_PROGRESS, old.kind);
+    }
+
+    // ------------------------------------------------------------ v166 final: Home rows
+
+    @Test
+    public void homeDeleteRowAndSidebarAllDesigns() throws Exception {
+        String dash = findSource(DASH);
+        // Home Delete row: red trash + HOME_DELETE label, kaam
+        // wahi Designs list (BulkProjectsActivity)
+        int del = dash.indexOf("case BulkPanelSettings.ROW_PROJECTS:");
+        int prev = dash.indexOf("case BulkPanelSettings.ROW_PREVIEW:");
+        assertTrue(del >= 0 && prev > del);
+        String delRow = dash.substring(del, prev);
+        assertTrue(delRow.contains("R.drawable.ic_bulk_trash"));
+        assertTrue(delRow.contains("BulkStrings.HOME_DELETE"));
+        assertTrue(delRow.contains("BulkTheme.danger(this)"));
+        assertTrue(delRow.contains("BulkProjectsActivity.class"));
+        assertEquals("Delete", BulkStrings.get(BulkStrings.HOME_DELETE, false));
+        // Home rows exactly 5 — All Designs Home par NAHI
+        assertEquals(java.util.Arrays.asList(
+                "add", "run", "projects", "preview", "terminal"),
+            BulkPanelSettings.parseOrder(null));
+        assertFalse(dash.contains("ROW_ALL_DESIGNS"));
+        String panel = findSource(
+            "app/src/main/java/com/termux/app/BulkPanelSettings.java");
+        assertFalse(panel.contains("ROW_ALL_DESIGNS"));
+        assertFalse(panel.contains("all_designs"));
+        // Sidebar: All Designs sab se upar; Home / Add
+        // Wallpapers / Projects drawer se khatam; baqi tartib
+        // purani wali (New Design (ZIP) ... Contact Admin)
+        int drawerStart = dash.indexOf("// Nav rows (v166 final)");
+        int drawerEnd = dash.indexOf("drawer.addView(contactAdminRow())");
+        assertTrue(drawerStart >= 0 && drawerEnd > drawerStart);
+        String drawer = dash.substring(drawerStart, drawerEnd);
+        assertFalse(drawer.contains("BulkStrings.HOME)"));
+        assertFalse(drawer.contains("BulkStrings.ADD_WALLPAPERS"));
+        assertFalse(drawer.contains("BulkStrings.PROJECTS"));
+        String[] order = {
+            "BulkStrings.ALL_DESIGNS", "BulkStrings.NEW_PROJECT_ZIP",
+            "BulkStrings.PREVIEW_READY", "BulkStrings.TERMINAL",
+            "BulkStrings.PERMISSIONS", "BulkStrings.CONTROL_PANEL",
+            "BulkStrings.MORE_SETTINGS", "BulkStrings.CHECK_FOR_UPDATES",
+            "BulkStrings.ABOUT"};
+        int at = -1;
+        for (String marker : order) {
+            int next = drawer.indexOf(marker);
+            assertTrue(marker, next > at);
+            at = next;
+        }
+        assertTrue(drawer.contains("BulkAllDesignsActivity.class"));
+        assertEquals("All Designs", BulkStrings.get(BulkStrings.ALL_DESIGNS, false));
+        assertEquals("New Design (ZIP)",
+            BulkStrings.get(BulkStrings.NEW_PROJECT_ZIP, false));
+    }
+
+    // ------------------------------------------------------------ v166 final: All Designs
+
+    @Test
+    public void allDesignsScreenGalleryGrid() throws Exception {
+        String src = findSource(
+            "app/src/main/java/com/termux/app/BulkAllDesignsActivity.java");
+        // Header + search preview wale alfaaz se
+        assertTrue(src.contains("BulkStrings.ALL_DESIGNS_SUBTITLE"));
+        assertTrue(src.contains("BulkStrings.ALL_DESIGNS_SEARCH"));
+        assertEquals("Saaray design ek jagah",
+            BulkStrings.get(BulkStrings.ALL_DESIGNS_SUBTITLE, false));
+        assertEquals("Design search karein...",
+            BulkStrings.get(BulkStrings.ALL_DESIGNS_SEARCH, false));
+        // 3-column grid, thumbnail DP wale source se, mockups
+        // ginti, tap = preview popup
+        assertTrue(src.contains("COLUMNS = 3"));
+        assertTrue(src.contains("BulkPreviewUi.loadBitmap"));
+        assertTrue(src.contains("BulkStrings.MOCKUPS_COUNT_FMT"));
+        assertTrue(src.contains("BulkProjects.outputCounts(number)[0]"));
+        assertTrue(src.contains("BulkPreviewUi.showPopup(this, p, false, null)"));
+        assertTrue(src.contains("p.displayName()"));
+        assertTrue(src.contains("BulkPreviewSource.matchesQuery"));
+        // Preview me 0-mockup designs dikhte hain — yahan
+        // empty-hide NAHI hai
+        assertFalse(src.contains("BulkEmptyProjects"));
+        // Manifest me poora naam + CI check line
+        String manifest = findSource("app/src/main/AndroidManifest.xml");
+        assertTrue(manifest.contains(".app.BulkAllDesignsActivity"));
+        assertTrue(manifest.contains("android:label=\"All Designs\""));
+        String workflow = findSource(".github/workflows/bulk-build.yml");
+        assertTrue(workflow.contains("com.termux.app.BulkAllDesignsActivity"));
+    }
+
+    // ------------------------------------------------------------ v166 final: Add Wallpapers hub
+
+    @Test
+    public void addWallpapersHubShowMoreOptions() throws Exception {
+        String src = findSource(
+            "app/src/main/java/com/termux/app/BulkWallpapersActivity.java");
+        // Add Wallpapers row hamesha visible — Show More se pehle,
+        // mMoreBox ke bahar
+        int addRow = src.indexOf("BulkStrings.ADD_WALLPAPERS), null,");
+        int showMore = src.indexOf("body.addView(showMoreRow(), rowLp(12));");
+        int moreBox = src.indexOf("mMoreBox = new LinearLayout(this);");
+        assertTrue(addRow >= 0 && showMore > addRow && moreBox > showMore);
+        // Duplicate Check + Preview Added Images mMoreBox ke andar
+        String box = src.substring(moreBox, src.indexOf("applyShowMoreState();", moreBox));
+        assertTrue(box.contains("BulkStrings.DUPLICATE_CHECK"));
+        assertTrue(box.contains("BulkStrings.PREVIEW_ADDED"));
+        assertTrue(box.contains("BulkDuplicatesActivity.class"));
+        assertTrue(box.contains("BulkPreviewActivity.class"));
+        // Default chhupa, tap toggle, label badalta hai (session)
+        assertTrue(src.contains("private static boolean sShowMoreOptions = false"));
+        assertTrue(src.contains("sShowMoreOptions = !sShowMoreOptions"));
+        assertTrue(src.contains(
+            "mMoreBox.setVisibility(sShowMoreOptions ? View.VISIBLE : View.GONE)"));
+        assertTrue(src.contains("BulkStrings.SHOW_MORE_OPTIONS"));
+        assertTrue(src.contains("BulkStrings.HIDE_OPTIONS"));
+        assertEquals("Show More Options",
+            BulkStrings.get(BulkStrings.SHOW_MORE_OPTIONS, false));
+        assertEquals("Hide Options",
+            BulkStrings.get(BulkStrings.HIDE_OPTIONS, false));
+        // Subtitle Design wala
+        assertEquals("Select design first, then pick images",
+            BulkStrings.get(BulkStrings.ADD_WALLPAPERS_SUBTITLE, false));
+        assertEquals("Pehle design select karo, phir images chuno",
+            BulkStrings.get(BulkStrings.ADD_WALLPAPERS_SUBTITLE, true));
     }
 }

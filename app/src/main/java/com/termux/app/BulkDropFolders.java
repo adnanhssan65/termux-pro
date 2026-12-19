@@ -560,7 +560,7 @@ public final class BulkDropFolders {
             }
         }
         if (moved > 0) {
-            BulkLog.add("Project " + n + " <- " + moved + " wallpapers (manual move)");
+            BulkLog.add("Design " + n + " <- " + moved + " wallpapers (manual move)");
         }
         return moved;
     }

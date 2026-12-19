@@ -249,6 +249,10 @@ jobs:
           grep -q 'com.termux.app.BulkProjectsActivity' /tmp/tree.txt \
             && echo "BulkProjectsActivity OK" \
             || { echo "FAIL: BulkProjectsActivity manifest me sahi naam se nahi"; exit 1; }
+          # v166 final screen: All Designs
+          grep -q 'com.termux.app.BulkAllDesignsActivity' /tmp/tree.txt \
+            && echo "BulkAllDesignsActivity OK" \
+            || { echo "FAIL: BulkAllDesignsActivity manifest me sahi naam se nahi"; exit 1; }
           grep -q 'com.termux.app.BulkDuplicatesActivity' /tmp/tree.txt \
             && echo "BulkDuplicatesActivity OK" \
             || { echo "FAIL: BulkDuplicatesActivity manifest me sahi naam se nahi"; exit 1; }

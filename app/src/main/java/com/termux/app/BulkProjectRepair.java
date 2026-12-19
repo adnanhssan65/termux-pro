@@ -261,7 +261,7 @@ public final class BulkProjectRepair {
         // v159: ab sirf main runner nahi — bundled zip ki saari
         // root files refresh hoti hain (helper scripts bhi).
         if (repairProjectDirFiles(dir, n, bf.files)) {
-            BulkLog.add("Project " + n + " file refresh ho gaya");
+            BulkLog.add("Design " + n + " file refresh ho gaya");
             Logger.logInfo(LOG_TAG, "Project " + n + " files refreshed (script: " + bf.script + ")");
         }
     }

@@ -738,7 +738,7 @@ public final class BulkMediaRegister {
                 saveRegistered(ctx, n, finalKeys);
             }
             if (done > 0) {
-                BulkLog.add("Project " + n + " gallery scan ho gaya (" + done + " files)");
+                BulkLog.add("Design " + n + " gallery scan ho gaya (" + done + " files)");
             }
             return done;
         } catch (Exception e) {

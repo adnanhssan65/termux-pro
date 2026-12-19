@@ -167,7 +167,7 @@ public class BulkPreviewActivity extends Activity {
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head.setPadding(0, BulkTheme.dp(this, 8), 0, BulkTheme.dp(this, 8));
         TextView name = new TextView(this);
-        name.setText(p.name + " · " + count);
+        name.setText(p.displayName() + " · " + count);
         name.setTextColor(BulkTheme.textMain(this));
         name.setTextSize(13.5f);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

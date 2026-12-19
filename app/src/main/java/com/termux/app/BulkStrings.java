@@ -17,7 +17,7 @@ import java.util.Set;
  * "bulk_mockup" prefs (key "ui_language") me persist hoti hai or foran
  * lagu ho jati hai.
  *
- * Kuch labels dono zubano me ek hi rehte hain (Projects / Terminal /
+ * Kuch labels dono zubano me ek hi rehte hain (Designs / Terminal /
  * Permissions / Duplicates — owner khud yehi alfaaz istemal karta hai).
  *
  * Table wala hissa pure Java hai (unit tests ke liye); Context wale
@@ -50,9 +50,19 @@ public final class BulkStrings {
     public static final String SWITCH_THEME = "switch_theme";
 
     public static final String PROJECTS_SUBTITLE = "projects_subtitle";
-    // v166 simplify — empty (0/0/0) projects hide / Show All row
+    // v166 simplify — empty (0/0/0) designs hide / Show All row
     public static final String SHOW_ALL_PROJECTS = "show_all_projects";
     public static final String HIDE_EMPTY_PROJECTS = "hide_empty_projects";
+    public static final String EMPTY_DESIGNS_HIDDEN_FMT = "empty_designs_hidden_fmt";
+    // v166 final — Home Delete row + All Designs screen
+    // (keys andar ke naam hain; dikhai dene wala lafz Design hai)
+    public static final String HOME_DELETE = "home_delete";
+    public static final String ALL_DESIGNS = "all_designs";
+    public static final String ALL_DESIGNS_SUBTITLE = "all_designs_subtitle";
+    public static final String ALL_DESIGNS_SEARCH = "all_designs_search";
+    public static final String MOCKUPS_COUNT_FMT = "mockups_count_fmt";
+    public static final String SHOW_MORE_OPTIONS = "show_more_options";
+    public static final String HIDE_OPTIONS = "hide_options";
     public static final String NO_PROJECTS = "no_projects";
     public static final String NO_PROJECTS_SUB = "no_projects_sub";
     public static final String ADD_NEW_PROJECT_ZIP = "add_new_project_zip";
@@ -492,8 +502,8 @@ public final class BulkStrings {
         put(HOME, "Home", "Home");
         put(SUBTITLE, "Powerful Terminal Experience", "Powerful Terminal Experience");
         put(ADD_WALLPAPERS, "Add Wallpapers", "Wallpaper Add Karo");
-        put(PROJECTS, "Projects", "Projects");
-        put(NEW_PROJECT_ZIP, "New Project (ZIP)", "Naya Project (ZIP)");
+        put(PROJECTS, "Designs", "Designs");
+        put(NEW_PROJECT_ZIP, "New Design (ZIP)", "Naya Design (ZIP)");
         put(TERMINAL, "Terminal", "Terminal");
         put(PERMISSIONS, "Permissions", "Permissions");
         put(CHECK_FOR_UPDATES, "Check for Updates", "Update Check Karo");
@@ -508,21 +518,32 @@ public final class BulkStrings {
         put(BACK, "Back", "Wapas");
         put(SWITCH_THEME, "Switch Theme", "Theme Badlo");
 
-        // Projects screen
-        put(PROJECTS_SUBTITLE, "Tap a project for Run, Batch & Delete",
-            "Project par tap karo — Run, Batch aur Delete ke liye");
-        put(SHOW_ALL_PROJECTS, "Show All Projects",
-            "Sab Projects Dikhao");
-        put(HIDE_EMPTY_PROJECTS, "Hide Empty Projects",
-            "Khaali Projects Chhupao");
-        put(NO_PROJECTS, "No Projects Installed", "Koi Project Install Nahi");
+        // Designs screen (v166 final: Project -> Design har jagah)
+        put(PROJECTS_SUBTITLE, "Tap a design for Run, Batch & Delete",
+            "Design par tap karo — Run, Batch aur Delete ke liye");
+        put(SHOW_ALL_PROJECTS, "Show All Designs",
+            "Sab Designs Dikhao");
+        put(HIDE_EMPTY_PROJECTS, "Hide Empty Designs",
+            "Khaali Designs Chhupao");
+        put(EMPTY_DESIGNS_HIDDEN_FMT, "%d empty designs hidden",
+            "%d khaali design chhupe hain");
+        // v166 final — Home ki Delete row + All Designs
+        // (preview wale alfaaz dono zubano me wahi)
+        put(HOME_DELETE, "Delete", "Delete");
+        put(ALL_DESIGNS, "All Designs", "All Designs");
+        put(ALL_DESIGNS_SUBTITLE, "Saaray design ek jagah", "Saaray design ek jagah");
+        put(ALL_DESIGNS_SEARCH, "Design search karein...", "Design search karein...");
+        put(MOCKUPS_COUNT_FMT, "%d mockups", "%d mockups");
+        put(SHOW_MORE_OPTIONS, "Show More Options", "Aur Options Dikhao");
+        put(HIDE_OPTIONS, "Hide Options", "Options Chhupao");
+        put(NO_PROJECTS, "No Designs Installed", "Koi Design Install Nahi");
         put(NO_PROJECTS_SUB, "Tap \"%s\" below to install a template.",
             "Template lagane ke liye neeche \"%s\" dabao.");
-        put(ADD_NEW_PROJECT_ZIP, "Add New Project (ZIP)", "Naya Project Add Karo (ZIP)");
+        put(ADD_NEW_PROJECT_ZIP, "Add New Design (ZIP)", "Naya Design Add Karo (ZIP)");
         put(RUN, "Run", "Chalao");
         put(BATCH, "Batch", "Batch");
         put(DELETE, "Delete", "Delete Karo");
-        put(REMOVE_PROJECT, "Remove Project", "Project Remove Karo");
+        put(REMOVE_PROJECT, "Remove Design", "Design Remove Karo");
         put(AUTO_SCAN, "Auto Scan", "Auto Scan");
         put(AUTO_SCAN_SUB, "Runs ke baad gallery registration khud ho jati hai",
             "Runs ke baad gallery registration khud ho jati hai");
@@ -532,8 +553,8 @@ public final class BulkStrings {
         put(GALLERY_SCAN_DONE_FMT, "Gallery scan done — %d files registered",
             "Gallery scan ho gaya — %d files register huin");
         put(OPEN_TERMINAL, "Open Terminal", "Terminal Kholo");
-        put(PROJECT_BTN, "Project", "Project");
-        put(ADD_PROJECT_ZIP, "Add Project (ZIP)", "Project Add Karo (ZIP)");
+        put(PROJECT_BTN, "Design", "Design");
+        put(ADD_PROJECT_ZIP, "Add Design (ZIP)", "Design Add Karo (ZIP)");
         put(EXIT_TERMINALS, "Exit Terminals", "Exit Terminals");
         put(EXIT_TERMINALS_DONE_FMT, "Terminals closed — %d",
             "Terminals band ho gaye — %d");
@@ -545,21 +566,21 @@ public final class BulkStrings {
         put(RESET_DEFAULT, "Reset to Default", "Default par Wapas");
         put(BATCH_NAME, "Batch Name", "Batch ka Naam");
         put(REMOVE_SELECTED, "Remove Selected", "Select Wale Hatao");
-        put(REMOVED_TO_BIN_FMT, "%d projects moved to Recycle Bin",
-            "%d projects Recycle Bin me chale gaye");
+        put(REMOVED_TO_BIN_FMT, "%d designs moved to Recycle Bin",
+            "%d designs Recycle Bin me chale gaye");
         put(RECYCLE_BIN, "Recycle Bin", "Recycle Bin");
         put(BIN_EMPTY, "Recycle Bin is empty", "Recycle Bin khaali hai");
         put(RESTORE, "Restore", "Wapas Lao");
         put(DELETE_FOREVER, "Delete Forever", "Hamesha ke liye Delete");
         put(REMOVE_PROJECT_CONFIRM_TITLE, "Remove %s?", "%s Remove Karun?");
         put(REMOVE_PROJECT_CONFIRM_MSG,
-            "This removes the project's engine folder, its entry in the projects list, and its w%1$d / d%1$d / b%1$d terminal shortcuts.\n\nNOT removed: your TermuxMod/Project %1$d folder and its images — they stay safe.\n\nIf the project came with the app, a fresh copy is installed next time the app opens. If you added it from a ZIP, it stays removed until you add the ZIP again.",
-            "Is se project ka engine folder, projects list wali entry aur w%1$d / d%1$d / b%1$d terminal shortcuts remove ho jayenge.\n\nYe remove NAHI hoga: tumhara TermuxMod/Project %1$d folder aur us ki images — wo mehfooz rahengi.\n\nAgar project app ke sath aya tha to agli dafa app khulne par fresh copy lag jayegi. Agar ZIP se add kiya tha to ZIP dobara add karne tak remove rahega.");
+            "This removes the design's engine folder, its entry in the designs list, and its w%1$d / d%1$d / b%1$d terminal shortcuts.\n\nNOT removed: your TermuxMod/Project %1$d folder and its images — they stay safe.\n\nIf the design came with the app, a fresh copy is installed next time the app opens. If you added it from a ZIP, it stays removed until you add the ZIP again.",
+            "Is se design ka engine folder, designs list wali entry aur w%1$d / d%1$d / b%1$d terminal shortcuts remove ho jayenge.\n\nYe remove NAHI hoga: tumhara TermuxMod/Project %1$d folder aur us ki images — wo mehfooz rahengi.\n\nAgar design app ke sath aya tha to agli dafa app khulne par fresh copy lag jayegi. Agar ZIP se add kiya tha to ZIP dobara add karne tak remove rahega.");
         put(REMOVE_BTN, "Remove", "Remove Karo");
         put(REMOVED_TOAST, "%s removed", "%s remove ho gaya");
-        put(REMOVE_FAILED, "Project could not be removed.", "Project remove nahi ho saka.");
+        put(REMOVE_FAILED, "Design could not be removed.", "Design remove nahi ho saka.");
         put(STATUS_LABEL, "Status", "Status");
-        put(STATUS_ALL_EMPTY, "All projects are empty", "Sab projects khali hain");
+        put(STATUS_ALL_EMPTY, "All designs are empty", "Sab designs khali hain");
         put(STATUS_READY_COUNT, "Ready count", "Ready count");
         put(TIME_MODE, "Time Mode", "Time Mode");
         put(TIME_MODE_SUB_FMT, "File times: %s", "Files ki time: %s");
@@ -579,14 +600,14 @@ public final class BulkStrings {
         put(PENDING_DELETE_NOW, "Delete Now", "Delete Now");
 
         // Add Wallpapers screen
-        put(ADD_WALLPAPERS_SUBTITLE, "Select project first, then pick images",
-            "Pehle project select karo, phir images chuno");
-        put(STEP1_SELECT_PROJECT, "Step 1 • Select Project", "Step 1 • Project Select Karo");
-        put(CHOOSE_PROJECT, "-- Choose a Project --", "-- Project Chuno --");
+        put(ADD_WALLPAPERS_SUBTITLE, "Select design first, then pick images",
+            "Pehle design select karo, phir images chuno");
+        put(STEP1_SELECT_PROJECT, "Step 1 • Select Design", "Step 1 • Design Select Karo");
+        put(CHOOSE_PROJECT, "-- Choose a Design --", "-- Design Chuno --");
         put(STEP2_SELECT_IMAGES, "Step 2 • Select Images", "Step 2 • Images Chuno");
         put(SELECT_IMAGES, "Select Images", "Images Chuno");
         put(STEP3_ACTIONS, "Step 3 • Actions", "Step 3 • Add aur Run");
-        put(SELECT_PROJECT, "Select Project", "Project Select Karo");
+        put(SELECT_PROJECT, "Select Design", "Design Select Karo");
         put(ADD, "Add", "Add Karo");
         put(RUN_NOW, "Run Now", "Abhi Chalao");
         put(UNLOCKED, "Unlocked", "Khul Gaya");
@@ -629,22 +650,22 @@ public final class BulkStrings {
         // Add Project (ZIP) screen
         put(ADD_PROJECT_SUBTITLE, "Auto-install script & mockup template",
             "Script aur mockup template auto-install");
-        put(INSTALL_PACKAGE, "Install Project Package", "Project Package Install Karo");
+        put(INSTALL_PACKAGE, "Install Design Package", "Design Package Install Karo");
         put(INSTALL_PACKAGE_SUB, "Select a .ZIP file containing script & template",
             "Wo .ZIP file chuno jis me script aur template ho");
         put(SELECT_ZIP, "Select ZIP File", "ZIP File Chuno");
-        put(INSTALLING, "Installing Project Archive...", "Project Archive install ho raha hai...");
-        put(INSTALLED_TITLE, "Project Installed!", "Project Install Ho Gaya!");
+        put(INSTALLING, "Installing Design Archive...", "Design Archive install ho raha hai...");
+        put(INSTALLED_TITLE, "Design Installed!", "Design Install Ho Gaya!");
         put(ADD_ANOTHER, "Add Another", "Ek Aur Add Karo");
-        put(OPEN_PROJECTS, "Open Projects", "Projects Kholain");
+        put(OPEN_PROJECTS, "Open Designs", "Designs Kholain");
         put(EXTRACTED_FROM, "Extracted from %s", "%s se nikala gaya");
-        put(PROJECT_N, "Project %d", "Project %d");
-        put(ZIP_NO_FOLDER, "No project found in the ZIP: it needs a mockup_project_<N> folder inside, or the ZIP file itself named mockup_project_<N>.zip. Nothing was added.",
-            "ZIP me project nahi mila: andar mockup_project_<N> folder hona chahiye, ya ZIP file ka naam mockup_project_<N>.zip ho. Kuch add nahi hua.");
-        put(ZIP_NO_SCRIPT, "The project's main runner script could not be detected. Nothing was added.",
-            "Project ki main runner script nahi mil saki. Kuch add nahi hua.");
-        put(PROJECT_EXISTS, "Project %d already exists. Nothing was changed.",
-            "Project %d pehle se hai. Kuch change nahi hua.");
+        put(PROJECT_N, "Design %d", "Design %d");
+        put(ZIP_NO_FOLDER, "No design found in the ZIP: it needs a mockup_project_<N> folder inside, or the ZIP file itself named mockup_project_<N>.zip. Nothing was added.",
+            "ZIP me design nahi mila: andar mockup_project_<N> folder hona chahiye, ya ZIP file ka naam mockup_project_<N>.zip ho. Kuch add nahi hua.");
+        put(ZIP_NO_SCRIPT, "The design's main runner script could not be detected. Nothing was added.",
+            "Design ki main runner script nahi mil saki. Kuch add nahi hua.");
+        put(PROJECT_EXISTS, "Design %d already exists. Nothing was changed.",
+            "Design %d pehle se hai. Kuch change nahi hua.");
 
         // Permissions screen
         put(PERM_SUB, "All of these are needed for the app to work properly.",
@@ -675,8 +696,8 @@ public final class BulkStrings {
         put(PERM_AUTOSTART_HINT,
             "Let the app keep running in the background — open your phone's setting and allow Termux Mod. (The app cannot check this one itself, so no tick is shown — it is enabled only in the phone setting.)",
             "Screen band hone par bhi app chalta rahe — apne phone ki setting kholo aur Termux Mod ko Allow karo. (Ye wali app khud check nahi kar sakti, is liye tick nahi dikhta — ye sirf phone ki setting se on hoti hai.)");
-        put(PERM_DONE_TOAST, "Permissions done ✔ — now choose your project",
-            "Permissions ho gayi ✔ — ab apna project chuno");
+        put(PERM_DONE_TOAST, "Permissions done ✔ — now choose your design",
+            "Permissions ho gayi ✔ — ab apna design chuno");
         put(PERM_ALL_DONE_TOAST, "All permissions done ✔", "Sab permissions ho gayi ✔");
         put(PERM_TERMINAL_HINT,
             "If the popups do not work, run the permission commands one by one in the terminal.",
@@ -696,8 +717,8 @@ public final class BulkStrings {
             "Phone ki storage ki list dikhata hai. Files nazar ayen to storage permission theek hai.");
         put(CMD_WAKELOCK_TITLE, "Wake Lock", "Wake Lock");
         put(CMD_WAKELOCK_HINT,
-            "Keeps the phone awake during long work (the app's own command — every project run uses it).",
-            "Lambe kaam ke doran phone ko jagaye rakhta hai (app ki apni command — har project run me istemal hoti hai).");
+            "Keeps the phone awake during long work (the app's own command — every design run uses it).",
+            "Lambe kaam ke doran phone ko jagaye rakhta hai (app ki apni command — har design run me istemal hoti hai).");
         put(CMD_WAKEUNLOCK_TITLE, "Wake Unlock", "Wake Unlock");
         put(CMD_WAKEUNLOCK_HINT, "Releases the wake lock taken by the previous step.",
             "Pichle step wala wake lock chhor deta hai.");
@@ -721,33 +742,33 @@ public final class BulkStrings {
         put(UPDATE_DOWNLOAD_FAIL, "Download failed — check internet and try again.",
             "Download adhoora reh gaya. Internet check karke dobara dabao.");
         put(UPDATE_INSTALL_OPENED,
-            "The install screen has opened — tap Install there. Your data, .bashrc and projects list stay safe.",
-            "Install wali screen khul gayi hai — wahan Install dabao. Tumhara data, .bashrc aur projects list mehfooz rahegi.");
+            "The install screen has opened — tap Install there. Your data, .bashrc and designs list stay safe.",
+            "Install wali screen khul gayi hai — wahan Install dabao. Tumhara data, .bashrc aur designs list mehfooz rahegi.");
         put(UPDATE_INSTALL_FAIL, "Install screen could not open: %s",
             "Install screen nahi khul saki: %s");
 
         // v127 — naya design + additions
         put(NAV_RUN, "Run", "Run");
-        put(QUICK_RUN_TITLE, "Select Project to Run", "Run Karne Ke Liye Project Chunein");
+        put(QUICK_RUN_TITLE, "Select Design to Run", "Run Karne Ke Liye Design Chunein");
         put(RUN_PICKER_LIST_SETTINGS, "List Settings", "List Settings");
         put(RUN_PICKER_SHOW_IN_LIST, "Show in this list", "Is list me dikhao");
         put(RUN_PICKER_AUTO_NOTE,
-            "A hidden project comes back on its own when it has 2 or more wallpapers",
-            "Chhupaya hua project khud wapas aa jata hai jab us me 2 ya zyada wallpapers hon");
-        put(SEARCH_PROJECT, "Search project...", "Project search karein...");
+            "A hidden design comes back on its own when it has 2 or more wallpapers",
+            "Chhupaya hua design khud wapas aa jata hai jab us me 2 ya zyada wallpapers hon");
+        put(SEARCH_PROJECT, "Search design...", "Design search karein...");
         put(READY_COUNT, "%d Ready", "%d Ready");
-        put(NO_MATCHING, "No matching projects", "Koi project nahi mila");
+        put(NO_MATCHING, "No matching designs", "Koi design nahi mila");
         put(DUPLICATE_CHECK, "Duplicate Check", "Duplicate Check");
         put(DROP_BOX, "Drop Box", "Drop Box");
         put(DROP_BOX_EMPTY, "Tap \"Add Wallpapers\" above to stage images",
             "Images lane ke liye upar \"Add Wallpapers\" dabayein");
-        put(UNLOCK_SELECT_PROJECT, "Select a project to unlock",
-            "Unlock karne ke liye project select karein");
+        put(UNLOCK_SELECT_PROJECT, "Select a design to unlock",
+            "Unlock karne ke liye design select karein");
         put(UNLOCK_ADD_IMAGES, "Add wallpapers to unlock",
             "Unlock karne ke liye wallpapers add karein");
         put(PREVIEW_READY, "Preview Ready Assets", "Preview Ready Assets");
-        put(NO_READY_PROJECTS, "No completed mockups yet. Run a project first.",
-            "Abhi koi mockup tayyar nahi hai. Pehle project run karein.");
+        put(NO_READY_PROJECTS, "No completed mockups yet. Run a design first.",
+            "Abhi koi mockup tayyar nahi hai. Pehle design run karein.");
         put(TAP_TO_INSPECT, "Tap any item to inspect full preview",
             "Full preview dekhne ke liye kisi bhi image par tap karein");
         put(MOCKUPS_TAB, "Mockups", "Mockups");
@@ -755,7 +776,7 @@ public final class BulkStrings {
         put(OUTPUT_FOLDER, "Output Folder", "Output Folder");
         put(STORAGE_LOCATION, "Storage Location", "Storage Location");
         put(MAIN_FOLDER, "Main Folder Name", "Main Folder Name");
-        put(PROJECT_FOLDER, "Project Folder Name", "Project Folder Name");
+        put(PROJECT_FOLDER, "Design Folder Name", "Design Folder Name");
         put(LIVE_FOLDER_TREE, "Live Folder Structure", "Live Folder Structure");
         put(OK, "OK", "OK");
         put(FONT, "Font", "Font");
@@ -801,7 +822,7 @@ public final class BulkStrings {
         put(RUN_ALREADY_ACTIVE, "A run is already going — let it finish first",
             "Ek run pehle se chal raha hai — pehle use khatam hone do");
         put(OPEN_FILE_MANAGER, "Open in File Manager", "File Manager Me Kholo");
-        put(EXPORT_PROJECT, "Export Project", "Project Export Karo");
+        put(EXPORT_PROJECT, "Export Design", "Design Export Karo");
         put(EXPORTING, "Exporting…", "Export Ho Raha Hai…");
         put(EXPORT_DONE, "Exported to:\n%s", "Export ho gaya:\n%s");
         put(COPY_PATH, "Copy Path", "Path Copy Karo");
@@ -821,10 +842,10 @@ public final class BulkStrings {
             "Tip: Videos select karne ke liye ungli ghaseetein");
         put(VIDEOS_EMPTY, "No videos found on this device",
             "Is device par koi video nahi mili");
-        put(ADD_VIDEOS_SUBTITLE, "Select project first, then pick videos",
-            "Pehle project select karo, phir videos chuno");
-        put(VIDEO_GRID_SUBTITLE, "Choose live videos for Project %d",
-            "Project %d ke liye live video chunein");
+        put(ADD_VIDEOS_SUBTITLE, "Select design first, then pick videos",
+            "Pehle design select karo, phir videos chuno");
+        put(VIDEO_GRID_SUBTITLE, "Choose live videos for Design %d",
+            "Design %d ke liye live video chunein");
         put(VIDEO_GRID_SUBTITLE_GENERIC, "Choose live videos", "Live video chunein");
 
         // v133
@@ -838,50 +859,50 @@ public final class BulkStrings {
         put(SCROLL_BUTTON, "Scroll Button", "Scroll Button");
         put(SHOW, "Show", "Dikhao");
         put(HIDE, "Hide", "Chhupao");
-        put(MIGRATED_TITLE, "Project Folders Updated", "Project Folders Update Ho Gaye");
+        put(MIGRATED_TITLE, "Design Folders Updated", "Design Folders Update Ho Gaye");
         put(MIGRATED_MSG,
-            "%d project(s) moved into the TermuxMod folder, so storage now shows only one folder. %d project(s) stayed in the old place — they keep working exactly the same.",
-            "%d project(s) TermuxMod folder ke andar shift ho gaye — ab storage me sirf ek hi folder dikhega. %d project(s) purani jagah par hi rahe — wo bilkul pehle ki tarah chalte rahenge.");
+            "%d design(s) moved into the TermuxMod folder, so storage now shows only one folder. %d design(s) stayed in the old place — they keep working exactly the same.",
+            "%d design(s) TermuxMod folder ke andar shift ho gaye — ab storage me sirf ek hi folder dikhega. %d design(s) purani jagah par hi rahe — wo bilkul pehle ki tarah chalte rahenge.");
         // v134
-        put(MOVEDBACK_TITLE, "Project Folders Moved Back", "Project Folders Wapas Aa Gaye");
+        put(MOVEDBACK_TITLE, "Design Folders Moved Back", "Design Folders Wapas Aa Gaye");
         put(MOVEDBACK_MSG,
-            "%d project(s) moved back to the main storage. %d project(s) stayed inside TermuxMod (already present in the main storage, or an old runner) — they keep working exactly the same. Nothing was deleted.",
-            "%d project(s) wapas main storage par shift ho gaye. %d project(s) TermuxMod ke andar hi rahe (main storage par pehle se mojood, ya purana runner) — wo bilkul pehle ki tarah chalte rahenge. Kuch bhi delete nahi hua.");
+            "%d design(s) moved back to the main storage. %d design(s) stayed inside TermuxMod (already present in the main storage, or an old runner) — they keep working exactly the same. Nothing was deleted.",
+            "%d design(s) wapas main storage par shift ho gaye. %d design(s) TermuxMod ke andar hi rahe (main storage par pehle se mojood, ya purana runner) — wo bilkul pehle ki tarah chalte rahenge. Kuch bhi delete nahi hua.");
         put(RECREATE_SETTINGS, "Recreate Settings", "Recreate ki Settings");
         put(RECREATE_FOLDERS_AUTO, "Folders — Auto Recreate", "Folders — Auto Recreate");
         put(RECREATE_VIDEOS_AUTO, "Preview Videos — Auto Recreate", "Preview Videos — Auto Recreate");
         put(RECREATE_AUTO_OFF_NOTE, "OFF = only from Recreate Folders", "OFF = sirf Recreate Folders se banenge");
         put(VIEW_LESS, "View less", "Kam dekho");
         put(LOG_MOVEBACK_STAY_ROOT,
-            "Project %d stays in TermuxMod (a folder already exists in the main storage — folders are never merged)",
-            "Project %d TermuxMod me hi rahega (root par pehle se folder hai — merge nahi hota)");
+            "Design %d stays in TermuxMod (a folder already exists in the main storage — folders are never merged)",
+            "Design %d TermuxMod me hi rahega (root par pehle se folder hai — merge nahi hota)");
         put(LOG_MOVEBACK_STAY_RUNNER,
-            "Project %d stays in TermuxMod (old runner — it keeps working exactly as before)",
-            "Project %d TermuxMod me hi rahega (runner purana hai — bilkul pehle ki tarah chalega)");
+            "Design %d stays in TermuxMod (old runner — it keeps working exactly as before)",
+            "Design %d TermuxMod me hi rahega (runner purana hai — bilkul pehle ki tarah chalega)");
         put(LOG_MOVEBACK_MOVED,
-            "Project %d moved back to the main storage (root)",
-            "Project %d wapas main storage (root) par shift ho gaya");
+            "Design %d moved back to the main storage (root)",
+            "Design %d wapas main storage (root) par shift ho gaya");
         // v136
         put(HOMEMIG_TITLE, "Folders Updated", "Folders Update Ho Gaye");
         put(HOMEMIG_MSG,
-            "%d project(s) moved inside the app — storage now shows only the TermuxMod folder with Project folders. %d file(s) kept safe. Nothing was lost.",
-            "%d project(s) app ke andar shift ho gaye — ab storage me sirf TermuxMod folder dikhega, us ke andar Project folders. %d file(s) mehfooz rahi. Kuch bhi zaya nahi hua.");
+            "%d design(s) moved inside the app — storage now shows only the TermuxMod folder with Design folders. %d file(s) kept safe. Nothing was lost.",
+            "%d design(s) app ke andar shift ho gaye — ab storage me sirf TermuxMod folder dikhega, us ke andar Design folders. %d file(s) mehfooz rahi. Kuch bhi zaya nahi hua.");
         put(LOG_HOMEMIG,
-            "Project %d moved inside the app (hidden engine)",
-            "Project %d app ke andar shift ho gaya (chhupa engine)");
+            "Design %d moved inside the app (hidden engine)",
+            "Design %d app ke andar shift ho gaya (chhupa engine)");
         put(LOG_MIRROR_MOCKUPS,
-            "Project %d -> %d mockups (Project folder)",
-            "Project %d -> %d mockups (Project folder me)");
+            "Design %d -> %d mockups (Design folder)",
+            "Design %d -> %d mockups (Design folder me)");
         put(LOG_MIRROR_READY,
-            "Project %d -> %d ready wallpapers (Project folder)",
-            "Project %d -> %d ready wallpapers (Project folder me)");
-        put(STAGED_DROP_SUB, "Staged images — not added to a project yet",
-            "Staged images — abhi kisi project me add nahi hue");
+            "Design %d -> %d ready wallpapers (Design folder)",
+            "Design %d -> %d ready wallpapers (Design folder me)");
+        put(STAGED_DROP_SUB, "Staged images — not added to a design yet",
+            "Staged images — abhi kisi design me add nahi hue");
 
         // v129
         put(DROP_WALLPAPERS, "Drop Wallpapers", "Drop Wallpapers");
-        put(DROP_WALLPAPERS_SUB, "Wallpapers dropped into each project",
-            "Har project me drop kiye hue wallpapers");
+        put(DROP_WALLPAPERS_SUB, "Wallpapers dropped into each design",
+            "Har design me drop kiye hue wallpapers");
         put(LOG_IDLE, "Ready — logs will appear here live", "Ready — logs yahan live ayenge");
         put(LOG_RUN_START, "▶ %s — run started", "▶ %s — run shuru");
         put(LOG_RUN_DONE, "✔ %s — run complete", "✔ %s — run mukammal");
@@ -910,8 +931,8 @@ public final class BulkStrings {
             "%d original gallery se delete ho gaye (move hue the)");
         put(DELETE_DROPPED_TITLE, "Delete Wallpapers", "Wallpapers Delete Karo");
         put(DELETE_DROPPED_MSG,
-            "Delete %d dropped wallpaper(s) from this project? The files will be removed from the project folder. This cannot be undone.",
-            "Is project se %d dropped wallpaper delete kar dun? Files project folder se hat jayengi. Ye wapas nahi hoga.");
+            "Delete %d dropped wallpaper(s) from this design? The files will be removed from the design folder. This cannot be undone.",
+            "Is design se %d dropped wallpaper delete kar dun? Files design folder se hat jayengi. Ye wapas nahi hoga.");
         put(DELETED_TOAST, "%d wallpaper(s) deleted", "%d wallpaper delete ho gaye");
 
         // v132 — frame preview + gallery Lock/Clear
@@ -922,8 +943,8 @@ public final class BulkStrings {
         // v132 — drop folders + Recreate Folders
         put(RECREATE_FOLDERS, "Recreate Folders", "Folders Dobara Banao");
         put(RECREATE_FOLDERS_HINT,
-            "Rebuilds the TermuxMod drop folders and any missing project subfolders. Nothing is ever deleted.",
-            "TermuxMod drop folders aur project ke ghayab subfolders dobara banata hai. Kuch bhi delete nahi hota.");
+            "Rebuilds the TermuxMod drop folders and any missing design subfolders. Nothing is ever deleted.",
+            "TermuxMod drop folders aur design ke ghayab subfolders dobara banata hai. Kuch bhi delete nahi hota.");
         put(RECREATE, "Recreate", "Dobara Banao");
         put(RECREATE_RESULT, "%1$d new folders created · %2$d already present",
             "%1$d naye folders bane · %2$d pehle se mojood thay");
@@ -938,8 +959,8 @@ public final class BulkStrings {
             "Preview ke liye photo par tap · Delete ke liye Select dabao");
         put(DELETE_ASSETS_TITLE, "Delete Files", "Files Delete Karo");
         put(DELETE_ASSETS_MSG,
-            "Delete %d selected file(s)? The files will be removed from the project folder. This cannot be undone.",
-            "Select kiye hue %d file delete kar dun? Files project folder se hat jayengi. Ye wapas nahi hoga.");
+            "Delete %d selected file(s)? The files will be removed from the design folder. This cannot be undone.",
+            "Select kiye hue %d file delete kar dun? Files design folder se hat jayengi. Ye wapas nahi hoga.");
         put(DONE_BTN, "Done", "Ho Gaya");
 
         // v135 — Control Panel
@@ -1002,7 +1023,7 @@ public final class BulkStrings {
         put(BACKUP_SAVE_FAILED, "Save failed", "Save nahi ho saki");
 
         // v145 — New Project Check report (ZIP-add result)
-        put(CHECK_TITLE, "Project Check", "Project Check");
+        put(CHECK_TITLE, "Design Check", "Design Check");
         put(CHECK_BASE_PATH, "Base path", "Base path (rasta)");
         put(CHECK_HISTORY, "Shared history", "Shared history");
         put(CHECK_DELAYS, "Loading delays", "Loading delays");
@@ -1012,10 +1033,10 @@ public final class BulkStrings {
         put(CHECK_FIXED, "Fixed", "Fix kar diya");
         put(CHECK_OK, "Already OK", "Pehle se theek");
         put(CHECK_NA, "Not applied", "Nahi laga");
-        put(CHECK_FAILED, "Project check could not run — project installed as-is.",
-            "Project check nahi ho saka — project wese hi lag gaya.");
-        put(CHECK_GALLERY_CLAUDE, "Gallery sequence not applied — send this project to Muse, he will add it.",
-            "Gallery sequence nahi laga — ye project Muse ko bhejo, wo laga de ga");
+        put(CHECK_FAILED, "Design check could not run — design installed as-is.",
+            "Design check nahi ho saka — design wese hi lag gaya.");
+        put(CHECK_GALLERY_CLAUDE, "Gallery sequence not applied — send this design to Muse, he will add it.",
+            "Gallery sequence nahi laga — ye design Muse ko bhejo, wo laga de ga");
         put(MORE_SETTINGS, "More Settings", "More Settings");
         put(ORDER_FIX, "Order Fix", "Order Fix");
         put(ORDER_FIX_SUB, "When off, the app will not fix the gallery order of new files",
@@ -1023,8 +1044,8 @@ public final class BulkStrings {
         put(SCAN_WAQFA, "Scan Waqfa", "Scan Waqfa");
         put(SCAN_WAQFA_SUB, "When off, the terminal runs at its old fast speed — the app fixes the order",
             "OFF karne par terminal purani tez speed par chalta hai, order fix app kare ga");
-        put(MORE_SETTINGS_SUB, "Backup, Export Project and Output Folder",
-            "Backup, Export Project aur Output Folder");
+        put(MORE_SETTINGS_SUB, "Backup, Export Design and Output Folder",
+            "Backup, Export Design aur Output Folder");
         put(CP_RESET, "Reset to Defaults", "Defaults Par Wapas");
         put(CP_RESET_MSG,
             "All settings will return to factory defaults. The Control Panel password will also reset to the default. Continue?",
