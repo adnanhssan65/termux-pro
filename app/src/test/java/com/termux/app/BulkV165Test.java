@@ -88,7 +88,7 @@ public class BulkV165Test {
         String gradle = findSource(GRADLE);
         assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v165"));
+        assertTrue(dash.contains("Mock Studio v168"));
     }
 
     // ------------------------------------------------------------ default = Mock Studio
@@ -291,7 +291,9 @@ public class BulkV165Test {
         assertTrue(dash.contains("filterRunPickerToggleable"));
         assertTrue(dash.contains("filterRunPickerVisible"));
         assertTrue(dash.contains("clearAutoEnabledHidden"));
-        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this)"));
+        // v168: Run Settings row List Settings sheet se khatam (Adnan);
+        // Run Settings ab Control Panel se milta hai.
+        assertFalse(dash.contains("BulkRunHelper.showRunSettings(this)"));
         String ps = findSource(PANEL_SETTINGS);
         assertTrue(ps.contains("KEY_RUN_PICKER_HIDDEN = \"run_picker_hidden\""));
         assertTrue(ps.contains("setRunPickerProjectHidden"));

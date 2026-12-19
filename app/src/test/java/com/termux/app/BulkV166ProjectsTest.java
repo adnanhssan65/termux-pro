@@ -305,7 +305,7 @@ public class BulkV166ProjectsTest {
         assertTrue(src.contains("clearAutoEnabledHidden"));
         assertTrue(src.contains("BulkProjects.filterRunPickerVisible("));
         assertTrue(src.contains(
-            "BulkProjects.filterRunPickerToggleable(allProjects, counts)"));
+            "BulkProjects.filterRunPickerToggleable(allProjects, counts, liveVideo)"));
         // v167: Run selection par empty-hide nahi
         assertFalse(src.contains("BulkEmptyProjects"));
         // Aakhri chuna hua project record karna khatam

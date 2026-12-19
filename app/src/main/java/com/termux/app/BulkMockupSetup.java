@@ -118,7 +118,7 @@ public final class BulkMockupSetup {
             BulkTheme.dp(activity, 16), BulkTheme.dp(activity, 16));
 
         android.widget.TextView title = new android.widget.TextView(activity);
-        title.setText("Termux Mod — Pehli Setup");
+        title.setText("Mock Studio — Pehli Setup");
         title.setTextSize(15);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(BulkTheme.accent(activity));
@@ -212,7 +212,7 @@ public final class BulkMockupSetup {
         final Dialog dialog = new Dialog(activity);
         android.widget.LinearLayout panel = BulkTheme.modalPanel(activity, "Setup problem", dialog);
         android.widget.TextView body = new android.widget.TextView(activity);
-        body.setText("Termux Mod ki pehli setup mukammal nahi ho saki.\n\n"
+        body.setText("Mock Studio ki pehli setup mukammal nahi ho saki.\n\n"
             + "Error: " + e.getMessage() + "\n\n"
             + "Phone ko restart karke app dobara kholo, ya neeche Try Again dabao. Tumhari koi file delete nahi hui.");
         body.setTextSize(12.5f);
@@ -305,7 +305,7 @@ public final class BulkMockupSetup {
             long free = stat.getAvailableBytes();
             if (free < 1_500_000_000L) {
                 throw new Exception("Phone storage me jagah kam hai (" + (free / 1_000_000)
-                    + " MB free). Termux Mod ko kam az kam 1.5 GB khaali jagah chahiye. "
+                    + " MB free). Mock Studio ko kam az kam 1.5 GB khaali jagah chahiye. "
                     + "Kuch files delete karke Try Again dabao. (Not enough free storage.)");
             }
         } catch (Exception e) {

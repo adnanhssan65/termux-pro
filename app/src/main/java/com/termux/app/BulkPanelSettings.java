@@ -71,7 +71,7 @@ public final class BulkPanelSettings {
     public static final String DEFAULT_PASSWORD = "0000";
     private static final String DEFAULT_SALT = "bulkpanel135";
 
-    public static final String DEFAULT_NAME = "Termux Mod";
+    public static final String DEFAULT_NAME = "Mock Studio"; // v168: asal app naam
     public static final String DEFAULT_SLOGAN = "Powerful Terminal Experience";
     public static final String DEFAULT_CONTACT = "+44 7404 032136";
     public static final boolean DEFAULT_APP_LOCK = false;

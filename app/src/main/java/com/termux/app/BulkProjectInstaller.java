@@ -142,6 +142,10 @@ public final class BulkProjectInstaller {
         }
         appendAliases(n, script);
         appendConfLine(context, n);
+        // v168: wahi number dobara Add ho gaya — Recycle Bin ki
+        // purani entry saaf, warna design list me bhi or bin me
+        // bhi dikhta tha or Restore purani copy se takrata tha.
+        BulkRecycleBin.deleteForever(n);
         // v149: add hote hi preview — project ke template asset
         // se saved preview bana do (pehle run ka intezar nahi).
         // Fail ho to bhi install par koi asar nahi.

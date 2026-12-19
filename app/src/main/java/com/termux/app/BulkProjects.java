@@ -750,10 +750,22 @@ public final class BulkProjects {
      */
     public static java.util.Set<Integer> clearAutoEnabledHidden(
             java.util.Set<Integer> hidden, Map<Integer, Integer> wallpapersByNumber) {
+        return clearAutoEnabledHidden(hidden, wallpapersByNumber, null);
+    }
+
+    /**
+     * v168: live-video (.live_video marker) designs ka purana
+     * hidden OFF bhi saaf — un ka Run show sirf video count
+     * logic se hai, 1-item toggle se nahi.
+     */
+    public static java.util.Set<Integer> clearAutoEnabledHidden(
+            java.util.Set<Integer> hidden, Map<Integer, Integer> wallpapersByNumber,
+            java.util.Set<Integer> liveVideoNumbers) {
         java.util.Set<Integer> out = new java.util.TreeSet<>();
         if (hidden == null) return out;
         for (Integer n : hidden) {
             if (n == null) continue;
+            if (liveVideoNumbers != null && liveVideoNumbers.contains(n)) continue;
             Integer w = wallpapersByNumber == null ? null : wallpapersByNumber.get(n);
             if (w != null && w >= RUN_PICKER_AUTO_ENABLE_MIN) continue; // auto ON
             out.add(n);
@@ -764,11 +776,20 @@ public final class BulkProjects {
     /** Picker list = runnable me se chhupaye hue hata kar (pure). */
     public static List<ProjectInfo> filterRunPickerVisible(List<ProjectInfo> runnable,
                                                              java.util.Set<Integer> hidden) {
+        return filterRunPickerVisible(runnable, hidden, null);
+    }
+
+    /** v168: live-video design hidden set se kabhi na chhupe. */
+    public static List<ProjectInfo> filterRunPickerVisible(List<ProjectInfo> runnable,
+                                                             java.util.Set<Integer> hidden,
+                                                             java.util.Set<Integer> liveVideoNumbers) {
         List<ProjectInfo> out = new ArrayList<>();
         if (runnable == null) return out;
         for (ProjectInfo p : runnable) {
             if (p == null) continue;
-            if (hidden != null && hidden.contains(p.number)) continue;
+            boolean live = liveVideoNumbers != null
+                && liveVideoNumbers.contains(p.number);
+            if (!live && hidden != null && hidden.contains(p.number)) continue;
             out.add(p);
         }
         return out;
@@ -782,12 +803,37 @@ public final class BulkProjects {
      */
     public static List<ProjectInfo> filterRunPickerToggleable(
             List<ProjectInfo> projects, Map<Integer, Integer> wallpapersByNumber) {
+        return filterRunPickerToggleable(projects, wallpapersByNumber, null);
+    }
+
+    /**
+     * v168: live-video (.live_video marker) designs List Settings
+     * toggle list me NA ayen — poster logic khatam, un ka show
+     * sirf video count se hai. Baqi 1-image toggle pehle jaisa.
+     */
+    public static List<ProjectInfo> filterRunPickerToggleable(
+            List<ProjectInfo> projects, Map<Integer, Integer> wallpapersByNumber,
+            java.util.Set<Integer> liveVideoNumbers) {
         List<ProjectInfo> out = new ArrayList<>();
         if (projects == null) return out;
         for (ProjectInfo p : projects) {
             if (p == null || p.number <= 0 || wallpapersByNumber == null) continue;
+            if (liveVideoNumbers != null && liveVideoNumbers.contains(p.number)) continue;
             Integer w = wallpapersByNumber.get(p.number);
             if (w != null && w == 1) out.add(p);
+        }
+        return out;
+    }
+
+    /** Marker walay design numbers ka set (disk pehchan). */
+    public static java.util.Set<Integer> liveVideoNumbers(
+            List<ProjectInfo> projects) {
+        java.util.Set<Integer> out = new java.util.TreeSet<>();
+        if (projects == null) return out;
+        for (ProjectInfo p : projects) {
+            if (p != null && p.number > 0 && isLiveVideoDesign(p.number)) {
+                out.add(p.number);
+            }
         }
         return out;
     }

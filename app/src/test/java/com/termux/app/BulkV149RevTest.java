@@ -350,7 +350,7 @@ public class BulkV149RevTest {
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.PERM_API));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.PERM_API_INSTALL));
         assertTrue(BulkStrings.hasBothLanguages(BulkStrings.PERM_API_DONE));
-        assertEquals("Ye app ke andar hi hai — Termux Mod dobara kholo, scan files khud theek ho jayengi",
+        assertEquals("Ye app ke andar hi hai — Mock Studio dobara kholo, scan files khud theek ho jayengi",
             BulkStrings.get(BulkStrings.PERM_API_INSTALL, true));
         assertEquals("Done", BulkStrings.get(BulkStrings.PERM_API_DONE, false));
         assertEquals("Done", BulkStrings.get(BulkStrings.PERM_API_DONE, true));

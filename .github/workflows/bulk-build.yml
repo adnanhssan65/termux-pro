@@ -205,7 +205,7 @@ jobs:
       - name: Unit tests (projects.conf parser + BulkProjects + BulkStaging)
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests "com.termux.app.ProjectsConfTest" --tests "com.termux.app.BulkProjectsTest" --tests "com.termux.app.BulkStagingTest" --tests "com.termux.app.BulkDuplicatesTest" --tests "com.termux.app.BulkStringsTest" --tests "com.termux.app.BulkPermissionCommandsTest" --tests "com.termux.app.BulkFontsTest" --tests "com.termux.app.BulkRunSettingsTest" --tests "com.termux.app.BulkGallerySelectTest" --tests "com.termux.app.BulkFileManagerTest" --tests "com.termux.app.BulkStorageAccessTest" --tests "com.termux.app.BulkRunHelperTest" --tests "com.termux.app.BulkLogTest" --tests "com.termux.app.BulkGalleryStateTest" --tests "com.termux.app.BulkPreviewSourceTest" --tests "com.termux.app.BulkDropFoldersTest" --tests "com.termux.app.BulkV133Test" --tests "com.termux.app.BulkEdgeBlendTest" --tests "com.termux.app.BulkLogStyleTest" --tests "com.termux.app.BulkV134Test" --tests "com.termux.app.BulkV135Test" --tests "com.termux.app.BulkV166VideoTest" --tests "com.termux.app.BulkV166ProjectsTest" --tests "com.termux.app.BulkV166BlinkTest" --stacktrace
+          ./gradlew :app:testDebugUnitTest --tests "com.termux.app.ProjectsConfTest" --tests "com.termux.app.BulkProjectsTest" --tests "com.termux.app.BulkStagingTest" --tests "com.termux.app.BulkDuplicatesTest" --tests "com.termux.app.BulkStringsTest" --tests "com.termux.app.BulkPermissionCommandsTest" --tests "com.termux.app.BulkFontsTest" --tests "com.termux.app.BulkRunSettingsTest" --tests "com.termux.app.BulkGallerySelectTest" --tests "com.termux.app.BulkFileManagerTest" --tests "com.termux.app.BulkStorageAccessTest" --tests "com.termux.app.BulkRunHelperTest" --tests "com.termux.app.BulkLogTest" --tests "com.termux.app.BulkGalleryStateTest" --tests "com.termux.app.BulkPreviewSourceTest" --tests "com.termux.app.BulkDropFoldersTest" --tests "com.termux.app.BulkV133Test" --tests "com.termux.app.BulkEdgeBlendTest" --tests "com.termux.app.BulkLogStyleTest" --tests "com.termux.app.BulkV134Test" --tests "com.termux.app.BulkV135Test" --tests "com.termux.app.BulkV166VideoTest" --tests "com.termux.app.BulkV166ProjectsTest" --tests "com.termux.app.BulkV166BlinkTest" --tests "com.termux.app.BulkV168Test" --stacktrace
 
       - name: APK build (release, signed)
         env:
@@ -292,18 +292,18 @@ jobs:
           bad = [n for n in names if n.endswith(".tar.gz") or n == "assets/termux-usr.tar"]
           assert not bad, "FAIL: ghalat naam wali asset APK me hai: %s" % bad
           # v124: bundled projects — zips sahi naam ke sath, STORED (raw) hon
-          # v159: ab tamam 24 projects bundled hain (1..24)
-          for pn in range(1, 25):
+          # v168: ab tamam 28 projects bundled hain (1..28)
+          for pn in range(1, 29):
               entry = "assets/bulk/projects/mockup_project_%d.zip" % pn
               assert entry in names, "FAIL: bundled project APK me nahi: %s" % entry
               bi = z.getinfo(entry)
               assert bi.compress_type == 0, "FAIL: bundled zip STORED nahi hai: %s" % entry
               assert bi.file_size > 10000, "FAIL: bundled zip ghair-mamooli chhota hai: %s" % entry
-          print("BUNDLED PROJECTS CHECK OK (24)")
-          # v132: bundled frame previews — tamam (p1..p24.jpg) andar hon
+          print("BUNDLED PROJECTS CHECK OK (28)")
+          # v132: bundled frame previews — tamam (p1..p28.jpg) andar hon
           # v163: har preview asal JPEG bhi ho (SOI/EOI markers) — khaali
           # ya kharab file APK me ho to project bina preview reh jata hai
-          for pn in range(1, 25):
+          for pn in range(1, 29):
               entry = "assets/bulk/previews/p%d.jpg" % pn
               assert entry in names, "FAIL: bundled preview APK me nahi: %s" % entry
               pi = z.getinfo(entry)
@@ -311,7 +311,7 @@ jobs:
               data = z.read(entry)
               assert data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9", \
                   "FAIL: bundled preview asal JPEG nahi hai: %s" % entry
-          print("BUNDLED PREVIEWS CHECK OK (24)")
+          print("BUNDLED PREVIEWS CHECK OK (28)")
           print("ASSET CHECK OK")
           PYEOF
 

@@ -70,7 +70,7 @@ public class BulkV135Test {
     @Test
     public void defaultNameIsTermuxPro() {
         // v139: factory default naam ab "Termux Mod" hai (owner ki hidayat)
-        assertEquals("Termux Mod", BulkPanelSettings.DEFAULT_NAME);
+        assertEquals("Mock Studio", BulkPanelSettings.DEFAULT_NAME);
         assertEquals("Termux Mod", BulkPanelSettings.sanitizeName(null));
         assertEquals("Termux Mod", BulkPanelSettings.sanitizeName("   "));
     }

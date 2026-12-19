@@ -127,6 +127,13 @@ public class BulkGalleryActivity extends Activity {
     // setting se alag persisted, cycle wohi 2-6
     private int mVideoCols = 4;
     private int mProjectNumber = -1;
+    // v168: hub screen skip — Show More Options ab gallery
+    // folders screen par chhoti row me (session state)
+    private static boolean sShowMoreOptions = false;
+    private LinearLayout mMoreBox;
+    private TextView mShowMoreLabel;
+    private ImageView mShowMoreChevron;
+    private TextView mDupBadge;
 
     // Grid state — v131 (Defect 2 fix): ids LOAD order me (Newest
     // pehle) + DISPLAY order ki alag list; selection image ID par.
@@ -554,9 +561,31 @@ public class BulkGalleryActivity extends Activity {
         // (pehle khaali box ata tha — coverId -1 pass ho raha tha)
         // v166: video mode me yehi list All Videos + video buckets
         // dikhati hai (apna count/cover — image state alag rehta hai)
+        // v168: Show More Options chhoti row sab se upar —
+        // Duplicate Check + Preview Added Images is ke peeche
+        body.addView(showMoreRow());
+        mMoreBox = new LinearLayout(this);
+        mMoreBox.setOrientation(LinearLayout.VERTICAL);
+        mDupBadge = new TextView(this);
+        LinearLayout.LayoutParams dupLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56));
+        dupLp.topMargin = BulkTheme.dp(this, 10);
+        mMoreBox.addView(moreOptionRow(R.drawable.ic_bulk_copy,
+            BulkStrings.t(this, BulkStrings.DUPLICATE_CHECK), mDupBadge,
+            () -> startActivity(new Intent(this, BulkDuplicatesActivity.class))), dupLp);
+        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56));
+        prevLp.topMargin = BulkTheme.dp(this, 10);
+        mMoreBox.addView(moreOptionRow(R.drawable.ic_bulk_eye,
+            BulkStrings.t(this, BulkStrings.PREVIEW_ADDED), null,
+            () -> startActivity(new Intent(this, BulkPreviewActivity.class))), prevLp);
+        body.addView(mMoreBox);
+        applyShowMoreState();
+        refreshDupBadge();
+
         LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        allLp.topMargin = 0;
+        allLp.topMargin = BulkTheme.dp(this, 10);
         body.addView(folderRow(null,
             BulkStrings.t(this, mVideoMode ? BulkStrings.ALL_VIDEOS : BulkStrings.ALL_IMAGES),
             mVideoMode ? mVideoTotalCount : mTotalCount,
@@ -582,6 +611,107 @@ public class BulkGalleryActivity extends Activity {
         }
         setContentView(root);
         BulkFonts.apply(this);
+    }
+
+    /** v168 chhoti "Show More Options" row (hub wali hi shakal). */
+    private LinearLayout showMoreRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.secondaryBg(this));
+        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
+        ImageView icon = BulkTheme.icon(this, R.drawable.ic_bulk_menu,
+            BulkTheme.accent(this), 18);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        row.addView(icon);
+        mShowMoreLabel = new TextView(this);
+        mShowMoreLabel.setTextSize(13.5f);
+        mShowMoreLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mShowMoreLabel.setTextColor(BulkTheme.accent(this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        llp.leftMargin = BulkTheme.dp(this, 10);
+        mShowMoreLabel.setLayoutParams(llp);
+        row.addView(mShowMoreLabel);
+        mShowMoreChevron = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
+            BulkTheme.accent(this), 16);
+        mShowMoreChevron.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
+        row.addView(mShowMoreChevron);
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            sShowMoreOptions = !sShowMoreOptions;
+            applyShowMoreState();
+        });
+        return row;
+    }
+
+    private void applyShowMoreState() {
+        if (mMoreBox != null) {
+            mMoreBox.setVisibility(sShowMoreOptions ? View.VISIBLE : View.GONE);
+        }
+        if (mShowMoreLabel != null) {
+            mShowMoreLabel.setText(BulkStrings.t(this, sShowMoreOptions
+                ? BulkStrings.HIDE_OPTIONS
+                : BulkStrings.SHOW_MORE_OPTIONS));
+        }
+        if (mShowMoreChevron != null) {
+            mShowMoreChevron.setRotation(sShowMoreOptions ? -90f : 90f);
+        }
+    }
+
+    /** Show More ke andar ki pill row (hub wali hi). */
+    private LinearLayout moreOptionRow(int iconRes, String label,
+                                       TextView badge, final Runnable onTap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
+        FrameLayout iconBox = new FrameLayout(this);
+        iconBox.setBackground(BulkTheme.iconBoxBg(this));
+        iconBox.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 34), BulkTheme.dp(this, 34)));
+        ImageView iv = BulkTheme.icon(this, iconRes, BulkTheme.accent(this), 17);
+        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(
+            BulkTheme.dp(this, 17), BulkTheme.dp(this, 17));
+        ip.gravity = Gravity.CENTER;
+        iv.setLayoutParams(ip);
+        iconBox.addView(iv);
+        row.addView(iconBox);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(BulkTheme.textMain(this));
+        tv.setTextSize(14);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = BulkTheme.dp(this, 11);
+        tv.setLayoutParams(lp);
+        row.addView(tv);
+        if (badge != null) {
+            badge.setTextSize(11);
+            badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            badge.setTextColor(0xFF1A1200);
+            badge.setGravity(Gravity.CENTER);
+            badge.setBackground(BulkTheme.roundedBg(this, 0xFFFFB300, 9, 0, 0));
+            badge.setPadding(BulkTheme.dp(this, 7), BulkTheme.dp(this, 2),
+                BulkTheme.dp(this, 7), BulkTheme.dp(this, 2));
+            badge.setVisibility(View.GONE);
+            row.addView(badge);
+        }
+        row.setClickable(true);
+        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+        return row;
+    }
+
+    private void refreshDupBadge() {
+        if (mDupBadge == null) return;
+        int n = BulkDuplicatesStore.count(this);
+        mDupBadge.setText(String.valueOf(n));
+        mDupBadge.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
     }
 
     /**

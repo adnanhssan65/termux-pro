@@ -879,7 +879,7 @@ public final class BulkTheme {
         TextView title = new TextView(a);
         // v135: About ka title Control Panel wale App Name se
         title.setText(BulkStrings.t(a, BulkStrings.ABOUT_TITLE)
-            .replace("Termux Mod", BulkPanelSettings.appName(a)));
+            .replace("Mock Studio", BulkPanelSettings.appName(a)));
         title.setTextSize(15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(accent(a));

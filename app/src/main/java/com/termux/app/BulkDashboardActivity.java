@@ -913,7 +913,21 @@ public class BulkDashboardActivity extends Activity {
                 case BulkPanelSettings.ROW_ADD:
                 default:
                     p = pill(R.drawable.ic_bulk_image, BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS),
-                        v -> openScreen(BulkWallpapersActivity.class, "Wallpapers wali screen nahi khul saki."));
+                        v -> {
+                            // v168: Home Add seedha gallery folders —
+                            // beech wali hub/menu screen skip.
+                            // Stage host rehta hai taake Add ke
+                            // baad Step 1 / Drop Box waisa hi aye.
+                            try {
+                                Intent add = new Intent(this, BulkStageActivity.class);
+                                add.putExtra(BulkStageActivity.EXTRA_OPEN_GALLERY, true);
+                                startActivity(add);
+                            } catch (Exception e) {
+                                Toast.makeText(this,
+                                    "Wallpapers wali screen nahi khul saki.",
+                                    Toast.LENGTH_SHORT).show();
+                            }
+                        });
                     break;
             }
             if (firstPill) {
@@ -1250,7 +1264,7 @@ public class BulkDashboardActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView version = new TextView(this);
-        version.setText("Termux Mod v165");
+        version.setText("Mock Studio v168");
         version.setTextSize(11);
         version.setTextColor(BulkTheme.textMuted(this));
         footer.addView(version, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -1408,8 +1422,8 @@ public class BulkDashboardActivity extends Activity {
      * BulkProjects.filterRunnable). Upar gear icon = List Settings
      * sheet (v165: sirf 1-item projects ke "Show in this list"
      * toggles; OFF wale picker se chhupte hain, ginti 2+ par
-     * auto wapas; Run Settings HD + Size + Auto/Manual usi sheet
-     * ki pehli row se khulta hai). Tap par BulkRunHelper run
+     * auto wapas; v168 Run Settings row sheet se khatam hai).
+     * Tap par BulkRunHelper run
      * karta hai.
      */
     private void showQuickRun() {
@@ -1471,17 +1485,18 @@ public class BulkDashboardActivity extends Activity {
         // v165: chhupaye hue projects (gear wali sheet se OFF kiye
         // hue) picker se bahar; ginti 2+ ho jaye to OFF khud saaf
         // (auto-enable) or persisted set bhi durust ho jata hai
+        final java.util.Set<Integer> liveVideo =
+            BulkProjects.liveVideoNumbers(allProjects);
         final Runnable rebuildRunnable = () -> {
+            // v168: live-video design hidden/toggle se bahar —
+            // show sirf video count se; purana OFF bhi saaf
             java.util.Set<Integer> hidden = BulkProjects.clearAutoEnabledHidden(
-                BulkPanelSettings.runPickerHidden(this), counts);
+                BulkPanelSettings.runPickerHidden(this), counts, liveVideo);
             BulkPanelSettings.storeRunPickerHidden(this, hidden);
             runnable.clear();
-            // v167 fix: Run selection par empty-hide NAHI
-            // (sirf Delete & Folder list me); v165 hide rule
-            // or ginti 2+ auto-wapas waisa hi
             runnable.addAll(BulkProjects.filterRunPickerVisible(
                 BulkProjects.filterRunnable(allProjects, counts),
-                hidden));
+                hidden, liveVideo));
         };
         rebuildRunnable.run();
 
@@ -1515,8 +1530,9 @@ public class BulkDashboardActivity extends Activity {
         });
 
         // v165: gear = List Settings sheet (sirf 1-item projects ke
-        // "Show in this list" toggles) + Run Settings ka rasta
-        gear.setOnClickListener(v -> showRunPickerSheet(allProjects, counts, () -> {
+        // "Show in this list" toggles). v168: Run Settings row yahan
+        // se khatam (Adnan) — wo Control Panel se milta hai.
+        gear.setOnClickListener(v -> showRunPickerSheet(allProjects, counts, liveVideo, () -> {
             rebuildRunnable.run();
             refreshList.run();
         }));
@@ -1531,39 +1547,17 @@ public class BulkDashboardActivity extends Activity {
      * (default ON). OFF kiya hua project picker se chhup jata
      * hai (choice persisted rehti hai); ginti 2+ ho jaye to woh
      * project picker me aam tor par khud dikhta hai or is list
-     * se bhi nikal jata hai. Upar Run Settings (HD/Size) ki row
-     * pehle wali hi hai.
+     * se bhi nikal jata hai. v168: Run Settings row is sheet se
+     * khatam hai (Adnan) — sirf toggles rehte hain.
      */
     private void showRunPickerSheet(
             final java.util.List<BulkProjects.ProjectInfo> allProjects,
             final java.util.Map<Integer, Integer> counts,
+            final java.util.Set<Integer> liveVideo,
             final Runnable onChanged) {
         final android.app.Dialog sheet = new android.app.Dialog(this);
         LinearLayout panel = BulkTheme.modalPanel(this,
             BulkStrings.t(this, BulkStrings.RUN_PICKER_LIST_SETTINGS), sheet);
-
-        // Run Settings row (pehle gear yahi kholta tha — rasta mehfooz)
-        LinearLayout rsRow = new LinearLayout(this);
-        rsRow.setOrientation(LinearLayout.HORIZONTAL);
-        rsRow.setGravity(Gravity.CENTER_VERTICAL);
-        rsRow.setBackground(BulkTheme.pillBg(this));
-        rsRow.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 11),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 11));
-        rsRow.setClickable(true);
-        TextView rsLabel = new TextView(this);
-        rsLabel.setText(BulkStrings.t(this, BulkStrings.RUN_SETTINGS));
-        rsLabel.setTextSize(13.5f);
-        rsLabel.setTypeface(medium());
-        rsLabel.setTextColor(BulkTheme.textMain(this));
-        rsRow.addView(rsLabel, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView rsChev = new TextView(this);
-        rsChev.setText("›");
-        rsChev.setTextSize(17);
-        rsChev.setTextColor(BulkTheme.textMuted(this));
-        rsRow.addView(rsChev);
-        rsRow.setOnClickListener(v -> BulkRunHelper.showRunSettings(this));
-        panel.addView(rsRow);
 
         TextView note = new TextView(this);
         note.setText(BulkStrings.t(this, BulkStrings.RUN_PICKER_AUTO_NOTE));
@@ -1573,11 +1567,11 @@ public class BulkDashboardActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         np.setMargins(0, BulkTheme.dp(this, 10), 0, BulkTheme.dp(this, 2));
         note.setLayoutParams(np);
-        panel.addView(note);
 
-        // Sirf theek-1 ginti wale projects (owner correction)
+        // Sirf theek-1 ginti wale projects; v168 live-video bahar
         java.util.List<BulkProjects.ProjectInfo> toggleable =
-            BulkProjects.filterRunPickerToggleable(allProjects, counts);
+            BulkProjects.filterRunPickerToggleable(allProjects, counts, liveVideo);
+        if (!toggleable.isEmpty()) panel.addView(note);
         final java.util.Set<Integer> hidden = BulkPanelSettings.runPickerHidden(this);
         if (toggleable.isEmpty()) {
             TextView none = new TextView(this);

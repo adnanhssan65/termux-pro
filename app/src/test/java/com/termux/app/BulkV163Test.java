@@ -123,7 +123,7 @@ public class BulkV163Test {
         String gradle = findSource(GRADLE);
         assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v165"));
+        assertTrue(dash.contains("Mock Studio v168"));
     }
 
     // ------------------------------------------------------------ 7 presets (pure)
@@ -437,7 +437,7 @@ public class BulkV163Test {
      */
     @Test
     public void everyBundledProjectHasDecodablePreviewAsset() throws Exception {
-        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 24; n++) {
             assertTrue("bundled range me nahi: " + n,
                 BulkPreviewSource.hasBundledRange(n));
@@ -456,7 +456,7 @@ public class BulkV163Test {
             assertTrue("preview asset khaali: p" + n + ".jpg",
                 dims[0] > 0 && dims[1] > 0);
         }
-        assertFalse(BulkPreviewSource.hasBundledRange(25));
+        assertFalse(BulkPreviewSource.hasBundledRange(29));
     }
 
     /**

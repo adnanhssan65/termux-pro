@@ -107,6 +107,11 @@ public final class BulkRunSettings {
         // PEHLE — un ke sawal ginti me mukhtalif hain (1 / 0).
         if (s.equals("w20.py")) return PromptProfile.SINGLE;
         if (s.equals("w21.py")) return PromptProfile.NONE;
+        // v168: 25-28 bundled — w26 sirf Mode sawal (SINGLE),
+        // w28 live automatic (NONE, w21 jaisa); w25/w27 ADNAN
+        // (Mode + Size) aam w<N> rule se.
+        if (s.equals("w26.py")) return PromptProfile.SINGLE;
+        if (s.equals("w28.py")) return PromptProfile.NONE;
         if (s.equals("adnan_core.py") || s.equals("adnan_core_4.py")
             || s.equals("dual_core.py") || s.equals("project3_core.py")
             || s.matches("w\\d+\\.py")) {

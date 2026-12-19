@@ -1,0 +1,199 @@
+package com.termux.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * v168: live-video (.live_video marker) design List Settings
+ * toggle list me na aye, hidden set se na chhupe, purana OFF
+ * saaf ho. Baqi 1-image toggle pehle jaisa exact.
+ */
+public class BulkV168Test {
+
+    private static BulkProjects.ProjectInfo proj(int n) {
+        return new BulkProjects.ProjectInfo(n, "Design " + n, null, null, null, false);
+    }
+
+    @Test
+    public void liveVideoDesignNotInListSettingsToggleList() {
+        List<BulkProjects.ProjectInfo> all = Arrays.asList(
+            proj(21), proj(22), proj(28), proj(3));
+        Map<Integer, Integer> counts = new HashMap<>();
+        counts.put(21, 1); counts.put(22, 1);
+        counts.put(28, 1); counts.put(3, 2);
+        Set<Integer> live = new TreeSet<>(Arrays.asList(21, 28));
+        List<BulkProjects.ProjectInfo> t =
+            BulkProjects.filterRunPickerToggleable(all, counts, live);
+        assertEquals(1, t.size());
+        assertEquals(22, t.get(0).number);
+    }
+
+    @Test
+    public void liveVideoDesignNeverHiddenAndOldOffCleared() {
+        List<BulkProjects.ProjectInfo> runnable = Arrays.asList(
+            proj(21), proj(22));
+        Set<Integer> hidden = BulkProjects.parseRunPickerHidden("21,22");
+        Set<Integer> live = new TreeSet<>(Arrays.asList(21));
+        // Purana OFF live design ka saaf, baqi ka rehta hai
+        Map<Integer, Integer> counts = new HashMap<>();
+        counts.put(21, 1); counts.put(22, 1);
+        Set<Integer> cleared =
+            BulkProjects.clearAutoEnabledHidden(hidden, counts, live);
+        assertFalse(cleared.contains(21));
+        assertTrue(cleared.contains(22));
+        // Hidden set me reh bhi jaye to live design show hota hai
+        List<BulkProjects.ProjectInfo> vis =
+            BulkProjects.filterRunPickerVisible(runnable, hidden, live);
+        assertEquals(1, vis.size());
+        assertEquals(21, vis.get(0).number);
+        // Baqi design 2+ par auto wapas pehle jaisa
+        counts.put(22, 2);
+        assertFalse(BulkProjects.clearAutoEnabledHidden(
+            hidden, counts, live).contains(22));
+    }
+
+    @Test
+    public void wiringAndVersion() throws Exception {
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        String dash = null, gradle = null;
+        for (int i = 0; i < 8 && dir != null; i++) {
+            File a = new File(dir,
+                "app/src/main/java/com/termux/app/BulkDashboardActivity.java");
+            File g = new File(dir, "app/build.gradle");
+            if (a.isFile()) {
+                dash = new String(Files.readAllBytes(a.toPath()),
+                    StandardCharsets.UTF_8);
+                gradle = new String(Files.readAllBytes(g.toPath()),
+                    StandardCharsets.UTF_8);
+                break;
+            }
+            dir = dir.getParentFile();
+        }
+        assertTrue(dash != null);
+        assertTrue(dash.contains("BulkProjects.liveVideoNumbers(allProjects)"));
+        assertTrue(dash.contains(
+            "filterRunPickerToggleable(allProjects, counts, liveVideo)"));
+        assertTrue(gradle.contains("versionCode 168"));
+    }
+
+    @Test
+    public void favoritesAndSortSeparateSections() {
+        // Favorites custom tartib me, baqi custom tartib me —
+        // order() favorites ko pehle rakhta hai, picker inhe
+        // ALAG sections me dikhata hai (mix nahi)
+        List<Integer> nums = Arrays.asList(1, 2, 3, 4, 5);
+        Set<Integer> fav = new HashSet<>(Arrays.asList(4, 2));
+        List<Integer> custom = Arrays.asList(5, 4, 3, 2, 1);
+        List<Integer> out = BulkFavorites.order(nums, fav, custom);
+        assertEquals(Arrays.asList(4, 2, 5, 3, 1), out);
+        // Unknown design apne group ke aakhir me number tartib se
+        List<Integer> out2 = BulkFavorites.order(
+            Arrays.asList(1, 9, 4), new HashSet<>(Arrays.asList(9)),
+            Arrays.asList(4, 1));
+        assertEquals(Arrays.asList(9, 4, 1), out2);
+        // Koi favorite/custom na ho to number tartib (purana)
+        assertEquals(Arrays.asList(1, 2, 3), BulkFavorites.order(
+            Arrays.asList(3, 1, 2), null, null));
+        assertEquals("Mock Studio", BulkNotificationBrand.NAME);
+    }
+
+    @Test
+    public void batchWiring() throws Exception {
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        String root = null;
+        for (int i = 0; i < 8 && dir != null; i++) {
+            if (new File(dir, "app/build.gradle").isFile()) {
+                root = dir.getPath();
+                break;
+            }
+            dir = dir.getParentFile();
+        }
+        assertTrue(root != null);
+        java.util.function.Function<String, String> read = rel -> {
+            try {
+                return new String(Files.readAllBytes(
+                    new File(root, rel).toPath()), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        String base = "app/src/main/java/com/termux/app/";
+        // Notification Mock Studio
+        String svc = read.apply(base + "TermuxService.java");
+        assertTrue(svc.contains("BulkNotificationBrand.NAME"));
+        assertFalse(svc.contains("ic_service_notification"));
+        // Delete/Add: bundled removed design wapas na aye,
+        // Add par bin entry saaf
+        assertTrue(read.apply(base + "BulkProjectBundles.java")
+            .contains("BulkRecycleBin.hasEntry(n)"));
+        assertTrue(read.apply(base + "BulkProjectInstaller.java")
+            .contains("BulkRecycleBin.deleteForever(n)"));
+        // Home Add seedha gallery, hub skip
+        String dash = read.apply(base + "BulkDashboardActivity.java");
+        assertTrue(dash.contains("EXTRA_OPEN_GALLERY"));
+        assertFalse(dash.contains("BulkWallpapersActivity.class"));
+        // Gallery par Show More Options
+        String gal = read.apply(base + "BulkGalleryActivity.java");
+        assertTrue(gal.contains("showMoreRow()"));
+        assertTrue(gal.contains("BulkDuplicatesActivity.class"));
+        assertTrue(gal.contains("BulkPreviewActivity.class"));
+        // Select Design picker: favorites/sort alag sections
+        String stage = read.apply(base + "BulkStageActivity.java");
+        assertTrue(stage.contains("splitPickerForDisplay"));
+        assertTrue(stage.contains("FAVORITES_HEADER"));
+        assertTrue(stage.contains("ALL_DESIGNS_HEADER"));
+        assertTrue(stage.contains("BulkFavorites.toggle"));
+        assertTrue(stage.contains("onPickerDragTouch"));
+        // Designs (Delete & Folder) + All Designs me favorites NAHI
+        assertFalse(read.apply(base + "BulkProjectsActivity.java")
+            .contains("BulkFavorites"));
+        assertFalse(read.apply(base + "BulkAllDesignsActivity.java")
+            .contains("BulkFavorites"));
+        // Asal app naam Mock Studio: sidebar footer + default naam,
+        // purana "Termux Mod v165" kahin visible nahi
+        assertTrue(dash.contains("Mock Studio v168"));
+        assertFalse(dash.contains("Termux Mod v165"));
+        assertEquals("Mock Studio", BulkPanelSettings.DEFAULT_NAME);
+        assertTrue(read.apply("app/src/main/res/values/strings.xml")
+            .contains("<!ENTITY TERMUX_APP_NAME \"Mock Studio\">"));
+    }
+
+    @Test
+    public void bundledRangeNowOneToTwentyEight() {
+        assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        for (int n = 1; n <= 28; n++) {
+            assertTrue("bundled p" + n, BulkPreviewSource.isBundledProject(n));
+            assertTrue("range p" + n, BulkPreviewSource.hasBundledRange(n));
+        }
+        assertFalse(BulkPreviewSource.isBundledProject(29));
+        assertFalse(BulkPreviewSource.hasBundledRange(0));
+    }
+
+    @Test
+    public void newBundledPromptProfiles() {
+        // w25/w27: Mode + Size (ADNAN); w26: sirf Mode (SINGLE);
+        // w28: live automatic, koi sawal nahi (NONE, w21 jaisa)
+        assertEquals(BulkRunSettings.PromptProfile.ADNAN,
+            BulkRunSettings.profileForScript("w25.py"));
+        assertEquals(BulkRunSettings.PromptProfile.SINGLE,
+            BulkRunSettings.profileForScript("w26.py"));
+        assertEquals(BulkRunSettings.PromptProfile.ADNAN,
+            BulkRunSettings.profileForScript("w27.py"));
+        assertEquals(BulkRunSettings.PromptProfile.NONE,
+            BulkRunSettings.profileForScript("w28.py"));
+    }
+}

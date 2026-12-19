@@ -58,6 +58,8 @@ public final class BulkStrings {
     // (keys andar ke naam hain; dikhai dene wala lafz Design hai)
     public static final String HOME_DELETE = "home_delete";
     public static final String ALL_DESIGNS = "all_designs";
+    public static final String FAVORITES_HEADER = "favorites_header";
+    public static final String ALL_DESIGNS_HEADER = "all_designs_header";
     public static final String ALL_DESIGNS_SUBTITLE = "all_designs_subtitle";
     public static final String ALL_DESIGNS_SEARCH = "all_designs_search";
     public static final String MOCKUPS_COUNT_FMT = "mockups_count_fmt";
@@ -513,10 +515,10 @@ public final class BulkStrings {
         put(PERMISSIONS, "Permissions", "Permissions");
         put(CHECK_FOR_UPDATES, "Check for Updates", "Update Check Karo");
         put(ABOUT, "About", "App Ke Bare Me");
-        put(ABOUT_TITLE, "About Termux Mod", "Termux Mod Ke Bare Me");
+        put(ABOUT_TITLE, "About Mock Studio", "Mock Studio Ke Bare Me");
         put(ABOUT_BODY,
-            "A streamlined Termux terminal & automated phone mockup generator built for effortless one-tap workflows.",
-            "Ek asaan Termux terminal aur automatic phone mockup generator — one-tap workflows ke liye banaya gaya.");
+            "A streamlined Mock Studio terminal & automated phone mockup generator built for effortless one-tap workflows.",
+            "Ek asaan Mock Studio terminal aur automatic phone mockup generator — one-tap workflows ke liye banaya gaya.");
         put(CLOSE, "Close", "Band Karo");
         put(CANCEL, "Cancel", "Cancel Karo");
         put(BACKGROUND, "Background", "Background");
@@ -536,6 +538,10 @@ public final class BulkStrings {
         // (preview wale alfaaz dono zubano me wahi)
         put(HOME_DELETE, "Delete & Folder", "Delete & Folder");
         put(ALL_DESIGNS, "All Designs", "All Designs");
+        put(FAVORITES_HEADER, "FAVORITES — HAMESHA UPAR",
+            "FAVORITES — HAMESHA UPAR");
+        put(ALL_DESIGNS_HEADER, "ALL DESIGNS — DRAG KARKE SORT KAREIN",
+            "ALL DESIGNS — DRAG KARKE SORT KAREIN");
         put(ALL_DESIGNS_SUBTITLE, "%d designs - tap to open",
             "%d designs - tap to open");
         put(ALL_DESIGNS_SEARCH, "Design search karein...", "Design search karein...");
@@ -689,8 +695,8 @@ public final class BulkStrings {
         // dawa ghalat tha. PERM_API_INSTALL ab sirf repair ki
         // hidayat hai (kharab files app khud theek karti hai).
         put(PERM_API, "Media Scan (Built-in)", "Media Scan (App ke andar)");
-        put(PERM_API_INSTALL, "Built into the app — reopen Termux Mod and the scan files repair themselves",
-            "Ye app ke andar hi hai — Termux Mod dobara kholo, scan files khud theek ho jayengi");
+        put(PERM_API_INSTALL, "Built into the app — reopen Mock Studio and the scan files repair themselves",
+            "Ye app ke andar hi hai — Mock Studio dobara kholo, scan files khud theek ho jayengi");
         put(PERM_API_DONE, "Done", "Done");
         put(PERM_STORAGE_HINT, "To read and save your wallpapers.",
             "Wallpapers parhne/likhne ke liye.");
@@ -705,8 +711,8 @@ public final class BulkStrings {
             "Nayi update isi app se lagane ke liye.");
         put(PERM_AUTOSTART, "Background / Auto-start", "Background / Auto-start");
         put(PERM_AUTOSTART_HINT,
-            "Let the app keep running in the background — open your phone's setting and allow Termux Mod. (The app cannot check this one itself, so no tick is shown — it is enabled only in the phone setting.)",
-            "Screen band hone par bhi app chalta rahe — apne phone ki setting kholo aur Termux Mod ko Allow karo. (Ye wali app khud check nahi kar sakti, is liye tick nahi dikhta — ye sirf phone ki setting se on hoti hai.)");
+            "Let the app keep running in the background — open your phone's setting and allow Mock Studio. (The app cannot check this one itself, so no tick is shown — it is enabled only in the phone setting.)",
+            "Screen band hone par bhi app chalta rahe — apne phone ki setting kholo aur Mock Studio ko Allow karo. (Ye wali app khud check nahi kar sakti, is liye tick nahi dikhta — ye sirf phone ki setting se on hoti hai.)");
         put(PERM_DONE_TOAST, "Permissions done ✔ — now choose your design",
             "Permissions ho gayi ✔ — ab apna design chuno");
         put(PERM_ALL_DONE_TOAST, "All permissions done ✔", "Sab permissions ho gayi ✔");

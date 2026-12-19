@@ -70,6 +70,13 @@ public final class BulkProjectBundles {
             int n = BulkProjects.parseFolderNumber(baseName);
             if (n <= 0) continue;
             if (BulkProjects.projectDir(n).exists()) continue; // pehle se hai — hath nahi lagana
+            // v168: user ne Remove kiya ho (Recycle Bin me hai)
+            // to bundled copy khud wapas NA lagao — warna design
+            // list me bhi or bin me bhi aa jata tha or naya ZIP
+            // Add karne par PROJECT_EXISTS issue karta tha.
+            // Wapas lana ho to Restore / Delete Forever / naya
+            // ZIP Add — teeno raste owner ke apne hain.
+            if (BulkRecycleBin.hasEntry(n)) continue;
             try {
                 if (installOne(context, assetName)) changed = true;
             } catch (Exception e) {
@@ -94,6 +101,7 @@ public final class BulkProjectBundles {
             }
             int n = BulkProjects.parseFolderNumber(rootFolder);
             if (n <= 0 || BulkProjects.projectDir(n).exists()) return false;
+            if (BulkRecycleBin.hasEntry(n)) return false; // v168 removed design
 
             List<String> rootFiles = new ArrayList<>();
             String prefix = rootFolder + "/";

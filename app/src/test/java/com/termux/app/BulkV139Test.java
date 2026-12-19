@@ -28,7 +28,7 @@ public class BulkV139Test {
 
     @Test
     public void bundledPreviewRangeCovers15To18() {
-        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 sab bundled (v147 me 21 tha)
+        assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 sab bundled (v147 me 21 tha)
         for (int n = 15; n <= 18; n++) {
             assertTrue("p" + n, BulkPreviewSource.hasBundledRange(n));
             assertEquals("bulk/previews/p" + n + ".jpg",
@@ -99,15 +99,14 @@ public class BulkV139Test {
 
     @Test
     public void factoryDefaultsAreTermuxMod() {
-        // App NAAM ka default ab bhi "Termux Mod" hai; launcher
-        // preset ka default v163 se Wall Frame tha, v165 se Mock
-        // Studio hai (alag cheezain)
-        assertEquals("Termux Mod", BulkPanelSettings.DEFAULT_NAME);
+        // App NAAM ka default v168 se "Mock Studio" hai (asal naam);
+        // launcher preset ka default bhi Mock Studio hai
+        assertEquals("Mock Studio", BulkPanelSettings.DEFAULT_NAME);
         assertEquals(BulkPanelSettings.ICON_MOCKSTUDIO, BulkPanelSettings.DEFAULT_ICON);
-        // Hero two-tone: "Termux" dark + "Mod" accent (akhri lafz index 7 se)
-        assertEquals(7, BulkPanelSettings.accentStart(BulkPanelSettings.DEFAULT_NAME));
+        // Hero two-tone: "Mock" dark + "Studio" accent (akhri lafz index 5 se)
+        assertEquals(5, BulkPanelSettings.accentStart(BulkPanelSettings.DEFAULT_NAME));
         Map<String, String> d = BulkPanelSettings.factoryDefaults();
-        assertEquals("s:Termux Mod", d.get("bulk_mockup|panel_app_name"));
+        assertEquals("s:Mock Studio", d.get("bulk_mockup|panel_app_name"));
         assertEquals("s:mockstudio", d.get("bulk_mockup|panel_icon"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_explicit"));
         assertEquals("b:false", d.get("bulk_mockup|panel_icon_v163_reset"));

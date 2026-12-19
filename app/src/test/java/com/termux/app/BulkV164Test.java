@@ -74,7 +74,7 @@ public class BulkV164Test {
         String gradle = findSource(GRADLE);
         assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
-        assertTrue(dash.contains("Termux Mod v165"));
+        assertTrue(dash.contains("Mock Studio v168"));
     }
 
     // ------------------------------------------------------------ home hero

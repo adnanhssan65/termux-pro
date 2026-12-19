@@ -130,6 +130,8 @@ public class BulkStageActivity extends Activity {
     // flow khatam hote hi continueGate intezar wala run
     // shuru karke ye screen band kar deti hai.
     public static final String EXTRA_GATE_PROJECT = "bulk_gate_project";
+    /** v168: Home Add se seedha gallery folders kholo (hub skip). */
+    public static final String EXTRA_OPEN_GALLERY = "bulk_open_gallery";
     public static final String EXTRA_GATE_TERMINAL = "bulk_gate_terminal";
     private int mGateProject = -1;
     private boolean mGateTerminal = false;
@@ -189,6 +191,15 @@ public class BulkStageActivity extends Activity {
     private boolean mInPicker = false;
     private String mPickerQuery = "";
     private LinearLayout mPickerList;
+    // v168 Select Design: favorites ALAG section, baqi sort
+    // ALAG section — mix nahi. Drag sirf apne section ke andar.
+    private ScrollView mPickerScroll;
+    private final List<Integer> mFavNumbers = new ArrayList<>();
+    private final List<Integer> mAllNumbers = new ArrayList<>();
+    private View mDragPanel;
+    private int mDragNumber = -1;
+    private float mDragStartRawY;
+    private int mDragLayoutTop;
     private android.widget.EditText mPickerSearch;
     private LinearLayout mPickerSearchRow;
 
@@ -214,6 +225,13 @@ public class BulkStageActivity extends Activity {
         setContentView(ui);
         BulkFonts.apply(this);
         loadStagedThumbs();
+        // v168: Home Add = seedha gallery folders. Back/Add ke
+        // baad yehi Stage screen (Step 1 / Drop Box) milti hai.
+        if (gateIntent != null
+                && gateIntent.getBooleanExtra(EXTRA_OPEN_GALLERY, false)
+                && mGateProject <= 0) {
+            openGallery();
+        }
     }
 
     @Override
@@ -708,17 +726,20 @@ public class BulkStageActivity extends Activity {
         row.addView(arrow);
 
         // Primary route (v127): app ki apni Gallery (drag-select wali)
-        row.setOnClickListener(v -> {
-            try {
-                Intent gallery = new Intent(this, BulkGalleryActivity.class);
-                // v166: video grid subtitle ke liye select-shuda project
-                gallery.putExtra(BulkGalleryActivity.EXTRA_PROJECT_NUMBER, mSelectedNumber);
-                startActivityForResult(gallery, REQ_GALLERY);
-            } catch (Exception e) {
-                launchPicker();
-            }
-        });
+        row.setOnClickListener(v -> openGallery());
         return row;
+    }
+
+    /** Gallery folders kholo (pick row + v168 Home Add dono yahi). */
+    private void openGallery() {
+        try {
+            Intent gallery = new Intent(this, BulkGalleryActivity.class);
+            // v166: video grid subtitle ke liye select-shuda project
+            gallery.putExtra(BulkGalleryActivity.EXTRA_PROJECT_NUMBER, mSelectedNumber);
+            startActivityForResult(gallery, REQ_GALLERY);
+        } catch (Exception e) {
+            launchPicker();
+        }
     }
 
     /** Secondary chhota option: purana system picker (gallery na chale to bhi rasta). */
@@ -953,6 +974,7 @@ public class BulkStageActivity extends Activity {
         root.addView(mPickerSearchRow);
 
         ScrollView scroll = new ScrollView(this);
+        mPickerScroll = scroll;
         scroll.setFillViewport(false);
         mPickerList = new LinearLayout(this);
         mPickerList.setOrientation(LinearLayout.VERTICAL);
@@ -990,17 +1012,43 @@ public class BulkStageActivity extends Activity {
     private void refreshPickerList() {
         if (mPickerList == null) return;
         mPickerList.removeAllViews();
+        // v168: favorites ALAG section, baqi sort ALAG section.
+        // Dono ke andar custom (drag) tartib, unknown number
+        // tartib se. Saaray designs show hote hain (0 walay bhi).
+        List<BulkProjects.ProjectInfo> favorites = new ArrayList<>();
+        List<BulkProjects.ProjectInfo> rest = new ArrayList<>();
+        splitPickerForDisplay(favorites, rest);
+        mFavNumbers.clear();
+        mAllNumbers.clear();
+        for (BulkProjects.ProjectInfo p : favorites) mFavNumbers.add(p.number);
+        for (BulkProjects.ProjectInfo p : rest) mAllNumbers.add(p.number);
         boolean any = false;
         boolean first = true;
-        for (BulkProjects.ProjectInfo p : mProjects) {
-            if (p.number <= 0) continue;
-            if (!BulkPreviewSource.matchesQuery(p.displayName(), p.number, mPickerQuery)) continue;
-            any = true;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = first ? 0 : BulkTheme.dp(this, 10);
-            first = false;
-            mPickerList.addView(pickerRow(p), lp);
+        // Pehle wala hi asool: search ke doran section headers
+        // gayab, rows seedhi tartib me (star rehta hai, drag band).
+        boolean searching = mPickerQuery != null
+            && !mPickerQuery.trim().isEmpty();
+        if (!favorites.isEmpty()) {
+            if (!searching) {
+                mPickerList.addView(pickerSectionHeader(true));
+                first = false;
+            }
+            for (BulkProjects.ProjectInfo p : favorites) {
+                addPickerRow(p, first);
+                first = false;
+                any = true;
+            }
+        }
+        if (!rest.isEmpty()) {
+            if (!searching) {
+                mPickerList.addView(pickerSectionHeader(false));
+                first = false;
+            }
+            for (BulkProjects.ProjectInfo p : rest) {
+                addPickerRow(p, first);
+                first = false;
+                any = true;
+            }
         }
         if (!any) {
             TextView none = new TextView(this);
@@ -1012,6 +1060,167 @@ public class BulkStageActivity extends Activity {
             mPickerList.addView(none);
         }
         BulkFonts.applyToTree(this, mPickerList);
+    }
+
+    private void addPickerRow(BulkProjects.ProjectInfo p, boolean first) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = first ? BulkTheme.dp(this, 4) : BulkTheme.dp(this, 10);
+        View row = pickerRow(p);
+        row.setTag(p.number);
+        mPickerList.addView(row, lp);
+    }
+
+    /** Chhoti section row: favorites par sunehra star. */
+    private LinearLayout pickerSectionHeader(boolean favoritesSection) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(BulkTheme.dp(this, 4), BulkTheme.dp(this, 8),
+            BulkTheme.dp(this, 4), BulkTheme.dp(this, 8));
+        if (favoritesSection) {
+            TextView star = new TextView(this);
+            star.setText("\u2665");
+            star.setTextSize(13);
+            star.setTextColor(0xFFE0245E);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.rightMargin = BulkTheme.dp(this, 6);
+            star.setLayoutParams(slp);
+            row.addView(star);
+        }
+        TextView label = new TextView(this);
+        label.setText(BulkStrings.t(this, favoritesSection
+            ? BulkStrings.FAVORITES_HEADER : BulkStrings.ALL_DESIGNS_HEADER));
+        label.setTextSize(11.5f);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setTextColor(BulkTheme.textMuted(this));
+        row.addView(label);
+        return row;
+    }
+
+    /**
+     * Designs ko FAVORITES / ALL groups me baanto — dono ALAG,
+     * mix nahi. Bunyad BulkFavorites.applyOrder hai (favorites
+     * custom tartib me, baqi custom me, unknown number se).
+     * Search filter dono groups par wohi purana lagta hai.
+     */
+    private void splitPickerForDisplay(
+            List<BulkProjects.ProjectInfo> favoritesOut,
+            List<BulkProjects.ProjectInfo> restOut) {
+        Map<Integer, BulkProjects.ProjectInfo> byNumber = new HashMap<>();
+        List<Integer> numbers = new ArrayList<>();
+        for (BulkProjects.ProjectInfo p : mProjects) {
+            if (p == null || p.number <= 0) continue;
+            if (!BulkPreviewSource.matchesQuery(
+                    p.displayName(), p.number, mPickerQuery)) continue;
+            if (!byNumber.containsKey(p.number)) {
+                byNumber.put(p.number, p);
+                numbers.add(p.number);
+            }
+        }
+        for (Integer n : BulkFavorites.applyOrder(this, numbers)) {
+            BulkProjects.ProjectInfo p = byNumber.get(n);
+            if (p == null) continue;
+            if (BulkFavorites.isFavorite(this, n)) favoritesOut.add(p);
+            else restOut.add(p);
+        }
+    }
+
+    // ------------------------------------------------------------ v168 picker drag sort
+
+    /**
+     * Drag handle touch: row ungli ke sath tairti hai, drop par
+     * sirf APNE section ke andar nayi jagah save hoti hai —
+     * favorite favorites me, baqi ALL me (star hi section
+     * badalta hai). Search ke doran drag band hai.
+     */
+    private boolean onPickerDragTouch(final View panel, final int number,
+                                      android.view.MotionEvent e) {
+        if (panel == null || number <= 0) return false;
+        if (mPickerQuery != null && !mPickerQuery.trim().isEmpty()) return false;
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN: {
+                mDragPanel = panel;
+                mDragNumber = number;
+                mDragStartRawY = e.getRawY();
+                mDragLayoutTop = panel.getTop();
+                panel.bringToFront();
+                panel.setAlpha(0.96f);
+                panel.setScaleX(1.015f);
+                panel.setScaleY(1.015f);
+                if (mPickerScroll != null) {
+                    mPickerScroll.requestDisallowInterceptTouchEvent(true);
+                }
+                return true;
+            }
+            case android.view.MotionEvent.ACTION_MOVE: {
+                if (mDragPanel != panel) return false;
+                float dy = e.getRawY() - mDragStartRawY;
+                float minTy = -mDragLayoutTop;
+                float maxTy = mPickerList.getHeight() - panel.getHeight()
+                    - mDragLayoutTop;
+                panel.setTranslationY(Math.max(minTy, Math.min(maxTy, dy)));
+                return true;
+            }
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL: {
+                if (mDragPanel != panel) return false;
+                float centerY = mDragLayoutTop + panel.getTranslationY()
+                    + panel.getHeight() / 2f;
+                panel.setTranslationY(0f);
+                panel.setAlpha(1f);
+                panel.setScaleX(1f);
+                panel.setScaleY(1f);
+                mDragPanel = null;
+                if (mPickerScroll != null) {
+                    mPickerScroll.requestDisallowInterceptTouchEvent(false);
+                }
+                if (e.getActionMasked()
+                        == android.view.MotionEvent.ACTION_UP) {
+                    dropPickerDragged(number, centerY);
+                }
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    /** Drop: apne section me nayi jagah -> poori tartib save. */
+    private void dropPickerDragged(int number, float centerY) {
+        boolean favSection = mFavNumbers.contains(number);
+        List<Integer> section = new ArrayList<>(
+            favSection ? mFavNumbers : mAllNumbers);
+        List<Float> centers = new ArrayList<>();
+        for (Integer n : section) {
+            if (n == number) continue;
+            View v = pickerRowForNumber(n);
+            if (v == null) continue;
+            centers.add(v.getTop() + v.getHeight() / 2f);
+        }
+        int insertAt = BulkFavorites.insertionIndex(centers, centerY);
+        section.remove(Integer.valueOf(number));
+        section.add(Math.min(insertAt, section.size()), number);
+        List<Integer> whole = new ArrayList<>();
+        whole.addAll(favSection ? section : mFavNumbers);
+        whole.addAll(favSection ? mAllNumbers : section);
+        for (Integer n : BulkFavorites.customOrder(this)) {
+            if (!whole.contains(n)) whole.add(n);
+        }
+        BulkFavorites.saveCustomOrder(this, whole);
+        refreshPickerList();
+    }
+
+    private View pickerRowForNumber(int number) {
+        if (mPickerList == null) return null;
+        for (int i = 0; i < mPickerList.getChildCount(); i++) {
+            View child = mPickerList.getChildAt(i);
+            Object tag = child.getTag();
+            if (tag instanceof Integer && (Integer) tag == number) return child;
+        }
+        return null;
     }
 
     /** Picker ki ek row: DP + naam + count; row tap = select; image icon = bara preview popup. */
@@ -1048,6 +1257,38 @@ public class BulkStageActivity extends Activity {
         count.setTextSize(11);
         texts.addView(count);
         row.addView(texts);
+
+        // v168: star (favorite toggle) + drag handle (sort).
+        // Star section badalta hai, drag sirf apne section me.
+        final boolean fav = BulkFavorites.isFavorite(this, p.number);
+        TextView star = new TextView(this);
+        star.setText(fav ? "\u2665" : "\u2661");
+        // Heart MEDIUM: na bara na chhota (Adnan 2026-12-19).
+        // Tap area 38x44 waisa hi, sirf star ka size medium.
+        star.setTextSize(18);
+        star.setGravity(Gravity.CENTER);
+        star.setTextColor(fav ? 0xFFE0245E : BulkTheme.textMuted(this));
+        star.setContentDescription(fav ? "Favorite hatayo" : "Favorite karo");
+        star.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 38), BulkTheme.dp(this, 44)));
+        star.setClickable(true);
+        star.setOnClickListener(v -> {
+            BulkFavorites.toggle(this, p.number);
+            refreshPickerList();
+        });
+        row.addView(star);
+
+        TextView handle = new TextView(this);
+        handle.setText("\u2261");
+        handle.setTextSize(20);
+        handle.setGravity(Gravity.CENTER);
+        handle.setTextColor(BulkTheme.textMuted(this));
+        handle.setContentDescription("Drag karke sort karein");
+        handle.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 34), BulkTheme.dp(this, 44)));
+        final LinearLayout rowRef = row;
+        handle.setOnTouchListener((v, e) -> onPickerDragTouch(rowRef, p.number, e));
+        row.addView(handle);
 
         // Image icon (gol) — SIRF is par tap se bara preview khulta hai
         FrameLayout iconCircle = new FrameLayout(this);

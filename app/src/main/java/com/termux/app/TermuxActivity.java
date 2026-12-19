@@ -698,8 +698,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
                 } catch (Exception ignored) {}
                 new AlertDialog.Builder(TermuxActivity.this)
-                    .setTitle("Termux Mod")
-                    .setMessage("Termux Mod\nVersion: " + version + "\n\n"
+                    .setTitle("Mock Studio")
+                    .setMessage("Mock Studio\nVersion: " + version + "\n\n"
                         + "Tamam mockup projects ke liye — packages pehle se andar hain, koi setup nahi.\n\n"
                         + "Owner: Mehar Adnan")
                     .setPositiveButton("OK", null)

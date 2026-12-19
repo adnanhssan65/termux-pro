@@ -435,7 +435,7 @@ public class BulkV152Test {
         assertTrue(gradle.contains("versionCode 165"));
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("Termux Mod v165"));
+        assertTrue(dash.contains("Mock Studio v168"));
         assertFalse(dash.contains("Termux Mod v151"));
     }
 }

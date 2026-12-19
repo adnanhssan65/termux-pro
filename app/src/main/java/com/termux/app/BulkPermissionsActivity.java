@@ -437,7 +437,7 @@ public class BulkPermissionsActivity extends Activity {
         }
 
         TextView footer = new TextView(this);
-        footer.setText("\nApp: Termux Mod  •  Package: " + getPackageName()
+        footer.setText("\nApp: Mock Studio  •  Package: " + getPackageName()
             + "\nHome: " + TermuxConstants.TERMUX_HOME_DIR_PATH);
         footer.setTextColor(BulkTheme.textMuted(this));
         footer.setTextSize(11);

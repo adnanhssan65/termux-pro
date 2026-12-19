@@ -38,7 +38,7 @@ public class BulkV159Test {
 
     @Test
     public void bundledSetCoversAll24() {
-        assertEquals(24, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 24; n++) {
             assertTrue("bundled p" + n, BulkPreviewSource.isBundledProject(n));
             assertTrue("range p" + n, BulkPreviewSource.hasBundledRange(n));
@@ -48,8 +48,8 @@ public class BulkV159Test {
                 BulkDropFolders.previewAssetPath(n));
         }
         assertFalse(BulkPreviewSource.isBundledProject(0));
-        assertFalse(BulkPreviewSource.isBundledProject(25));
-        assertFalse(BulkPreviewSource.hasBundledRange(25));
+        assertFalse(BulkPreviewSource.isBundledProject(29));
+        assertFalse(BulkPreviewSource.hasBundledRange(29));
     }
 
     @Test
