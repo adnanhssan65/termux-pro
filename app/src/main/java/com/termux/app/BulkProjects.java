@@ -181,6 +181,10 @@ public final class BulkProjects {
         return false;
     }
 
+    public static boolean isVideoProject(int n) {
+        return n == 21 || n == 28 || hasLiveVideoMarker(projectDir(n));
+    }
+
     public static boolean isLiveVideoDesign(int n) {
         if (n <= 0 || sLiveMode == 0) return false;
         if (hasLiveVideoMarker(projectDir(n))

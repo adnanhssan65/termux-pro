@@ -178,6 +178,7 @@ public class BulkStageActivity extends Activity {
     // v130: khaali staging par ye sab GONE — sirf pick pill row rehti hai
     private View mLinkView;
     private View mStep1View;
+    private View mLivePillView;
     private View mDropBoxView;
     private View mBottomBarView;
 
@@ -674,6 +675,7 @@ public class BulkStageActivity extends Activity {
             ViewGroup.LayoutParams.WRAP_CONTENT);
         prp.topMargin = BulkTheme.dp(this, 12);
         pillRow.setLayoutParams(prp);
+        mLivePillView = pillRow;
         body.addView(pillRow);
         mStep1View = step1Panel();
         body.addView(mStep1View, panelLp(12));
@@ -2006,6 +2008,10 @@ public class BulkStageActivity extends Activity {
         boolean stageEmpty = mStaged.isEmpty();
         if (mLinkView != null) mLinkView.setVisibility(stageEmpty ? View.GONE : View.VISIBLE);
         if (mStep1View != null) mStep1View.setVisibility(stageEmpty ? View.GONE : View.VISIBLE);
+        // Live pill sirf video walay project select honay par
+        if (mLivePillView != null) mLivePillView.setVisibility(
+            mSelectedNumber > 0 && BulkProjects.isVideoProject(mSelectedNumber)
+                ? View.VISIBLE : View.GONE);
         if (mDropBoxView != null) mDropBoxView.setVisibility(stageEmpty ? View.GONE : View.VISIBLE);
         if (mBottomBarView != null) mBottomBarView.setVisibility(stageEmpty ? View.GONE : View.VISIBLE);
         BulkProjects.ProjectInfo sel = selectedProject();
