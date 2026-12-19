@@ -169,10 +169,10 @@ public class BulkV168Test {
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains("writeLiveMode(p.number"));
         assertTrue(rh.contains("\".p\" + number + \"_mode\""));
-        // Video design ON/OFF setting app me
+        // Video auto: koi switch nahi, input se pehchan
         assertTrue(read.apply(base + "BulkProjects.java")
-            .contains("setLiveVideoDesign"));
-        assertTrue(read.apply(base + "BulkGalleryActivity.java")
+            .contains("hasVideoInput"));
+        assertFalse(read.apply(base + "BulkGalleryActivity.java")
             .contains("VIDEO_DESIGN"));
         assertFalse(read.apply(base + "BulkProjectsActivity.java")
             .contains("VIDEO_DESIGN"));

@@ -68,7 +68,6 @@ public final class BulkStrings {
     public static final String LIVE_WALLPAPER_DESIGN = "live_wallpaper_design";
     public static final String SHOW_MORE_OPTIONS = "show_more_options";
     public static final String HIDE_OPTIONS = "hide_options";
-    public static final String VIDEO_DESIGN = "video_design";
     public static final String NO_PROJECTS = "no_projects";
     public static final String NO_PROJECTS_SUB = "no_projects_sub";
     public static final String ADD_NEW_PROJECT_ZIP = "add_new_project_zip";
@@ -562,7 +561,6 @@ public final class BulkStrings {
             "Live wallpaper design");
         put(SHOW_MORE_OPTIONS, "Show More Options", "Aur Options Dikhao");
         put(HIDE_OPTIONS, "Hide Options", "Options Chhupao");
-        put(VIDEO_DESIGN, "Video Design", "Video Design");
         put(NO_PROJECTS, "No Designs Installed", "Koi Design Install Nahi");
         put(NO_PROJECTS_SUB, "Tap \"%s\" below to install a template.",
             "Template lagane ke liye neeche \"%s\" dabao.");

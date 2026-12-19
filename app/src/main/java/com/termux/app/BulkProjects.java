@@ -147,7 +147,6 @@ public final class BulkProjects {
      * asar nahi — baqi sab pehle jaisa exact.
      */
     public static final String LIVE_VIDEO_MARKER = ".live_video";
-    public static final String LIVE_VIDEO_OFF_MARKER = ".live_video_off";
 
     /** Marker pehchan (pure): is folder me .live_video hai? */
     public static boolean hasLiveVideoMarker(File designDir) {
@@ -162,15 +161,33 @@ public final class BulkProjects {
      * (poster empty-wallpaper trick khatam) — ye sirf ek-dafa
      * pehchan hai, asal logic marker par hai, number par nahi.
      */
+    /** Staging/shared input me video hai? (auto pehchan) */
+    public static boolean hasVideoInput(int n) {
+        if (n <= 0) return false;
+        File[] dirs = {wallpapersDir(n), sharedProjectDir(n),
+            new File(sharedProjectDir(n), n + "_wallpapers")};
+        for (File d : dirs) {
+            File[] kids = d.listFiles();
+            if (kids == null) continue;
+            for (File k : kids) {
+                if (k.isFile() && isVideoFile(k.getName())
+                        && !k.getName().equals(BulkDropFolders.previewFileName(n))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean isLiveVideoDesign(int n) {
         if (n <= 0) return false;
-        // v168 setting: user ne app se video OFF kiya ho to
-        // migration marker dobara nahi banati
-        if (new File(projectDir(n), LIVE_VIDEO_OFF_MARKER).isFile()) return false;
         if (hasLiveVideoMarker(projectDir(n))
                 || hasLiveVideoMarker(sharedProjectDir(n))) {
             return true;
         }
+        // v168 FINAL auto: koi switch nahi — input me video
+        // pari ho to design khud video wala samjha jata hai
+        if (hasVideoInput(n)) return true;
         if ((n == 21 || n == 28) && projectDir(n).isDirectory()) {
             try {
                 new File(projectDir(n), LIVE_VIDEO_MARKER).createNewFile();
@@ -178,37 +195,6 @@ public final class BulkProjects {
             return true;
         }
         return false;
-    }
-
-    /**
-     * v168 setting: kisi bhi design ko app se video wala
-     * ON/OFF karo. ON = marker file ban jati hai (video
-     * count/show/HD mode logic lagu), OFF = marker hat jata
-     * hai or off-nishan reh jata hai taake 21/28 migration
-     * use wapas na lagaye. Image walay design par bhi yehi
-     * setting kaam karti hai — baad me video ke liye karwana
-     * ho to app se ho jaye, update ki zaroorat nahi.
-     */
-    public static boolean setLiveVideoDesign(int n, boolean on) {
-        if (n <= 0) return false;
-        try {
-            File dir = projectDir(n);
-            if (!dir.isDirectory()) dir.mkdirs();
-            File marker = new File(dir, LIVE_VIDEO_MARKER);
-            File off = new File(dir, LIVE_VIDEO_OFF_MARKER);
-            if (on) {
-                if (off.exists()) off.delete();
-                if (!marker.exists()) marker.createNewFile();
-            } else {
-                if (marker.exists()) marker.delete();
-                File sharedMarker = new File(sharedProjectDir(n), LIVE_VIDEO_MARKER);
-                if (sharedMarker.exists()) sharedMarker.delete();
-                if (!off.exists()) off.createNewFile();
-            }
-            return isLiveVideoDesign(n) == on;
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     public static File mockupsDir(int n) {
@@ -984,11 +970,8 @@ public final class BulkProjects {
      */
     public static int inputCount(int n) {
         if (n <= 0) return 0;
-        // Scope guard: marker na ho to bilkul purani ginti
-        // (sirf staging images) — video ka koi asar nahi
-        if (!isLiveVideoDesign(n)) {
-            return countFiles(wallpapersDir(n));
-        }
+        // v168 FINAL auto: image ho ya video, dono input
+        // gine jate hain — koi switch nahi, app khud pehchanta hai
         int count = countInputFiles(wallpapersDir(n), true);
         File shared = sharedProjectDir(n);
         if (!shared.isDirectory()) return count;
