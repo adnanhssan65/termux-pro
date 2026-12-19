@@ -210,7 +210,7 @@ public class BulkV166ProjectsTest {
         // Scope guard source me: marker na ho to purani ginti
         String src = findSource(
             "app/src/main/java/com/termux/app/BulkProjects.java");
-        assertTrue(src.contains("if (!isLiveVideoDesign(n))"));
+        assertTrue(src.contains("if (sLiveMode == 0)"));
         assertTrue(src.contains("return countFiles(wallpapersDir(n));"));
     }
 

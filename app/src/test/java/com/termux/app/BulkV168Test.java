@@ -323,10 +323,8 @@ public class BulkV168Test {
         assertTrue(rh.contains("BulkStrings.SOUND)"));
         assertTrue(rh.contains("SOUND_ON_OPTION"));
         assertTrue(rh.contains("SOUND_OFF_OPTION"));
-        assertTrue(rh.contains("setMockupSound(a, !on)"));
-        int mockupSection = rh.indexOf("refreshSettingsMockup(mockupGroup, a);");
-        int soundSection = rh.indexOf("refreshSettingsSound(soundGroup, a);");
-        assertTrue(mockupSection >= 0 && soundSection > mockupSection);
+        assertTrue(rh.contains("setMockupSound(a, !soundOn)"));
+        assertTrue(rh.contains("refreshLiveSection(videoGroup, a);"));
         String strings = read.apply(base + "BulkStrings.java");
         assertTrue(strings.contains("\"Sound\""));
         assertTrue(strings.contains("\"Sound On\""));
@@ -389,22 +387,15 @@ public class BulkV168Test {
         assertTrue(dash.contains("filterRunPickerToggleable(allProjects, counts, liveVideo)"));
         // Neeche LIVE WALLPAPER section: Mockup Mode radio rows
         // + Sound alag toggle, tartib Run row ke baad
-        assertTrue(dash.contains("LIVE_WALLPAPER_SECTION"));
+        assertTrue(dash.contains("LIVE_OPTION"));
         assertTrue(read.apply(base + "BulkStrings.java")
             .contains("\"LIVE WALLPAPER\""));
         assertTrue(dash.indexOf("BulkRunHelper.showRunSettings(this,")
             < dash.indexOf("refreshLiveWallpaperSection(liveGroup);\n        panel.addView(liveGroup);"));
         // Wahi prefs jo Run Settings istemal karta hai (sync):
         // yahan ke getter/setter Run Settings walay hi hain
-        assertTrue(dash.contains("BulkRunSettings.mockupMode(this)"));
-        assertTrue(dash.contains(
-            "setMockupMode(this, BulkRunSettings.MOCKUP_TIKTOK)"));
-        assertTrue(dash.contains(
-            "setMockupMode(this, BulkRunSettings.MOCKUP_THREADS)"));
-        assertTrue(dash.contains(
-            "setMockupMode(this, BulkRunSettings.MOCKUP_STATIC)"));
-        assertTrue(dash.contains("BulkRunSettings.mockupSound(this)"));
-        assertTrue(dash.contains("setMockupSound(this, on)"));
+        assertTrue(dash.contains("BulkRunHelper.refreshLiveSection(inner, this)"));
+        assertTrue(dash.contains("showLiveSettings"));
         // Run Settings me badla hua band hote hi yahan refresh
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains(
