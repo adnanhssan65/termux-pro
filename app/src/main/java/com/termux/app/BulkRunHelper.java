@@ -1242,6 +1242,12 @@ public final class BulkRunHelper {
         panel.addView(soundGroup);
         refreshSettingsSound(soundGroup, a);
 
+        panel.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.VIDEO_DESIGN)));
+        final LinearLayout videoGroup = new LinearLayout(a);
+        videoGroup.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(videoGroup);
+        refreshSettingsVideo(videoGroup, a);
+
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1304,6 +1310,17 @@ public final class BulkRunHelper {
             on,
             () -> { BulkRunSettings.setMockupSound(a, !on);
                 refreshSettingsSound(group, a); }));
+    }
+
+    private static void refreshSettingsVideo(LinearLayout group, Activity a) {
+        group.removeAllViews();
+        boolean on = BulkRunSettings.videoSwitch(a);
+        group.addView(optionRow(a, "ON", on,
+            () -> { BulkRunSettings.setVideoSwitch(a, true);
+                refreshSettingsVideo(group, a); }));
+        group.addView(optionRow(a, "OFF", !on,
+            () -> { BulkRunSettings.setVideoSwitch(a, false);
+                refreshSettingsVideo(group, a); }));
     }
 
     private static void refreshSettingsSize(LinearLayout group, Activity a) {

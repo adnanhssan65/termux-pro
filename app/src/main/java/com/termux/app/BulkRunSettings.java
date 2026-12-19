@@ -46,6 +46,7 @@ public final class BulkRunSettings {
     private static final String KEY_SIZE = "run_answer_size";
     private static final String KEY_MOCKUP_MODE = "run_mockup_mode";
     private static final String KEY_MOCKUP_SOUND = "run_mockup_sound";
+    private static final String KEY_VIDEO_SWITCH = "run_video_switch";
 
     /** v168 Mockup Mode (live/video design): file me yahi value jati hai. */
     public static final String MOCKUP_TIKTOK = "TIKTOK";
@@ -268,6 +269,18 @@ public final class BulkRunSettings {
     /** Saved Sound toggle — default ON. */
     public static boolean mockupSound(Context c) {
         return prefs(c).getBoolean(KEY_MOCKUP_SOUND, true);
+    }
+
+    /** Video switch: default OFF = sirf images; ON = video bhi. */
+    public static boolean videoSwitch(Context c) {
+        boolean on = prefs(c).getBoolean(KEY_VIDEO_SWITCH, false);
+        BulkProjects.sVideoSwitch = on;
+        return on;
+    }
+
+    public static void setVideoSwitch(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_VIDEO_SWITCH, on).apply();
+        BulkProjects.sVideoSwitch = on;
     }
 
     public static void setMockupSound(Context c, boolean on) {

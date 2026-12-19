@@ -86,6 +86,7 @@ public class BulkDashboardActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BulkRunSettings.videoSwitch(this);
         // v144: fresh install par saved settings khud wapas (sidebar
         // Backup) — UI banne se pehle, taake naam/theme/font wapas
         // wali halat me hi lagu hon. Flag/file ki shart helper me hai.
@@ -1457,6 +1458,36 @@ public class BulkDashboardActivity extends Activity {
         gear.setLayoutParams(gp);
         topRow.addView(gear);
         panel.addView(topRow);
+
+        // Video switch samne chhota sa — Run Settings wala hi, sync
+        final TextView videoSwitch = new TextView(this);
+        videoSwitch.setTextSize(12.5f);
+        videoSwitch.setTypeface(medium());
+        videoSwitch.setGravity(Gravity.CENTER);
+        videoSwitch.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
+        videoSwitch.setClickable(true);
+        LinearLayout.LayoutParams vsp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vsp.topMargin = BulkTheme.dp(this, 8);
+        videoSwitch.setLayoutParams(vsp);
+        panel.addView(videoSwitch);
+        final Runnable[] syncVideoSwitch = new Runnable[1];
+        syncVideoSwitch[0] = () -> {
+            boolean on = BulkRunSettings.videoSwitch(this);
+            videoSwitch.setText(BulkStrings.t(this, BulkStrings.VIDEO_DESIGN)
+                + ": " + (on ? "ON" : "OFF"));
+            videoSwitch.setTextColor(on ? BulkTheme.accent(this)
+                : BulkTheme.textMuted(this));
+            videoSwitch.setBackground(BulkTheme.pillBg(this));
+        };
+        syncVideoSwitch[0].run();
+        videoSwitch.setOnClickListener(v -> {
+            BulkRunSettings.setVideoSwitch(this,
+                !BulkRunSettings.videoSwitch(this));
+            syncVideoSwitch[0].run();
+            dialog.dismiss(); showQuickRun();
+        });
 
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);

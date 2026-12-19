@@ -147,6 +147,8 @@ public final class BulkProjects {
      * asar nahi — baqi sab pehle jaisa exact.
      */
     public static final String LIVE_VIDEO_MARKER = ".live_video";
+    /** Global video switch (default OFF): OFF = sirf images. */
+    public static volatile boolean sVideoSwitch = false;
 
     /** Marker pehchan (pure): is folder me .live_video hai? */
     public static boolean hasLiveVideoMarker(File designDir) {
@@ -180,7 +182,7 @@ public final class BulkProjects {
     }
 
     public static boolean isLiveVideoDesign(int n) {
-        if (n <= 0) return false;
+        if (n <= 0 || !sVideoSwitch) return false;
         if (hasLiveVideoMarker(projectDir(n))
                 || hasLiveVideoMarker(sharedProjectDir(n))) {
             return true;
@@ -970,8 +972,9 @@ public final class BulkProjects {
      */
     public static int inputCount(int n) {
         if (n <= 0) return 0;
-        // v168 FINAL auto: image ho ya video, dono input
-        // gine jate hain — koi switch nahi, app khud pehchanta hai
+        // Video switch OFF: sirf images (mixing/confusion nahi)
+        if (!sVideoSwitch) return countFiles(wallpapersDir(n));
+        // ON: image + video dono input gine jate hain
         int count = countInputFiles(wallpapersDir(n), true);
         File shared = sharedProjectDir(n);
         if (!shared.isDirectory()) return count;

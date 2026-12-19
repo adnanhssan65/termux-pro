@@ -71,6 +71,7 @@ public class BulkProjectsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BulkRunSettings.videoSwitch(this);
         setTitle(BulkStrings.t(this, BulkStrings.PROJECTS));
         buildShell();
     }

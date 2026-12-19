@@ -169,12 +169,12 @@ public class BulkV168Test {
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains("writeLiveMode(p.number"));
         assertTrue(rh.contains("\".p\" + number + \"_mode\""));
-        // Video auto: koi switch nahi, input se pehchan
-        assertTrue(read.apply(base + "BulkProjects.java")
-            .contains("hasVideoInput"));
-        assertFalse(read.apply(base + "BulkGalleryActivity.java")
-            .contains("VIDEO_DESIGN"));
-        assertFalse(read.apply(base + "BulkProjectsActivity.java")
+        // Video switch global default OFF, do jagah sync
+        assertTrue(read.apply(base + "BulkRunSettings.java")
+            .contains("KEY_VIDEO_SWITCH"));
+        assertTrue(read.apply(base + "BulkRunHelper.java")
+            .contains("refreshSettingsVideo"));
+        assertTrue(read.apply(base + "BulkDashboardActivity.java")
             .contains("VIDEO_DESIGN"));
         // Designs header: moon ki jagah eye toggle, neeche row sync
         String proj = read.apply(base + "BulkProjectsActivity.java");

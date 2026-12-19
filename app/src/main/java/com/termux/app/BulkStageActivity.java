@@ -208,6 +208,7 @@ public class BulkStageActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BulkRunSettings.videoSwitch(this);
         BulkTheme.applyWindow(this);
         // v157: pre-run gate ke extras (host mode hai ya nahi)
         Intent gateIntent = getIntent();
