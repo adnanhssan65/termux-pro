@@ -286,6 +286,18 @@ public final class BulkStrings {
     public static final String SYSTEM_PICKER = "system_picker";
     public static final String GALLERY_EMPTY = "gallery_empty";
 
+    // v166 — Video Picker (Add Wallpapers header pill + All Videos grid)
+    public static final String VIDEO_PICKER = "video_picker";
+    public static final String IMAGE_PICKER = "image_picker";
+    public static final String ALL_VIDEOS = "all_videos";
+    public static final String VIDEOS_COUNT = "videos_count";
+    public static final String ADD_VIDEOS = "add_videos";
+    public static final String VIDEO_SWIPE_TIP = "video_swipe_tip";
+    public static final String VIDEOS_EMPTY = "videos_empty";
+    public static final String ADD_VIDEOS_SUBTITLE = "add_videos_subtitle";
+    public static final String VIDEO_GRID_SUBTITLE = "video_grid_subtitle";
+    public static final String VIDEO_GRID_SUBTITLE_GENERIC = "video_grid_subtitle_generic";
+
     // v133 — Themes popup, System Picker subtitle, Drop Box compact tile,
     // gallery gear sections, folder-shift (migration) summary
     public static final String THEMES = "themes";
@@ -791,6 +803,22 @@ public final class BulkStrings {
         put(ALL_IMAGES, "All Images", "Tamam Images");
         put(SYSTEM_PICKER, "System Picker", "System Picker");
         put(GALLERY_EMPTY, "No images found on this device", "Is device par koi image nahi mili");
+
+        // v166 — Video Picker
+        put(VIDEO_PICKER, "Video Picker", "Video Picker");
+        put(IMAGE_PICKER, "Image Picker", "Image Picker");
+        put(ALL_VIDEOS, "All Videos", "Tamam Videos");
+        put(VIDEOS_COUNT, "%d video(s)", "%d video");
+        put(ADD_VIDEOS, "Add Videos", "Videos Add Karo");
+        put(VIDEO_SWIPE_TIP, "Tip: Swipe/drag across videos to select",
+            "Tip: Videos select karne ke liye ungli ghaseetein");
+        put(VIDEOS_EMPTY, "No videos found on this device",
+            "Is device par koi video nahi mili");
+        put(ADD_VIDEOS_SUBTITLE, "Select project first, then pick videos",
+            "Pehle project select karo, phir videos chuno");
+        put(VIDEO_GRID_SUBTITLE, "Choose live videos for Project %d",
+            "Project %d ke liye live video chunein");
+        put(VIDEO_GRID_SUBTITLE_GENERIC, "Choose live videos", "Live video chunein");
 
         // v133
         put(THEMES, "Themes", "Themes");

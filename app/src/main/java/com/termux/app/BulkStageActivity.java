@@ -358,7 +358,10 @@ public class BulkStageActivity extends Activity {
             // v130: Move mode me confirm hua tha to in URIs par move-intent.
             ArrayList<Uri> uris = data.getParcelableArrayListExtra(BulkGalleryActivity.EXTRA_URIS);
             boolean move = data.getBooleanExtra(BulkGalleryActivity.EXTRA_MOVE, false);
-            if (uris != null && !uris.isEmpty()) handlePicked(uris, move);
+            // v166: Video Picker se ayi selection — staging ka wohi
+            // rasta, bas video-skip in par nahi lagta
+            boolean video = data.getBooleanExtra(BulkGalleryActivity.EXTRA_VIDEO, false);
+            if (uris != null && !uris.isEmpty()) handlePicked(uris, move, video);
             return;
         }
         if (requestCode != REQ_PICK) return;
@@ -378,7 +381,11 @@ public class BulkStageActivity extends Activity {
 
     /** Dono routes (App Gallery / System Picker) ka mushtarka staging rasta. */
     private void handlePicked(List<Uri> picked) {
-        handlePicked(picked, false);
+        handlePicked(picked, false, false);
+    }
+
+    private void handlePicked(List<Uri> picked, boolean move) {
+        handlePicked(picked, move, false);
     }
 
     /**
@@ -386,16 +393,29 @@ public class BulkStageActivity extends Activity {
      *             move-intent lage ga (commit + copy verify ke baad
      *             original delete). System Picker hamesha copy-only hai.
      */
-    private void handlePicked(List<Uri> picked, final boolean move) {
+    /**
+     * @param video v166 Video Picker se ayi hain — ye jaan-boojh kar
+     *              chuni gayi videos hain (live wallpaper projects
+     *              ke liye), is liye v128 wala video-skip in par
+     *              NAHI lagta. Baqi sab wohi hai: wohi staging,
+     *              wohi duplicates hash, wohi commit destination
+     *              (selected project ka <N>_wallpapers), filename/
+     *              extension mehfooz, duplicate naam par _1 wala
+     *              wohi uniqueFile usool. Project select na ho to
+     *              bhi images wala hi rawaiya: pehle staging, phir
+     *              project select karke Add.
+     */
+    private void handlePicked(List<Uri> picked, final boolean move, final boolean video) {
         // Persistable permission + naam/size yahin (halka kaam); hash or
         // duplicates ka faisla background thread par hota hai.
         // v128: video kisi bhi route se aye to khamoshi se skip — video
-        // wallpaper nahi hai, staging me jayegi hi nahi.
+        // wallpaper nahi hai, staging me jayegi hi nahi. (v166: sirf
+        // Video Picker wali picks is se bahar hain — upar dekho.)
         final List<Uri> kept = new ArrayList<>();
         final List<String[]> infos = new ArrayList<>();
         for (Uri uri : picked) {
             String[] info = queryNameSize(uri);
-            if (isVideoPick(uri, info[0])) continue;
+            if (!video && isVideoPick(uri, info[0])) continue;
             try {
                 getContentResolver().takePersistableUriPermission(uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -687,7 +707,10 @@ public class BulkStageActivity extends Activity {
         // Primary route (v127): app ki apni Gallery (drag-select wali)
         row.setOnClickListener(v -> {
             try {
-                startActivityForResult(new Intent(this, BulkGalleryActivity.class), REQ_GALLERY);
+                Intent gallery = new Intent(this, BulkGalleryActivity.class);
+                // v166: video grid subtitle ke liye select-shuda project
+                gallery.putExtra(BulkGalleryActivity.EXTRA_PROJECT_NUMBER, mSelectedNumber);
+                startActivityForResult(gallery, REQ_GALLERY);
             } catch (Exception e) {
                 launchPicker();
             }
@@ -966,8 +989,19 @@ public class BulkStageActivity extends Activity {
         mPickerList.removeAllViews();
         boolean any = false;
         boolean first = true;
+        // v166: Add project-select list favorites/custom order me —
+        // BulkFavorites.applyOrder tartib deta hai (favorites upar),
+        // search filter us ke baad wohi purana lagta hai
+        List<Integer> projectNumbers = new ArrayList<>();
+        Map<Integer, BulkProjects.ProjectInfo> byNumber = new HashMap<>();
         for (BulkProjects.ProjectInfo p : mProjects) {
             if (p.number <= 0) continue;
+            projectNumbers.add(p.number);
+            byNumber.put(p.number, p);
+        }
+        for (Integer number : BulkFavorites.applyOrder(this, projectNumbers)) {
+            BulkProjects.ProjectInfo p = byNumber.get(number);
+            if (p == null) continue;
             if (!BulkPreviewSource.matchesQuery(p.name, p.number, mPickerQuery)) continue;
             any = true;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1557,7 +1591,9 @@ public class BulkStageActivity extends Activity {
         panel.addView(close);
         BulkTheme.showPanelDialog(this, panel);
         new Thread(() -> {
-            Bitmap bmp = decodeUriThumb(Uri.parse(item.uri), 1024);
+            Bitmap bmp = BulkProjects.isVideoFile(item.name)
+                ? decodeVideoFrame(Uri.parse(item.uri), 1024)
+                : decodeUriThumb(Uri.parse(item.uri), 1024);
             if (bmp != null) runOnUiThread(() -> big.setImageBitmap(bmp));
         }).start();
     }
@@ -1568,7 +1604,10 @@ public class BulkStageActivity extends Activity {
         new Thread(() -> {
             for (BulkStaging.Item item : snapshot) {
                 if (mThumbs.containsKey(item.uri)) continue;
-                Bitmap bmp = decodeUriThumb(Uri.parse(item.uri), 256);
+                // v166: staged video ka thumb us ke frame se banta hai
+                Bitmap bmp = BulkProjects.isVideoFile(item.name)
+                    ? decodeVideoFrame(Uri.parse(item.uri), 256)
+                    : decodeUriThumb(Uri.parse(item.uri), 256);
                 if (bmp != null) {
                     mThumbs.put(item.uri, bmp);
                     runOnUiThread(() -> {
@@ -1577,6 +1616,42 @@ public class BulkStageActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /**
+     * v166: staged video ka frame thumbnail (Drop Box tile + bara
+     * preview). API 29+ loadThumbnail, warna retriever ka pehla
+     * frame. Fail ho to null — placeholder icon dikh jata hai.
+     */
+    private Bitmap decodeVideoFrame(Uri uri, int reqSize) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                return getContentResolver().loadThumbnail(uri,
+                    new android.util.Size(reqSize, reqSize), null);
+            }
+        } catch (Exception ignored) {
+            // neeche retriever wala rasta try hoga
+        }
+        android.media.MediaMetadataRetriever retriever =
+            new android.media.MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(this, uri);
+            Bitmap frame = retriever.getFrameAtTime(0);
+            if (frame == null) return null;
+            int w = frame.getWidth();
+            int h = frame.getHeight();
+            if (w <= reqSize && h <= reqSize) return frame;
+            float scale = (float) reqSize / Math.max(w, h);
+            Bitmap small = Bitmap.createScaledBitmap(frame,
+                Math.max(1, Math.round(w * scale)),
+                Math.max(1, Math.round(h * scale)), true);
+            if (small != frame) frame.recycle();
+            return small;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { retriever.release(); } catch (Exception ignored) {}
+        }
     }
 
     private Bitmap decodeUriThumb(Uri uri, int reqSize) {
