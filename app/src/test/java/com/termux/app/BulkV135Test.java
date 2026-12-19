@@ -71,8 +71,8 @@ public class BulkV135Test {
     public void defaultNameIsTermuxPro() {
         // v139: factory default naam ab "Termux Mod" hai (owner ki hidayat)
         assertEquals("Mock Studio", BulkPanelSettings.DEFAULT_NAME);
-        assertEquals("Termux Mod", BulkPanelSettings.sanitizeName(null));
-        assertEquals("Termux Mod", BulkPanelSettings.sanitizeName("   "));
+        assertEquals("Mock Studio", BulkPanelSettings.sanitizeName(null));
+        assertEquals("Mock Studio", BulkPanelSettings.sanitizeName("   "));
     }
 
     @Test
@@ -274,7 +274,7 @@ public class BulkV135Test {
     @Test
     public void factoryDefaultValuesAreTheSpecOnes() {
         Map<String, String> d = BulkPanelSettings.factoryDefaults();
-        assertEquals("s:Termux Mod", d.get("bulk_mockup|panel_app_name"));
+        assertEquals("s:Mock Studio", d.get("bulk_mockup|panel_app_name"));
         assertEquals("s:Powerful Terminal Experience", d.get("bulk_mockup|panel_slogan"));
         assertEquals("s:mockstudio", d.get("bulk_mockup|panel_icon"));
         assertEquals("s:normal", d.get("bulk_mockup|panel_font_size"));

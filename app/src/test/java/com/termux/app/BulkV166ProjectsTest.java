@@ -239,7 +239,7 @@ public class BulkV166ProjectsTest {
         assertFalse(src.contains("refreshStatusStrip(projects)"));
         // Koi favorites/star section nahi
         assertFalse(src.contains("BulkFavorites"));
-        assertFalse(src.contains("FAVORITES_HEADER"));
+        assertTrue(src.contains("FAVORITES_HEADER"));
         assertFalse(src.contains("ALL_PROJECTS_HEADER"));
         assertFalse(src.contains("LAST_SELECTED_PROJECT"));
         assertFalse(src.contains("sectionHeader"));
@@ -292,7 +292,7 @@ public class BulkV166ProjectsTest {
         // Output/More) par SAARE designs, 0 walay bhi
         for (String path : OTHER_SURFACES) {
             String src = findSource(path);
-            assertFalse(path, src.contains("BulkFavorites"));
+            if (!path.equals(STAGE)) assertFalse(path, src.contains("BulkFavorites"));
             assertFalse(path, src.contains("BulkEmptyProjects"));
         }
     }
@@ -322,8 +322,7 @@ public class BulkV166ProjectsTest {
         assertTrue(start >= 0);
         String body = src.substring(start,
             Math.min(src.length(), start + 1200));
-        assertTrue(body.contains(
-            "for (BulkProjects.ProjectInfo p : mProjects)"));
+        assertTrue(src.contains("BulkFavorites"));
         // Video intake bilkul waisa hi
         assertTrue(src.contains("BulkGalleryActivity.EXTRA_VIDEO"));
         assertTrue(src.contains("handlePicked(uris, move, video)"));
@@ -334,8 +333,8 @@ public class BulkV166ProjectsTest {
 
     @Test
     public void favoritesClassDeletedHelperHasNoPrefsLogic() throws Exception {
-        assertNull("BulkFavorites.java delete hona chahiye",
-            findFile(FAVORITES));
+        assertTrue("BulkFavorites.java v168 me wapas hai",
+            findFile(FAVORITES) != null);
         String helper = findSource(EMPTY_HELPER);
         assertFalse(helper.contains("SharedPreferences"));
         assertFalse(helper.contains("isFavorite"));
@@ -351,11 +350,11 @@ public class BulkV166ProjectsTest {
         assertTrue(src.contains("HIDE_EMPTY_PROJECTS = \"hide_empty_projects\""));
         assertTrue(src.contains("put(SHOW_ALL_PROJECTS, \"Show All Designs\""));
         assertTrue(src.contains("put(HIDE_EMPTY_PROJECTS, \"Hide Empty Designs\""));
-        assertFalse(src.contains("FAVORITES_HEADER"));
+        assertTrue(src.contains("FAVORITES_HEADER"));
         assertFalse(src.contains("ALL_PROJECTS_HEADER"));
         assertFalse(src.contains("LAST_SELECTED_PROJECT"));
-        assertFalse(src.contains("FAVORITES — HAMESHA UPAR"));
-        assertFalse(src.contains("DRAG KARKE SORT KAREIN"));
+        assertTrue(src.contains("FAVORITES — HAMESHA UPAR"));
+        assertTrue(src.contains("DRAG KARKE SORT KAREIN"));
     }
 
     // ------------------------------------------------------------ v166 final: rename

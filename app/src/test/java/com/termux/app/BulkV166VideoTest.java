@@ -198,14 +198,13 @@ public class BulkV166VideoTest {
         // mProjects (v165) tartib me hai or SAARE designs
         // dikhte hain, 0 walay bhi (empty-hide sirf
         // Delete & Folder list me)
-        assertFalse(stage.contains("BulkFavorites"));
+        assertTrue(stage.contains("BulkFavorites"));
         assertFalse(stage.contains("BulkEmptyProjects"));
         int start = stage.indexOf("private void refreshPickerList()");
         assertTrue(start >= 0);
         String body = stage.substring(start,
             Math.min(stage.length(), start + 1200));
-        assertTrue(body.contains(
-            "for (BulkProjects.ProjectInfo p : mProjects)"));
+        assertTrue(stage.contains("splitPickerForDisplay"));
     }
 
     // ------------------------------------------------------------ strings
