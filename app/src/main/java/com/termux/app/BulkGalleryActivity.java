@@ -10,12 +10,15 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.LruCache;
+import android.util.Size;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -91,6 +94,10 @@ public class BulkGalleryActivity extends Activity {
     public static final String EXTRA_URIS = "gallery_uris";
     /** v130: confirm ke waqt mode Move tha — Stage in URIs par move-intent lagati hai. */
     public static final String EXTRA_MOVE = "gallery_move";
+    /** v166: confirm Video Picker se aya — Stage in URIs ko video samajh kar staging me le (v128 wala video-skip sirf is flag ke baghair lagta hai). */
+    public static final String EXTRA_VIDEO = "gallery_video";
+    /** v166: Stage ka select-shuda project number (video grid subtitle ke liye; -1 = koi nahi). */
+    public static final String EXTRA_PROJECT_NUMBER = "gallery_project_number";
 
     private static final class Bucket {
         final String id;
@@ -106,6 +113,20 @@ public class BulkGalleryActivity extends Activity {
     // (sab se nayi) image; buckets query DATE_ADDED DESC hai, is
     // liye pehli row hi asal cover hai
     private long mAllCoverId = -1;
+
+    // v166 Video Picker: image mode se BILKUL alag state — apne
+    // buckets/count/cover/durations/thumb-cache, taake image query
+    // or image selection kabhi na chhue. Grid/selection/toolbar
+    // ka code mushtarka hai (mIds/mSelectedIds dono modes me).
+    private boolean mVideoMode = false;
+    private final List<Bucket> mVideoBuckets = new ArrayList<>();
+    private int mVideoTotalCount = 0;
+    private long mVideoAllCoverId = -1;
+    private java.util.Map<Long, Long> mVideoDurations = new java.util.HashMap<>();
+    // v166: video grid factory 4x (preview) — image wali grid
+    // setting se alag persisted, cycle wohi 2-6
+    private int mVideoCols = 4;
+    private int mProjectNumber = -1;
 
     // Grid state — v131 (Defect 2 fix): ids LOAD order me (Newest
     // pehle) + DISPLAY order ki alag list; selection image ID par.
@@ -163,6 +184,8 @@ public class BulkGalleryActivity extends Activity {
     private boolean mLocked = false;
 
     private final LruCache<Long, Bitmap> mThumbCache = new LruCache<>(240);
+    // v166: video ids image ids se takra sakti hain — alag cache
+    private final LruCache<Long, Bitmap> mVideoThumbCache = new LruCache<>(240);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -179,6 +202,12 @@ public class BulkGalleryActivity extends Activity {
             gp.getInt(BulkGalleryState.KEY_SORT, BulkGalleryState.PREF_ABSENT));
         mCols = BulkGalleryState.resolveGridPref(
             gp.getInt(BulkGalleryState.KEY_GRID, BulkGalleryState.PREF_ABSENT));
+        // v166: video grid alag pref, factory 4x
+        mVideoCols = Math.max(BulkGalleryState.MIN_COLUMNS,
+            Math.min(BulkGalleryState.MAX_COLUMNS, gp.getInt("video_grid", 4)));
+        if (getIntent() != null) {
+            mProjectNumber = getIntent().getIntExtra(EXTRA_PROJECT_NUMBER, -1);
+        }
         new Thread(() -> {
             boolean ok = loadBuckets();
             runOnUiThread(() -> {
@@ -201,6 +230,11 @@ public class BulkGalleryActivity extends Activity {
             mInGrid = false;
             mSelectedIds.clear();
             showFolders();
+            return;
+        }
+        // v166: video folders se back = image folders (screen band nahi)
+        if (mVideoMode) {
+            switchMode(false);
             return;
         }
         super.onBackPressed();
@@ -269,6 +303,125 @@ public class BulkGalleryActivity extends Activity {
     }
 
     /**
+     * v166 Video Picker buckets — image query se BILKUL alag
+     * (MediaStore.Video, DATE_ADDED DESC: sab se nayi video pehle,
+     * wahi pehli row "All Videos" ka cover hai). Image wali
+     * v157-frozen query ko ye kabhi nahi chhoota.
+     */
+    private boolean loadVideoBuckets() {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.BUCKET_ID,
+                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME},
+                null, null, MediaStore.Video.Media.DATE_ADDED + " DESC");
+            if (c == null) return false;
+            Map<String, Bucket> map = new LinkedHashMap<>();
+            List<Bucket> buckets = new ArrayList<>();
+            int total = 0;
+            long allCover = -1;
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                if (allCover < 0) allCover = id;
+                String bid = c.getString(1);
+                String name = c.getString(2);
+                if (bid == null) bid = "";
+                if (name == null || name.isEmpty()) name = "Videos";
+                Bucket b = map.get(bid);
+                if (b == null) {
+                    b = new Bucket(bid, name);
+                    b.coverId = id;
+                    map.put(bid, b);
+                }
+                b.count++;
+                total++;
+            }
+            buckets.addAll(map.values());
+            java.util.Collections.sort(buckets, (a, b) ->
+                a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+            mVideoBuckets.clear();
+            mVideoBuckets.addAll(buckets);
+            mVideoTotalCount = total;
+            mVideoAllCoverId = allCover;
+            return true;
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "MediaStore video buckets nahi mile: " + e);
+            return false;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    /** v166: video folder ke ids + durations (DATE_ADDED DESC, Newest pehle). */
+    private List<Long> loadVideoIds(String bucketId) {
+        List<Long> out = new ArrayList<>();
+        java.util.Map<Long, Long> durations = new java.util.HashMap<>();
+        Cursor c = null;
+        try {
+            String sel = null;
+            String[] args = null;
+            if (bucketId != null) {
+                sel = MediaStore.Video.Media.BUCKET_ID + "=?";
+                args = new String[]{bucketId};
+            }
+            c = getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.DURATION},
+                sel, args, MediaStore.Video.Media.DATE_ADDED + " DESC");
+            if (c != null) {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    out.add(id);
+                    durations.put(id, c.isNull(1) ? 0L : c.getLong(1));
+                }
+            }
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "MediaStore videos nahi mili: " + e);
+        } finally {
+            if (c != null) c.close();
+        }
+        mVideoDurations = durations;
+        return out;
+    }
+
+    /**
+     * v166: Image <-> Video Picker switch. Selection saaf, grid
+     * band; video mode me buckets taaza load hote hain (khaali
+     * hon tab bhi folder screen dikhti hai — All Videos 0 ke sath).
+     */
+    private void switchMode(final boolean video) {
+        if (mVideoMode == video) return;
+        mVideoMode = video;
+        mInGrid = false;
+        mSelectedIds.clear();
+        resetDrag();
+        if (!video) {
+            showFolders();
+            return;
+        }
+        new Thread(() -> {
+            loadVideoBuckets();
+            runOnUiThread(() -> {
+                if (mVideoMode && !mInGrid) showFolders();
+            });
+        }).start();
+    }
+
+    /** v166 (PURE): duration badge — 0:18 / 1:05 / 1:02:03; 0 ya negative = 0:00. */
+    static String formatDuration(long ms) {
+        if (ms <= 0) return "0:00";
+        long totalSec = ms / 1000;
+        long h = totalSec / 3600;
+        long m = (totalSec % 3600) / 60;
+        long s = totalSec % 60;
+        if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+        return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    /**
      * v131 (Defect 2 fix): v129 wala PROVEN query bilkul waisa hi —
      * projection SIRF {_ID}, order DATE_ADDED DESC (load order =
      * Newest pehle). v130 ne projection me DISPLAY_NAME/DATE_ADDED
@@ -278,6 +431,9 @@ public class BulkGalleryActivity extends Activity {
      * hai; naam Name-sort ke waqt alag query se ate hain (fetchNames).
      */
     private List<Long> loadIds(String bucketId) {
+        // v166: video mode apni alag query par jata hai — neeche
+        // wali image query (v157 frozen) bilkul nahi badalti
+        if (mVideoMode) return loadVideoIds(bucketId);
         List<Long> out = new ArrayList<>();
         Cursor c = null;
         try {
@@ -321,8 +477,10 @@ public class BulkGalleryActivity extends Activity {
                     sel = MediaStore.Images.Media.BUCKET_ID + "=?";
                     args = new String[]{bucketId};
                 }
+                // v166: Name-sort video mode me bhi — sirf URI badalta hai
                 c = getContentResolver().query(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    mVideoMode ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        : MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                     new String[]{MediaStore.Images.Media._ID,
                         MediaStore.Images.Media.DISPLAY_NAME},
                     sel, args, null);
@@ -353,6 +511,13 @@ public class BulkGalleryActivity extends Activity {
         return ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
     }
 
+    /** v166: mojooda mode ka content URI (image wala uriFor waisa hi rehta hai). */
+    private Uri uriForMode(long id) {
+        return mVideoMode
+            ? ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+            : uriFor(id);
+    }
+
     // ------------------------------------------------------------ folder list
 
     private void showFolders() {
@@ -378,20 +543,25 @@ public class BulkGalleryActivity extends Activity {
 
         // v132: All Images ka cover ab gallery ki pehli image hai
         // (pehle khaali box ata tha — coverId -1 pass ho raha tha)
+        // v166: video mode me yehi list All Videos + video buckets
+        // dikhati hai (apna count/cover — image state alag rehta hai)
         LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         allLp.topMargin = 0;
-        body.addView(folderRow(null, BulkStrings.t(this, BulkStrings.ALL_IMAGES),
-            mTotalCount, mAllCoverId), allLp);
-        for (Bucket b : mBuckets) {
+        body.addView(folderRow(null,
+            BulkStrings.t(this, mVideoMode ? BulkStrings.ALL_VIDEOS : BulkStrings.ALL_IMAGES),
+            mVideoMode ? mVideoTotalCount : mTotalCount,
+            mVideoMode ? mVideoAllCoverId : mAllCoverId), allLp);
+        for (Bucket b : (mVideoMode ? mVideoBuckets : mBuckets)) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = BulkTheme.dp(this, 10);
             body.addView(folderRow(b.id, b.name, b.count, b.coverId), lp);
         }
-        if (mTotalCount == 0) {
+        if ((mVideoMode ? mVideoTotalCount : mTotalCount) == 0) {
             TextView empty = new TextView(this);
-            empty.setText(BulkStrings.t(this, BulkStrings.GALLERY_EMPTY));
+            empty.setText(BulkStrings.t(this,
+                mVideoMode ? BulkStrings.VIDEOS_EMPTY : BulkStrings.GALLERY_EMPTY));
             empty.setTextColor(BulkTheme.textMuted(this));
             empty.setTextSize(12);
             empty.setGravity(Gravity.CENTER);
@@ -425,11 +595,13 @@ public class BulkGalleryActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(BulkTheme.dp(this, 20), BulkTheme.dp(this, 14),
             BulkTheme.dp(this, 20), 0);
+        // v166: video folders se back image folders par le jata hai
         bar.addView(BulkTheme.circleButton(this, R.drawable.ic_bulk_back, 34,
-            v -> finish()));
+            v -> { if (mVideoMode) switchMode(false); else finish(); }));
 
         TextView title = new TextView(this);
-        title.setText(BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS));
+        title.setText(BulkStrings.t(this,
+            mVideoMode ? BulkStrings.VIDEO_PICKER : BulkStrings.ADD_WALLPAPERS));
         title.setTextSize(16);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(BulkTheme.textMain(this));
@@ -442,20 +614,34 @@ public class BulkGalleryActivity extends Activity {
         title.setLayoutParams(tlp);
         bar.addView(title);
 
-        bar.addView(systemPickerChip());
+        // v166 (approved preview app-preview-1-add-v5): top-right
+        // pill ab Video Picker hai (video mode me Image Picker —
+        // wapas image folders); System Picker pill ki jagah us ke
+        // NEECHE, divider line ke just upar (line ko chhoota nahi),
+        // ek gol folder-icon button hai — wohi purana system
+        // picker, behavior bilkul nahi badla.
+        bar.addView(pickerToggleChip());
         wrap.addView(bar);
 
+        LinearLayout subRow = new LinearLayout(this);
+        subRow.setOrientation(LinearLayout.HORIZONTAL);
+        subRow.setGravity(Gravity.CENTER_VERTICAL);
+        subRow.setPadding(BulkTheme.dp(this, 20), 0, BulkTheme.dp(this, 20),
+            BulkTheme.dp(this, 8));
+        LinearLayout.LayoutParams srlp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srlp.topMargin = BulkTheme.dp(this, 8);
+        subRow.setLayoutParams(srlp);
         TextView sub = new TextView(this);
-        sub.setText(BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE));
+        sub.setText(BulkStrings.t(this, mVideoMode
+            ? BulkStrings.ADD_VIDEOS_SUBTITLE : BulkStrings.ADD_WALLPAPERS_SUBTITLE));
         sub.setTextSize(11);
         sub.setTextColor(BulkTheme.textMuted(this));
-        sub.setPadding(BulkTheme.dp(this, 20), 0, BulkTheme.dp(this, 20),
-            BulkTheme.dp(this, 10));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = BulkTheme.dp(this, 8);
-        sub.setLayoutParams(slp);
-        wrap.addView(sub);
+        sub.setLayoutParams(new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        subRow.addView(sub);
+        subRow.addView(systemPickerFolderButton());
+        wrap.addView(subRow);
 
         View line = new View(this);
         line.setBackground(BulkTheme.hLine(this));
@@ -465,16 +651,16 @@ public class BulkGalleryActivity extends Activity {
     }
 
     /**
-     * System Picker CHIP — v136 FINAL shakal (owner ke alfaaz:
-     * "wha pr icon ni, chota sa option bna do, sath lekh do
-     * system picker", size MEDIUM rakha jaye; preview
-     * pv_v136_picker_chip): folder-list header ke top-right me
-     * ek themed pill chip — folder glyph + "System Picker" text,
-     * ~40dp unchi (aram-deh tap target), normal chhota label
-     * text. Na bare icon, na list row. Tap = wohi system picker
-     * (Gallery / File Manager) jo staging flow me jata hai.
+     * v166 Video Picker CHIP (approved preview
+     * app-preview-1-add-v5): folder-list header ke top-right me
+     * wohi themed pill chip jo v136 se System Picker ki thi —
+     * wohi jagah, wohi ~40dp size/style — ab video glyph +
+     * "Video Picker" text; tap = video folders. Video mode me
+     * yehi chip "Image Picker" ban kar image folders par wapas
+     * le jati hai. System Picker ab chip ke neeche gol folder
+     * button par hai (systemPickerFolderButton).
      */
-    private View systemPickerChip() {
+    private View pickerToggleChip() {
         LinearLayout chip = new LinearLayout(this);
         chip.setOrientation(LinearLayout.HORIZONTAL);
         chip.setGravity(Gravity.CENTER_VERTICAL);
@@ -482,12 +668,15 @@ public class BulkGalleryActivity extends Activity {
         chip.setPadding(BulkTheme.dp(this, 12), 0, BulkTheme.dp(this, 12), 0);
         chip.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, BulkTheme.dp(this, 40)));
-        ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_folder, BulkTheme.accent(this), 16);
+        ImageView iv = BulkTheme.icon(this,
+            mVideoMode ? R.drawable.ic_bulk_image : R.drawable.ic_bulk_video,
+            BulkTheme.accent(this), 16);
         iv.setLayoutParams(new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
         chip.addView(iv);
         TextView label = new TextView(this);
-        label.setText(BulkStrings.t(this, BulkStrings.SYSTEM_PICKER));
+        label.setText(BulkStrings.t(this,
+            mVideoMode ? BulkStrings.IMAGE_PICKER : BulkStrings.VIDEO_PICKER));
         label.setTextColor(BulkTheme.textMain(this));
         label.setTextSize(12.5f);
         label.setSingleLine(true);
@@ -497,8 +686,32 @@ public class BulkGalleryActivity extends Activity {
         label.setLayoutParams(lp);
         chip.addView(label);
         chip.setClickable(true);
-        chip.setOnClickListener(v -> launchSystemPicker());
+        chip.setOnClickListener(v -> switchMode(!mVideoMode));
         return chip;
+    }
+
+    /**
+     * v166 (approved preview): Video Picker pill ke neeche,
+     * divider line ke just upar (line ko chhoota nahi — subRow
+     * ki bottom padding gap rakhti hai) ek gol, middle-size
+     * (40dp) folder-icon button — yehi purana System Picker hai,
+     * behavior bilkul nahi badla (launchSystemPicker wohi hai).
+     */
+    private View systemPickerFolderButton() {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(BulkTheme.circleBg(this));
+        box.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 40), BulkTheme.dp(this, 40)));
+        ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_folder,
+            BulkTheme.accent(this), 20);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 20), BulkTheme.dp(this, 20)));
+        box.addView(iv);
+        box.setClickable(true);
+        box.setContentDescription(BulkStrings.t(this, BulkStrings.SYSTEM_PICKER));
+        box.setOnClickListener(v -> launchSystemPicker());
+        return box;
     }
 
     private static final int REQ_SYS_PICK = 47;
@@ -566,9 +779,22 @@ public class BulkGalleryActivity extends Activity {
                     BulkTheme.dp(BulkGalleryActivity.this, 10));
             }
         });
-        cover.setLayoutParams(new LinearLayout.LayoutParams(
+        cover.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout coverWrap = new FrameLayout(this);
+        coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 48), BulkTheme.dp(this, 48)));
-        row.addView(cover);
+        coverWrap.addView(cover);
+        if (mVideoMode) {
+            // v166: video folder cover par chhota play nishan
+            ImageView play = BulkTheme.icon(this, R.drawable.ic_bulk_play, 0xFFFFFFFF, 16);
+            FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
+                BulkTheme.dp(this, 16), BulkTheme.dp(this, 16));
+            pp.gravity = Gravity.CENTER;
+            play.setLayoutParams(pp);
+            coverWrap.addView(play);
+        }
+        row.addView(coverWrap);
         if (coverId >= 0) loadThumb(coverId, cover);
 
         LinearLayout texts = new LinearLayout(this);
@@ -585,7 +811,8 @@ public class BulkGalleryActivity extends Activity {
         tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         texts.addView(tv);
         TextView cnt = new TextView(this);
-        cnt.setText(BulkStrings.format(this, BulkStrings.WALLPAPERS_COUNT, count));
+        cnt.setText(BulkStrings.format(this,
+            mVideoMode ? BulkStrings.VIDEOS_COUNT : BulkStrings.WALLPAPERS_COUNT, count));
         cnt.setTextColor(BulkTheme.textMuted(this));
         cnt.setTextSize(11);
         texts.addView(cnt);
@@ -634,8 +861,18 @@ public class BulkGalleryActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BulkTheme.appBg(this));
+        // v166 (approved preview app-preview-2-videos): video grid
+        // ka subtitle project ke naam par ("Project 28 ke liye live
+        // video chunein" — project Stage se ata hai, na ho to aam
+        // line) or dayein gear ki jagah theme button hai. Image
+        // grid bilkul purana hai.
         root.addView(BulkTheme.subHeader(this, mGridTitle,
-            BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE), gearButton()));
+            mVideoMode
+                ? (mProjectNumber > 0
+                    ? BulkStrings.format(this, BulkStrings.VIDEO_GRID_SUBTITLE, mProjectNumber)
+                    : BulkStrings.t(this, BulkStrings.VIDEO_GRID_SUBTITLE_GENERIC))
+                : BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE),
+            mVideoMode ? BulkTheme.themeButton(this) : gearButton()));
 
         // v131 (Defect 2 fix): toolbar EK hi block ki surat me header
         // ke foran neeche — kisi scrollable/weighted container ke
@@ -648,7 +885,7 @@ public class BulkGalleryActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 186)));
 
         mGrid = new GridView(this);
-        mGrid.setNumColumns(mCols);
+        mGrid.setNumColumns(cols());
         mGrid.setHorizontalSpacing(BulkTheme.dp(this, 4));
         mGrid.setVerticalSpacing(BulkTheme.dp(this, 4));
         mGrid.setPadding(BulkTheme.dp(this, 8), BulkTheme.dp(this, 4),
@@ -860,9 +1097,11 @@ public class BulkGalleryActivity extends Activity {
         LinearLayout gridPill = toolPill(R.drawable.ic_bulk_grid);
         mGridLabel = (TextView) gridPill.getChildAt(1);
         gridPill.setOnClickListener(v -> {
-            mCols = BulkGalleryState.nextColumns(mCols);
+            // v166: cycle wohi 2-6, lekin video grid ki apni
+            // setting (factory 4x) image wali se alag rehti hai
+            setCols(BulkGalleryState.nextColumns(cols()));
             saveGridPref();
-            if (mGrid != null) mGrid.setNumColumns(mCols);
+            if (mGrid != null) mGrid.setNumColumns(cols());
             refreshGridState();
         });
         gridPill.setLayoutParams(chipFlowLp());
@@ -1025,7 +1264,8 @@ public class BulkGalleryActivity extends Activity {
         hp.topMargin = BulkTheme.dp(this, 6);
         hint.setLayoutParams(hp);
         TextView tip = new TextView(this);
-        tip.setText(BulkStrings.t(this, BulkStrings.SWIPE_TIP));
+        tip.setText(BulkStrings.t(this,
+            mVideoMode ? BulkStrings.VIDEO_SWIPE_TIP : BulkStrings.SWIPE_TIP));
         tip.setTextColor(BulkTheme.accent(this));
         tip.setTextSize(11);
         hint.addView(tip, new LinearLayout.LayoutParams(
@@ -1149,7 +1389,10 @@ public class BulkGalleryActivity extends Activity {
         if (mConfirmBtn != null) {
             // v132 redesign: Add button hamesha "Add (n)" — Copy/Move
             // ka faisla Add dabane par hota hai (popup ya Auto preset)
-            if (n > 0) {
+            if (mVideoMode) {
+                // v166 preview: hara button hamesha "Add Videos"
+                mConfirmBtn.setText(BulkStrings.t(this, BulkStrings.ADD_VIDEOS));
+            } else if (n > 0) {
                 mConfirmBtn.setText(BulkStrings.format(this, BulkStrings.ADD_COUNT, n));
             } else {
                 mConfirmBtn.setText(BulkStrings.t(this, BulkStrings.ADD));
@@ -1164,7 +1407,7 @@ public class BulkGalleryActivity extends Activity {
                     : BulkStrings.SORT_NEWEST));
         }
         if (mGridLabel != null) {
-            mGridLabel.setText(mCols + "x");
+            mGridLabel.setText(cols() + "x");
         }
         // v132: Lock pill — on ho to accent style + "Locked" label
         if (mLockPill != null && mLockLabel != null) {
@@ -1186,6 +1429,13 @@ public class BulkGalleryActivity extends Activity {
      */
     private void onAddPressed() {
         if (mSelectedIds.isEmpty()) return;
+        // v166: Add Videos hamesha COPY hai — Copy/Move popup ya
+        // Auto-Move preset videos par nahi lagta, original kabhi
+        // delete nahi hota. Aage wohi Stage staging flow hai.
+        if (mVideoMode) {
+            doConfirm(BulkGalleryState.MODE_COPY);
+            return;
+        }
         int preset = BulkGalleryState.resolveMode(mAddChoice);
         if (preset != BulkGalleryState.MODE_NONE) {
             doConfirm(preset);
@@ -1198,11 +1448,14 @@ public class BulkGalleryActivity extends Activity {
     private void doConfirm(int mode) {
         ArrayList<Uri> uris = new ArrayList<>();
         for (Long id : mIds) {
-            if (mSelectedIds.contains(id)) uris.add(uriFor(id));
+            if (mSelectedIds.contains(id)) uris.add(uriForMode(id));
         }
         Intent data = new Intent();
         data.putParcelableArrayListExtra(EXTRA_URIS, uris);
         data.putExtra(EXTRA_MOVE, mode == BulkGalleryState.MODE_MOVE);
+        // v166: Stage ko batao ye videos hain (staging intake ka
+        // v128 video-skip sirf baghair-flag picks par lagta hai)
+        data.putExtra(EXTRA_VIDEO, mVideoMode);
         setResult(RESULT_OK, data);
         finish();
     }
@@ -1253,8 +1506,24 @@ public class BulkGalleryActivity extends Activity {
 
     /** v133: Grid choice persist (Preview surfaces bhi yahi key parhte hain). */
     private void saveGridPref() {
+        // v166: video grid apni key par persist hoti hai
+        if (mVideoMode) {
+            getSharedPreferences(PREFS_GALLERY, MODE_PRIVATE).edit()
+                .putInt("video_grid", mVideoCols).apply();
+            return;
+        }
         getSharedPreferences(PREFS_GALLERY, MODE_PRIVATE).edit()
             .putInt(BulkGalleryState.KEY_GRID, mCols).apply();
+    }
+
+    /** v166: mojooda mode ki grid density (image = mCols, video = mVideoCols, factory 4x). */
+    private int cols() {
+        return mVideoMode ? mVideoCols : mCols;
+    }
+
+    private void setCols(int c) {
+        if (mVideoMode) mVideoCols = c;
+        else mCols = c;
     }
 
     /**
@@ -1451,10 +1720,19 @@ public class BulkGalleryActivity extends Activity {
             FrameLayout cell;
             ImageView iv;
             TextView check;
+            // v166 video cell ke hisse: play gola (beech me),
+            // duration badge (neeche-dayein), selected hari border.
+            // Image mode me teeno GONE — image cell bilkul purana hai.
+            FrameLayout playWrap;
+            TextView duration;
+            View border;
             if (convertView instanceof FrameLayout) {
                 cell = (FrameLayout) convertView;
                 iv = (ImageView) cell.getChildAt(0);
                 check = (TextView) cell.getChildAt(1);
+                playWrap = (FrameLayout) cell.getChildAt(2);
+                duration = (TextView) cell.getChildAt(3);
+                border = cell.getChildAt(4);
             } else {
                 cell = new FrameLayout(BulkGalleryActivity.this);
                 iv = new ImageView(BulkGalleryActivity.this);
@@ -1475,13 +1753,70 @@ public class BulkGalleryActivity extends Activity {
                 chp.rightMargin = BulkTheme.dp(BulkGalleryActivity.this, 5);
                 check.setLayoutParams(chp);
                 cell.addView(check);
+                // v166: beech me kaala gola + safed play (preview)
+                playWrap = new FrameLayout(BulkGalleryActivity.this);
+                playWrap.setBackground(BulkTheme.roundedBg(BulkGalleryActivity.this,
+                    0xB3000000, 999, 0, 0));
+                FrameLayout.LayoutParams pwp = new FrameLayout.LayoutParams(
+                    BulkTheme.dp(BulkGalleryActivity.this, 34),
+                    BulkTheme.dp(BulkGalleryActivity.this, 34));
+                pwp.gravity = Gravity.CENTER;
+                playWrap.setLayoutParams(pwp);
+                ImageView play = BulkTheme.icon(BulkGalleryActivity.this,
+                    R.drawable.ic_bulk_play, 0xFFFFFFFF, 16);
+                FrameLayout.LayoutParams pip = new FrameLayout.LayoutParams(
+                    BulkTheme.dp(BulkGalleryActivity.this, 16),
+                    BulkTheme.dp(BulkGalleryActivity.this, 16));
+                pip.gravity = Gravity.CENTER;
+                pip.leftMargin = BulkTheme.dp(BulkGalleryActivity.this, 2);
+                play.setLayoutParams(pip);
+                playWrap.addView(play);
+                cell.addView(playWrap);
+                // v166: neeche-dayein duration badge (preview: 0:18)
+                duration = new TextView(BulkGalleryActivity.this);
+                duration.setTextColor(0xFFFFFFFF);
+                duration.setTextSize(10);
+                duration.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                duration.setBackground(BulkTheme.roundedBg(BulkGalleryActivity.this,
+                    0xB3000000, 6, 0, 0));
+                duration.setPadding(BulkTheme.dp(BulkGalleryActivity.this, 5),
+                    BulkTheme.dp(BulkGalleryActivity.this, 2),
+                    BulkTheme.dp(BulkGalleryActivity.this, 5),
+                    BulkTheme.dp(BulkGalleryActivity.this, 2));
+                FrameLayout.LayoutParams durp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                durp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
+                durp.bottomMargin = BulkTheme.dp(BulkGalleryActivity.this, 5);
+                durp.rightMargin = BulkTheme.dp(BulkGalleryActivity.this, 5);
+                duration.setLayoutParams(durp);
+                cell.addView(duration);
+                // v166: selected video ki hari border (preview)
+                border = new View(BulkGalleryActivity.this);
+                border.setBackground(BulkTheme.roundedBg(BulkGalleryActivity.this,
+                    0, 8, BulkTheme.accent(BulkGalleryActivity.this), 3));
+                cell.addView(border, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
             int cellSize = gridCellSize();
             cell.setLayoutParams(new GridView.LayoutParams(cellSize, cellSize));
             long id = mIds.get(position);
             boolean sel = mSelectedIds.contains(id);
             check.setVisibility(sel ? View.VISIBLE : View.GONE);
-            cell.setAlpha(sel ? 0.82f : 1f);
+            // v166 preview: video check UPAR-BAYEIN, image check
+            // upar-dayein hi rehta hai (purana rawaiya)
+            FrameLayout.LayoutParams chp = (FrameLayout.LayoutParams) check.getLayoutParams();
+            chp.gravity = Gravity.TOP | (mVideoMode ? Gravity.LEFT : Gravity.RIGHT);
+            chp.leftMargin = BulkTheme.dp(BulkGalleryActivity.this, mVideoMode ? 5 : 0);
+            chp.rightMargin = BulkTheme.dp(BulkGalleryActivity.this, mVideoMode ? 0 : 5);
+            check.setLayoutParams(chp);
+            playWrap.setVisibility(mVideoMode ? View.VISIBLE : View.GONE);
+            duration.setVisibility(mVideoMode ? View.VISIBLE : View.GONE);
+            if (mVideoMode) {
+                Long d = mVideoDurations.get(id);
+                duration.setText(formatDuration(d != null ? d : 0L));
+            }
+            border.setVisibility(mVideoMode && sel ? View.VISIBLE : View.GONE);
+            cell.setAlpha(sel && !mVideoMode ? 0.82f : 1f);
             loadThumb(id, iv);
             return cell;
         }
@@ -1489,13 +1824,16 @@ public class BulkGalleryActivity extends Activity {
 
     private int gridCellSize() {
         int w = getResources().getDisplayMetrics().widthPixels;
-        int gaps = BulkTheme.dp(this, 16) + BulkTheme.dp(this, 4) * (mCols - 1);
-        return Math.max(BulkTheme.dp(this, 40), (w - gaps) / mCols);
+        int gaps = BulkTheme.dp(this, 16) + BulkTheme.dp(this, 4) * (cols() - 1);
+        return Math.max(BulkTheme.dp(this, 40), (w - gaps) / cols());
     }
 
     /** Sampled chhota thumbnail — background decode + cache; full-size kabhi nahi. */
     private void loadThumb(final long id, final ImageView target) {
-        Bitmap cached = mThumbCache.get(id);
+        // v166: video thumb apne cache/decoder se (ids takra sakti hain)
+        final boolean video = mVideoMode;
+        final LruCache<Long, Bitmap> cache = video ? mVideoThumbCache : mThumbCache;
+        Bitmap cached = cache.get(id);
         if (cached != null) {
             target.setImageBitmap(cached);
             target.setTag(id);
@@ -1504,15 +1842,53 @@ public class BulkGalleryActivity extends Activity {
         target.setImageBitmap(null);
         target.setTag(id);
         new Thread(() -> {
-            Bitmap bmp = decodeThumb(uriFor(id), 256);
+            Bitmap bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
             if (bmp != null) {
-                mThumbCache.put(id, bmp);
+                cache.put(id, bmp);
                 runOnUiThread(() -> {
                     Object tag = target.getTag();
                     if (tag instanceof Long && (Long) tag == id) target.setImageBitmap(bmp);
                 });
             }
         }).start();
+    }
+
+    /**
+     * v166: video ka chhota frame thumbnail. API 29+ par
+     * ContentResolver.loadThumbnail (MediaStore ka apna cached
+     * thumb — tez), purane par MediaMetadataRetriever ka pehla
+     * frame chhota karke. Fail ho to null (khaali box + play gola
+     * phir bhi dikhta hai, selection nahi rukti).
+     */
+    private Bitmap decodeVideoThumb(long id) {
+        Uri uri = ContentUris.withAppendedId(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                return getContentResolver().loadThumbnail(uri, new Size(256, 256), null);
+            }
+        } catch (Exception ignored) {
+            // neeche retriever wala rasta try hoga
+        }
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(this, uri);
+            Bitmap frame = retriever.getFrameAtTime(0);
+            if (frame == null) return null;
+            int w = frame.getWidth();
+            int h = frame.getHeight();
+            if (w <= 256 && h <= 256) return frame;
+            float scale = 256f / Math.max(w, h);
+            Bitmap small = Bitmap.createScaledBitmap(frame,
+                Math.max(1, Math.round(w * scale)),
+                Math.max(1, Math.round(h * scale)), true);
+            if (small != frame) frame.recycle();
+            return small;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { retriever.release(); } catch (Exception ignored) {}
+        }
     }
 
     private Bitmap decodeThumb(Uri uri, int reqSize) {
