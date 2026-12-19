@@ -455,18 +455,19 @@ public class BulkV166ProjectsTest {
             "app/src/main/java/com/termux/app/BulkPanelSettings.java");
         assertFalse(panel.contains("ROW_ALL_DESIGNS"));
         assertFalse(panel.contains("all_designs"));
-        // Sidebar: All Designs sab se upar; Home / Add
-        // Wallpapers / Projects drawer se khatam; baqi tartib
-        // purani wali (New Design (ZIP) ... Contact Admin)
-        int drawerStart = dash.indexOf("// Nav rows (v166 final)");
+        // Sidebar v167: Home first option wapas; Add
+        // Wallpapers / Projects drawer se khatam; All Designs
+        // bhi hai; baqi tartib purani wali
+        int drawerStart = dash.indexOf("// Nav rows (v167)");
         int drawerEnd = dash.indexOf("drawer.addView(contactAdminRow())");
         assertTrue(drawerStart >= 0 && drawerEnd > drawerStart);
         String drawer = dash.substring(drawerStart, drawerEnd);
-        assertFalse(drawer.contains("BulkStrings.HOME)"));
+        assertTrue(drawer.contains("BulkStrings.HOME)"));
         assertFalse(drawer.contains("BulkStrings.ADD_WALLPAPERS"));
         assertFalse(drawer.contains("BulkStrings.PROJECTS"));
         String[] order = {
-            "BulkStrings.ALL_DESIGNS", "BulkStrings.NEW_PROJECT_ZIP",
+            "BulkStrings.HOME", "BulkStrings.ALL_DESIGNS",
+            "BulkStrings.NEW_PROJECT_ZIP",
             "BulkStrings.PREVIEW_READY", "BulkStrings.TERMINAL",
             "BulkStrings.PERMISSIONS", "BulkStrings.CONTROL_PANEL",
             "BulkStrings.MORE_SETTINGS", "BulkStrings.CHECK_FOR_UPDATES",

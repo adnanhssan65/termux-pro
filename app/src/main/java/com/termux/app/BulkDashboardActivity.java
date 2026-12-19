@@ -1179,9 +1179,11 @@ public class BulkDashboardActivity extends Activity {
         hLine.setLayoutParams(hlLp);
         drawer.addView(hLine);
 
-        // Nav rows (v166 final): Home / Add Wallpapers /
-        // Projects sidebar se khatam — All Designs sab se
-        // upar hai, baqi tartib purani wali hi hai.
+        // Nav rows (v167): Home first option wapas; Add
+        // Wallpapers / Projects sidebar se khatam hi hain,
+        // All Designs bhi hai. Swipe drawer NAHI — sirf
+        // 3-line button se khulta hai jaise pehle.
+        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.HOME), true, v -> closeDrawer()));
         drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.ALL_DESIGNS), false, v -> {
             closeDrawer();
             openScreen(BulkAllDesignsActivity.class, "All Designs screen nahi khul saki.");
