@@ -11,6 +11,7 @@ import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
@@ -61,6 +62,20 @@ public class BulkProjectsActivity extends Activity {
     private int[] mStatusNumbers = new int[0];
     private int[] mStatusReady = new int[0];
 
+    // v166: favorites + drag sort. Display groups (refreshList
+    // bharta hai) — drag drop par poori tartib inhi se banti hai.
+    private final java.util.List<Integer> mFavNumbers = new java.util.ArrayList<>();
+    private final java.util.List<Integer> mAllNumbers = new java.util.ArrayList<>();
+    private boolean mDragEnabled = true; // search ke doran drag band
+    // v166: empty (0/0/0) projects dikhane ka SESSION toggle
+    // (persist nahi — app restart par default hidden)
+    private static boolean sShowAllEmpty = false;
+    private int mHiddenEmptyCount;
+    private View mDragPanel;
+    private int mDragNumber;
+    private float mDragStartRawY;
+    private int mDragLayoutTop;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -93,12 +108,11 @@ public class BulkProjectsActivity extends Activity {
         root.setBackgroundColor(BulkTheme.appBg(this));
         root.addView(buildHeader());
         root.addView(buildSearchRow());
-        // v155: Status strip — screen ke TOP par
-        // (owner: "uper status wala laga do, pata chal jaye
-        // kis kis me pare hue hain")
-        // v162: Remove Project ki alag row KHATAM — wo ab
-        // neeche wale Project button ke popup me hai.
-        root.addView(buildStatusStrip());
+        // v166: purani status strip (v155-v165) ki jagah ab
+        // list ke upar numbers-only premium card hai
+        // (refreshList lagata hai) — strip screen par nahi
+        // rehti. v162: Remove Project neeche wale Project
+        // button ke popup me hi hai.
 
         ScrollView scroll = new ScrollView(this);
         mListScroll = scroll; // v158: status box ke tap par card tak scroll
@@ -251,51 +265,521 @@ public class BulkProjectsActivity extends Activity {
     private void refreshList() {
         if (mBody == null) return;
         mBody.removeAllViews();
+        mFavNumbers.clear();
+        mAllNumbers.clear();
         List<BulkProjects.ProjectInfo> projects = loadProjects();
-        // v155: Status strip hamesha UNFILTERED poori list se
-        // taaza hoti hai (search filter is par lagu nahi)
-        refreshStatusStrip(projects);
         if (projects.isEmpty()) {
             mBody.addView(emptyState());
             BulkFonts.applyToTree(this, mBody);
             return;
         }
-        // v163 (owner addition #3): jin projects me kuch para ho
-        // woh list me sab se upar (apas me number tartib se),
-        // khaali neeche apni tartib se — har refresh par counts
-        // se dobara tartib banti hai. Status strip upar wali
-        // UNFILTERED asal list se hi banti rehti hai (boxes ki
-        // tartib is se mutasir nahi: qualify karne wale projects
-        // dono tartibon me number order me hi rehte hain).
-        // Search filter is nayi tartib par hi lagta hai.
-        java.util.List<BulkProjects.ProjectInfo> shown = new java.util.ArrayList<>();
-        for (BulkProjects.ProjectInfo p : orderForDisplay(projects)) {
-            if (BulkPreviewSource.matchesQuery(p.name, p.number, sQuery)) shown.add(p);
+        // v166: tartib ab teen paraton me hai —
+        //   1. Upar numbers-only premium card (aakhri chuna
+        //      hua project, warna pehla favorite / pehla
+        //      project): naam + counts + star, koi image nahi.
+        //      Purani status strip is card se badal gayi hai.
+        //   2. FAVORITES section: favorite projects, owner ki
+        //      custom (drag) tartib me, hamesha upar or
+        //      hamesha visible (counts 0 hon tab bhi).
+        //   3. ALL PROJECTS section: baqi projects custom
+        //      tartib me, magar v163/v165 promotion barqarar —
+        //      total >= 2 walay group ke andar pehle (stable).
+        //      Empty (0/0/0) projects default chhupe rehte
+        //      hain; neeche wali "Show All Projects" row se
+        //      dikhte hain (session toggle, app restart par
+        //      wapas default hidden).
+        // Search ke doran card/headers gayab or drag band
+        // (aadhi list ki tartib save karna poori tartib bigaad
+        // deta) — star toggle phir bhi chalta hai. Empty
+        // projects search me bhi chhupe rehte hain jab tak
+        // Show All on na ho.
+        java.util.List<BulkProjects.ProjectInfo> favorites =
+            new java.util.ArrayList<>();
+        java.util.List<BulkProjects.ProjectInfo> rest =
+            new java.util.ArrayList<>();
+        splitForDisplay(projects, favorites, rest);
+        boolean searching = !sQuery.trim().isEmpty();
+        mDragEnabled = !searching;
+
+        // Empty (0/0/0) non-favorites default hidden
+        java.util.List<BulkProjects.ProjectInfo> restVisible =
+            new java.util.ArrayList<>();
+        int hiddenEmpty = 0;
+        for (BulkProjects.ProjectInfo p : rest) {
+            if (sShowAllEmpty || p.number <= 0 || contentTotal(p.number) > 0) {
+                restVisible.add(p);
+            } else {
+                hiddenEmpty++;
+            }
+        }
+        mHiddenEmptyCount = hiddenEmpty;
+        for (BulkProjects.ProjectInfo p : favorites) mFavNumbers.add(p.number);
+        for (BulkProjects.ProjectInfo p : restVisible) mAllNumbers.add(p.number);
+
+        java.util.List<BulkProjects.ProjectInfo> favShown = filterQuery(favorites);
+        java.util.List<BulkProjects.ProjectInfo> restShown = filterQuery(restVisible);
+        java.util.List<BulkProjects.ProjectInfo> shown =
+            new java.util.ArrayList<>(favShown);
+        shown.addAll(restShown);
+
+        if (!searching) {
+            BulkProjects.ProjectInfo cardProject =
+                cardProject(projects, favorites);
+            if (cardProject != null) {
+                View card = premiumCard(cardProject);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.setMargins(0, BulkTheme.dp(this, 4), 0, BulkTheme.dp(this, 6));
+                card.setLayoutParams(clp);
+                mBody.addView(card);
+            }
         }
         if (shown.isEmpty()) {
-            TextView none = new TextView(this);
-            none.setText(BulkStrings.t(this, BulkStrings.NO_MATCHING));
-            none.setTextColor(BulkTheme.textMuted(this));
-            none.setTextSize(12.5f);
-            none.setGravity(Gravity.CENTER);
-            none.setPadding(0, BulkTheme.dp(this, 18), 0, 0);
-            mBody.addView(none);
-            BulkFonts.applyToTree(this, mBody);
-            return;
+            if (searching) {
+                TextView none = new TextView(this);
+                none.setText(BulkStrings.t(this, BulkStrings.NO_MATCHING));
+                none.setTextColor(BulkTheme.textMuted(this));
+                none.setTextSize(12.5f);
+                none.setGravity(Gravity.CENTER);
+                none.setPadding(0, BulkTheme.dp(this, 18), 0, 0);
+                mBody.addView(none);
+            }
+            // Warna sab empty hidden hain — card + Show All
+            // row hi kaafi hai (neeche lag jati hai)
+        } else {
+            if (sExpandedNumber == Integer.MIN_VALUE && shown.get(0).number > 0) {
+                sExpandedNumber = shown.get(0).number; // design: pehla project khula hua
+            }
+            if (searching) {
+                for (BulkProjects.ProjectInfo p : shown) addPanel(p);
+            } else {
+                if (!favShown.isEmpty()) {
+                    mBody.addView(sectionHeader(true));
+                    for (BulkProjects.ProjectInfo p : favShown) addPanel(p);
+                }
+                if (!restShown.isEmpty()) {
+                    mBody.addView(sectionHeader(false));
+                    for (BulkProjects.ProjectInfo p : restShown) addPanel(p);
+                }
+            }
         }
-        if (sExpandedNumber == Integer.MIN_VALUE && shown.get(0).number > 0) {
-            sExpandedNumber = shown.get(0).number; // design: pehla project khula hua
-        }
-        for (BulkProjects.ProjectInfo p : shown) {
-            LinearLayout panel = projectPanel(p);
-            panel.setTag(p.number); // v158: status box ka scroll nishan
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, 0, BulkTheme.dp(this, 12));
-            panel.setLayoutParams(lp);
-            mBody.addView(panel);
+        if (!searching && (hiddenEmpty > 0 || sShowAllEmpty)) {
+            mBody.addView(showAllRow());
         }
         BulkFonts.applyToTree(this, mBody);
+    }
+
+    /** Card wala project: aakhri chuna hua, warna pehla favorite, warna pehla project. */
+    private BulkProjects.ProjectInfo cardProject(
+            List<BulkProjects.ProjectInfo> projects,
+            java.util.List<BulkProjects.ProjectInfo> favorites) {
+        int last = BulkFavorites.lastSelected(this);
+        if (last > 0) {
+            for (BulkProjects.ProjectInfo p : projects) {
+                if (p != null && p.number == last) return p;
+            }
+        }
+        if (!favorites.isEmpty()) return favorites.get(0);
+        for (BulkProjects.ProjectInfo p : projects) {
+            if (p != null && p.number > 0) return p;
+        }
+        return projects.isEmpty() ? null : projects.get(0);
+    }
+
+    /**
+     * v166 numbers-only premium card (owner design): dark
+     * premium upar wala hissa — project naam (safed bold) +
+     * "Last selected project" + dayein upar star badge
+     * (tap = favorite toggle); neeche teen stats boxes
+     * Wallpapers / Mockups / Ready. Koi mockup image nahi,
+     * koi blurred background nahi. Card tap = us project ka
+     * panel khol kar wahan scroll (empty hidden ho to pehle
+     * Show All on ho jata hai).
+     */
+    private View premiumCard(final BulkProjects.ProjectInfo p) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(BulkTheme.roundedBg(this, BulkTheme.glassBg(this),
+            20, BulkTheme.accentBorder(this), 1));
+
+        android.widget.FrameLayout dark = new android.widget.FrameLayout(this);
+        dark.setBackground(new BulkPremiumBoxDrawable(
+            BulkTheme.accent(this), BulkTheme.dp(this, 20),
+            BulkTheme.dp(this, 6)));
+        dark.setPadding(BulkTheme.dp(this, 18), BulkTheme.dp(this, 16),
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 16));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(p.name);
+        name.setTextSize(21);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setTextColor(0xFFFFFFFF);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(name);
+        TextView sub = new TextView(this);
+        sub.setText(BulkStrings.t(this, BulkStrings.LAST_SELECTED_PROJECT));
+        sub.setTextSize(11.5f);
+        sub.setTextColor(0xFFC9CDD6);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = BulkTheme.dp(this, 3);
+        sub.setLayoutParams(subLp);
+        texts.addView(sub);
+        android.widget.FrameLayout.LayoutParams tlp =
+            new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.rightMargin = BulkTheme.dp(this, 48); // star badge ki jagah
+        texts.setLayoutParams(tlp);
+        dark.addView(texts);
+
+        if (p.number > 0) {
+            final boolean fav = BulkFavorites.isFavorite(this, p.number);
+            TextView badge = new TextView(this);
+            badge.setText(fav ? "★" : "☆");
+            badge.setTextSize(19);
+            badge.setGravity(Gravity.CENTER);
+            badge.setTextColor(fav ? 0xFFF5A623 : 0xFF8A8F9C);
+            badge.setBackground(BulkTheme.roundedBg(this, 0xFFFFFFFF, 20, 0, 0));
+            badge.setContentDescription(fav ? "Favorite hatayo" : "Favorite karo");
+            android.widget.FrameLayout.LayoutParams blp =
+                new android.widget.FrameLayout.LayoutParams(
+                    BulkTheme.dp(this, 38), BulkTheme.dp(this, 38));
+            blp.gravity = Gravity.TOP | Gravity.END;
+            badge.setLayoutParams(blp);
+            badge.setClickable(true);
+            badge.setOnClickListener(v -> {
+                BulkFavorites.toggle(this, p.number);
+                refreshList();
+            });
+            dark.addView(badge);
+        }
+        card.addView(dark, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Stats boxes: Wallpapers / Mockups / Ready
+        int w = 0, m = 0, r = 0;
+        if (p.number > 0) {
+            w = BulkProjects.countFiles(new File(
+                BulkProjects.projectDir(p.number), p.number + "_wallpapers"));
+            int[] pairs = BulkProjects.outputCounts(p.number);
+            m = pairs[0];
+            r = pairs[1];
+        }
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        stats.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 12),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 12));
+        stats.addView(statBox(w, "WALLPAPERS"), statLp(0));
+        stats.addView(statBox(m, "MOCKUPS"), statLp(BulkTheme.dp(this, 10)));
+        stats.addView(statBox(r, "READY"), statLp(BulkTheme.dp(this, 10)));
+        card.addView(stats);
+
+        card.setClickable(true);
+        card.setOnClickListener(v -> {
+            if (p.number <= 0) return;
+            if (!sShowAllEmpty && !BulkFavorites.isFavorite(this, p.number)
+                    && contentTotal(p.number) == 0) {
+                sShowAllEmpty = true; // hidden empty — pehle dikhao
+            }
+            openProjectFromStatus(p.number);
+        });
+        return card;
+    }
+
+    private LinearLayout.LayoutParams statLp(int leftMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        lp.leftMargin = leftMargin;
+        return lp;
+    }
+
+    /** Card ka ek stats box: bara accent number + chhota label. */
+    private LinearLayout statBox(int value, String label) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(BulkTheme.roundedBg(this, BulkTheme.accentSoft(this),
+            14, 0, 0));
+        box.setPadding(BulkTheme.dp(this, 6), BulkTheme.dp(this, 10),
+            BulkTheme.dp(this, 6), BulkTheme.dp(this, 10));
+        TextView num = new TextView(this);
+        num.setText(String.valueOf(value));
+        num.setTextSize(19);
+        num.setTypeface(Typeface.DEFAULT_BOLD);
+        num.setTextColor(BulkTheme.accent(this));
+        num.setGravity(Gravity.CENTER);
+        box.addView(num);
+        TextView lab = new TextView(this);
+        lab.setText(label);
+        lab.setTextSize(10);
+        lab.setTypeface(Typeface.DEFAULT_BOLD);
+        lab.setTextColor(BulkTheme.textMuted(this));
+        lab.setGravity(Gravity.CENTER);
+        box.addView(lab);
+        return box;
+    }
+
+    /**
+     * Neeche wali chhoti row (icon + naam): "Show All
+     * Projects" — empty (0/0/0) hidden projects dikhao;
+     * on halat me "Hide Empty Projects" wapas chhupata hai.
+     * Session toggle hai (persist nahi) — app restart par
+     * default hidden hi rehta hai.
+     */
+    private LinearLayout showAllRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, BulkTheme.dp(this, 2), 0, BulkTheme.dp(this, 12));
+        row.setLayoutParams(lp);
+        ImageView eye = BulkTheme.icon(this, R.drawable.ic_bulk_eye,
+            BulkTheme.accent(this), 18);
+        eye.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        row.addView(eye);
+        TextView label = new TextView(this);
+        label.setText(BulkStrings.t(this, sShowAllEmpty
+            ? BulkStrings.HIDE_EMPTY_PROJECTS
+            : BulkStrings.SHOW_ALL_PROJECTS));
+        label.setTextSize(13);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextColor(BulkTheme.textMain(this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        llp.leftMargin = BulkTheme.dp(this, 10);
+        label.setLayoutParams(llp);
+        row.addView(label);
+        if (!sShowAllEmpty && mHiddenEmptyCount > 0) {
+            TextView count = new TextView(this);
+            count.setText(String.valueOf(mHiddenEmptyCount));
+            count.setTextSize(12);
+            count.setTypeface(Typeface.DEFAULT_BOLD);
+            count.setTextColor(BulkTheme.textMuted(this));
+            row.addView(count);
+        }
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            sShowAllEmpty = !sShowAllEmpty;
+            refreshList();
+        });
+        return row;
+    }
+
+    /** Search filter ek group par (tartib barqarar). */
+    private java.util.List<BulkProjects.ProjectInfo> filterQuery(
+            java.util.List<BulkProjects.ProjectInfo> group) {
+        java.util.List<BulkProjects.ProjectInfo> out = new java.util.ArrayList<>();
+        for (BulkProjects.ProjectInfo p : group) {
+            if (BulkPreviewSource.matchesQuery(p.name, p.number, sQuery)) out.add(p);
+        }
+        return out;
+    }
+
+    /** Ek project panel list me lagao (tag = status scroll + drag nishan). */
+    private void addPanel(BulkProjects.ProjectInfo p) {
+        LinearLayout panel = projectPanel(p);
+        panel.setTag(p.number); // v158: status box ka scroll nishan
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, BulkTheme.dp(this, 12));
+        panel.setLayoutParams(lp);
+        mBody.addView(panel);
+    }
+
+    /**
+     * v166 section header (approved preview): favorites par
+     * sunehra star + "FAVORITES — HAMESHA UPAR", warna
+     * "ALL PROJECTS — DRAG KARKE SORT KAREIN". Chhoti si row,
+     * koi bara block nahi.
+     */
+    private LinearLayout sectionHeader(boolean favoritesSection) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(BulkTheme.dp(this, 4), BulkTheme.dp(this, 8),
+            BulkTheme.dp(this, 4), BulkTheme.dp(this, 8));
+        if (favoritesSection) {
+            TextView star = new TextView(this);
+            star.setText("★");
+            star.setTextSize(13);
+            star.setTextColor(0xFFF5A623);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.rightMargin = BulkTheme.dp(this, 6);
+            star.setLayoutParams(slp);
+            row.addView(star);
+        }
+        TextView label = new TextView(this);
+        label.setText(BulkStrings.t(this, favoritesSection
+            ? BulkStrings.FAVORITES_HEADER : BulkStrings.ALL_PROJECTS_HEADER));
+        label.setTextSize(11.5f);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextColor(BulkTheme.textMuted(this));
+        row.addView(label);
+        return row;
+    }
+
+    /**
+     * v166: projects ko FAVORITES / ALL groups me baanto, dono
+     * display tartib me. Bunyad BulkFavorites.applyOrder hai
+     * (favorites pehle custom tartib me, baqi custom me,
+     * unknown number tartib se). ALL group par v165 promotion
+     * stable lagta hai (total >= 2 pehle, group ke andar
+     * custom tartib barqarar). Number <= 0 walay ALL ke
+     * aakhir me asal tartib se.
+     */
+    private void splitForDisplay(List<BulkProjects.ProjectInfo> projects,
+                                 java.util.List<BulkProjects.ProjectInfo> favoritesOut,
+                                 java.util.List<BulkProjects.ProjectInfo> restOut) {
+        java.util.Map<Integer, BulkProjects.ProjectInfo> byNumber =
+            new java.util.HashMap<>();
+        java.util.List<Integer> numbers = new java.util.ArrayList<>();
+        java.util.List<BulkProjects.ProjectInfo> invalid =
+            new java.util.ArrayList<>();
+        for (BulkProjects.ProjectInfo p : projects) {
+            if (p == null) continue;
+            if (p.number > 0 && !byNumber.containsKey(p.number)) {
+                byNumber.put(p.number, p);
+                numbers.add(p.number);
+            } else if (p.number <= 0) {
+                invalid.add(p);
+            }
+        }
+        java.util.List<Integer> restNumbers = new java.util.ArrayList<>();
+        for (Integer n : BulkFavorites.applyOrder(this, numbers)) {
+            if (BulkFavorites.isFavorite(this, n)) {
+                favoritesOut.add(byNumber.get(n));
+            } else {
+                restNumbers.add(n);
+            }
+        }
+        int[] totals = new int[restNumbers.size()];
+        for (int i = 0; i < restNumbers.size(); i++) {
+            totals[i] = contentTotal(restNumbers.get(i));
+        }
+        for (Integer n : BulkFavorites.promoteStable(restNumbers, totals)) {
+            restOut.add(byNumber.get(n));
+        }
+        restOut.addAll(invalid);
+    }
+
+    // ------------------------------------------------------------ v166 drag sort
+
+    /**
+     * Drag handle ka touch: panel ungli ke sath tairta hai
+     * (translationY), drop par section ke andar nayi jagah
+     * hisaab karke poori tartib BulkFavorites.saveCustomOrder
+     * se mehfooz ho jati hai or list taaza banti hai. Section
+     * ke bahar drag nahi jata — favorite hamesha favorites me,
+     * baqi ALL me (star hi section badalta hai). Search ke
+     * doran band hai. Koi nayi dependency nahi — aam
+     * ScrollView + LinearLayout par hi chalta hai.
+     */
+    private boolean onDragTouch(final View panel, final int number,
+                                MotionEvent e) {
+        if (!mDragEnabled || panel == null || number <= 0) return false;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                mDragPanel = panel;
+                mDragNumber = number;
+                mDragStartRawY = e.getRawY();
+                mDragLayoutTop = panel.getTop();
+                panel.bringToFront();
+                panel.setAlpha(0.96f);
+                panel.setScaleX(1.015f);
+                panel.setScaleY(1.015f);
+                if (mListScroll != null) {
+                    mListScroll.requestDisallowInterceptTouchEvent(true);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                if (mDragPanel != panel) return false;
+                float dy = e.getRawY() - mDragStartRawY;
+                float minTy = -mDragLayoutTop;
+                float maxTy = mBody.getHeight() - panel.getHeight()
+                    - mDragLayoutTop;
+                panel.setTranslationY(Math.max(minTy, Math.min(maxTy, dy)));
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                if (mDragPanel != panel) return false;
+                float centerY = mDragLayoutTop + panel.getTranslationY()
+                    + panel.getHeight() / 2f;
+                panel.setTranslationY(0f);
+                panel.setAlpha(1f);
+                panel.setScaleX(1f);
+                panel.setScaleY(1f);
+                mDragPanel = null;
+                if (mListScroll != null) {
+                    mListScroll.requestDisallowInterceptTouchEvent(false);
+                }
+                if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                    dropDragged(number, centerY);
+                }
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    /** Drop: section ke andar nayi jagah -> poori tartib save -> list taaza. */
+    private void dropDragged(int number, float centerY) {
+        boolean favSection = mFavNumbers.contains(number);
+        java.util.List<Integer> section = new java.util.ArrayList<>(
+            favSection ? mFavNumbers : mAllNumbers);
+        // Section ke baqi panels ke markaz (layout wale, asal jagah)
+        java.util.List<Integer> others = new java.util.ArrayList<>();
+        java.util.List<Float> centers = new java.util.ArrayList<>();
+        for (Integer n : section) {
+            if (n == number) continue;
+            View v = panelForNumber(n);
+            if (v == null) continue;
+            others.add(n);
+            centers.add(v.getTop() + v.getHeight() / 2f);
+        }
+        int insertAt = BulkFavorites.insertionIndex(centers, centerY);
+        section.remove(Integer.valueOf(number));
+        // others ki tartib section wali hi hai; insertAt ko
+        // section ke index me badlo (dragged nikalne ke baad)
+        section.add(Math.min(insertAt, section.size()), number);
+        java.util.List<Integer> whole = new java.util.ArrayList<>();
+        whole.addAll(favSection ? section : mFavNumbers);
+        whole.addAll(favSection ? mAllNumbers : section);
+        // Hidden empty projects display me nahi thay — un ki
+        // purani custom jagah aakhir me mehfooz rakho taake
+        // Show All par tartib na bigde
+        for (Integer n : BulkFavorites.customOrder(this)) {
+            if (!whole.contains(n)) whole.add(n);
+        }
+        BulkFavorites.saveCustomOrder(this, whole);
+        refreshList();
+    }
+
+    /** List me is number wala panel view (tag se), warna null. */
+    private View panelForNumber(int number) {
+        if (mBody == null) return null;
+        for (int i = 0; i < mBody.getChildCount(); i++) {
+            View child = mBody.getChildAt(i);
+            Object tag = child.getTag();
+            if (tag instanceof Integer && (Integer) tag == number) return child;
+        }
+        return null;
     }
 
     private LinearLayout emptyState() {
@@ -339,6 +823,9 @@ public class BulkProjectsActivity extends Activity {
         head.setClickable(true);
         head.setOnClickListener(v -> {
             sExpandedNumber = expanded ? 0 : p.number; // 0 = koi khula nahi
+            // v166: aakhri chuna hua project record (card design
+            // hold hai — sirf record, screen par koi tabdeeli nahi)
+            if (!expanded) BulkFavorites.recordSelected(this, p.number);
             refreshList();
         });
 
@@ -349,8 +836,9 @@ public class BulkProjectsActivity extends Activity {
             View dp = BulkPreviewUi.dpView(this, p.number, 44);
             dp.setClickable(true);
             dp.setOnClickListener(v -> BulkPreviewUi.showPopup(this, p, false, null));
+            // v166 preview: thumb mockup jaisa chauda (52x44)
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                BulkTheme.dp(this, 44), BulkTheme.dp(this, 44));
+                BulkTheme.dp(this, 52), BulkTheme.dp(this, 44));
             dlp.rightMargin = BulkTheme.dp(this, 11);
             dp.setLayoutParams(dlp);
             head.addView(dp);
@@ -380,15 +868,50 @@ public class BulkProjectsActivity extends Activity {
         }
         head.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        LinearLayout arrow = new LinearLayout(this);
-        arrow.setGravity(Gravity.CENTER);
-        arrow.setBackground(BulkTheme.arrowCircleBg(this));
-        arrow.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 26), BulkTheme.dp(this, 26)));
-        ImageView av = BulkTheme.icon(this, R.drawable.ic_bulk_chevron, BulkTheme.accent(this), 14);
-        av.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
-        arrow.addView(av);
-        arrow.setRotation(expanded ? 90f : 0f);
-        head.addView(arrow);
+        if (p.number > 0) {
+            // v166 (approved preview): chevron ki jagah star
+            // (favorite toggle) + drag handle. Row ka tap ab bhi
+            // expand hi karta hai (Run/Batch/Delete waisa hi).
+            final boolean fav = BulkFavorites.isFavorite(this, p.number);
+            TextView star = new TextView(this);
+            star.setText(fav ? "★" : "☆");
+            star.setTextSize(21);
+            star.setGravity(Gravity.CENTER);
+            star.setTextColor(fav ? 0xFFF5A623 : BulkTheme.textMuted(this));
+            star.setContentDescription(fav ? "Favorite hatayo" : "Favorite karo");
+            star.setLayoutParams(new LinearLayout.LayoutParams(
+                BulkTheme.dp(this, 38), BulkTheme.dp(this, 44)));
+            star.setClickable(true);
+            star.setOnClickListener(v -> {
+                BulkFavorites.toggle(this, p.number);
+                refreshList();
+            });
+            head.addView(star);
+
+            TextView handle = new TextView(this);
+            handle.setText("≡");
+            handle.setTextSize(20);
+            handle.setGravity(Gravity.CENTER);
+            handle.setTextColor(BulkTheme.textMuted(this));
+            handle.setContentDescription("Drag karke sort karein");
+            handle.setLayoutParams(new LinearLayout.LayoutParams(
+                BulkTheme.dp(this, 34), BulkTheme.dp(this, 44)));
+            // Panel abhi ban raha hai — touch ke waqt panel
+            // khud hi closure se milta hai
+            final LinearLayout panelRef = panel;
+            handle.setOnTouchListener((v, e) -> onDragTouch(panelRef, p.number, e));
+            head.addView(handle);
+        } else {
+            LinearLayout arrow = new LinearLayout(this);
+            arrow.setGravity(Gravity.CENTER);
+            arrow.setBackground(BulkTheme.arrowCircleBg(this));
+            arrow.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 26), BulkTheme.dp(this, 26)));
+            ImageView av = BulkTheme.icon(this, R.drawable.ic_bulk_chevron, BulkTheme.accent(this), 14);
+            av.setLayoutParams(new LinearLayout.LayoutParams(BulkTheme.dp(this, 14), BulkTheme.dp(this, 14)));
+            arrow.addView(av);
+            arrow.setRotation(expanded ? 90f : 0f);
+            head.addView(arrow);
+        }
         panel.addView(head);
 
         if (expanded) {
@@ -597,28 +1120,9 @@ public class BulkProjectsActivity extends Activity {
         return w + pairs[0] + pairs[1];
     }
 
-    /** v163: display tartib — content wale projects pehle (BulkProjects.orderNumbersByContent). */
-    private List<BulkProjects.ProjectInfo> orderForDisplay(
-            List<BulkProjects.ProjectInfo> projects) {
-        int size = projects.size();
-        int[] numbers = new int[size];
-        int[] totals = new int[size];
-        java.util.Map<Integer, BulkProjects.ProjectInfo> byNumber =
-            new java.util.HashMap<>();
-        for (int i = 0; i < size; i++) {
-            BulkProjects.ProjectInfo p = projects.get(i);
-            numbers[i] = p != null ? p.number : 0;
-            totals[i] = numbers[i] > 0 ? contentTotal(numbers[i]) : 0;
-            if (p != null) byNumber.put(numbers[i], p);
-        }
-        int[] ordered = BulkProjects.orderNumbersByContent(numbers, totals);
-        List<BulkProjects.ProjectInfo> out = new java.util.ArrayList<>();
-        for (int num : ordered) {
-            BulkProjects.ProjectInfo p = byNumber.get(num);
-            if (p != null) out.add(p);
-        }
-        return out;
-    }
+    // v166: display tartib ab splitForDisplay banata hai
+    // (favorites custom tartib me upar, ALL me v165 promotion
+    // stable) — purana orderForDisplay is liye gaya.
 
     // ------------------------------------------------------------ v133 Delete popup
 

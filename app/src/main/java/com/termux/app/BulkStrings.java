@@ -50,6 +50,12 @@ public final class BulkStrings {
     public static final String SWITCH_THEME = "switch_theme";
 
     public static final String PROJECTS_SUBTITLE = "projects_subtitle";
+    // v166 — Favorites + drag sort (Projects screen ke section headers)
+    public static final String FAVORITES_HEADER = "favorites_header";
+    public static final String ALL_PROJECTS_HEADER = "all_projects_header";
+    public static final String LAST_SELECTED_PROJECT = "last_selected_project";
+    public static final String SHOW_ALL_PROJECTS = "show_all_projects";
+    public static final String HIDE_EMPTY_PROJECTS = "hide_empty_projects";
     public static final String NO_PROJECTS = "no_projects";
     public static final String NO_PROJECTS_SUB = "no_projects_sub";
     public static final String ADD_NEW_PROJECT_ZIP = "add_new_project_zip";
@@ -496,6 +502,17 @@ public final class BulkStrings {
         // Projects screen
         put(PROJECTS_SUBTITLE, "Tap a project for Run, Batch & Delete",
             "Project par tap karo — Run, Batch aur Delete ke liye");
+        // v166: approved preview wale hi alfaaz dono zabanon me
+        put(FAVORITES_HEADER, "FAVORITES — HAMESHA UPAR",
+            "FAVORITES — HAMESHA UPAR");
+        put(ALL_PROJECTS_HEADER, "ALL PROJECTS — DRAG KARKE SORT KAREIN",
+            "ALL PROJECTS — DRAG KARKE SORT KAREIN");
+        put(LAST_SELECTED_PROJECT, "Last selected project",
+            "Aakhri chuna hua project");
+        put(SHOW_ALL_PROJECTS, "Show All Projects",
+            "Sab Projects Dikhao");
+        put(HIDE_EMPTY_PROJECTS, "Hide Empty Projects",
+            "Khaali Projects Chhupao");
         put(NO_PROJECTS, "No Projects Installed", "Koi Project Install Nahi");
         put(NO_PROJECTS_SUB, "Tap \"%s\" below to install a template.",
             "Template lagane ke liye neeche \"%s\" dabao.");
