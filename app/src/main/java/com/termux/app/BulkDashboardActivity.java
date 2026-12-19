@@ -889,11 +889,10 @@ public class BulkDashboardActivity extends Activity {
                         v -> showQuickRun());
                     break;
                 case BulkPanelSettings.ROW_PROJECTS:
-                    // v166 final: label "Delete & Batch" + red trash icon
-                    // (preview) — option wahi, Designs list khulti hai
-                    p = pill(R.drawable.ic_bulk_trash,
-                        BulkStrings.t(this, BulkStrings.HOME_DELETE), null,
-                        BulkTheme.danger(this),
+                    // v166 final: SIRF text change Projects ->
+                    // "Delete & Batch" — icon/color/layout purana
+                    // exact, option wahi, Designs list khulti hai
+                    p = pill(R.drawable.ic_bulk_folder, BulkStrings.t(this, BulkStrings.HOME_DELETE),
                         v -> openScreen(BulkProjectsActivity.class, "Designs screen nahi khul saki."));
                     break;
                 case BulkPanelSettings.ROW_PREVIEW:

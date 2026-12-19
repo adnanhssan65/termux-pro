@@ -371,15 +371,16 @@ public class BulkV166ProjectsTest {
     @Test
     public void homeDeleteRowAndSidebarAllDesigns() throws Exception {
         String dash = findSource(DASH);
-        // Home Delete & Batch row: red trash + HOME_DELETE label, kaam
-        // wahi Designs list (BulkProjectsActivity)
+        // Home Delete & Batch row: SIRF text change — purana folder
+        // icon/color/layout exact, kaam wahi Designs list
         int del = dash.indexOf("case BulkPanelSettings.ROW_PROJECTS:");
         int prev = dash.indexOf("case BulkPanelSettings.ROW_PREVIEW:");
         assertTrue(del >= 0 && prev > del);
         String delRow = dash.substring(del, prev);
-        assertTrue(delRow.contains("R.drawable.ic_bulk_trash"));
+        assertTrue(delRow.contains("R.drawable.ic_bulk_folder"));
         assertTrue(delRow.contains("BulkStrings.HOME_DELETE"));
-        assertTrue(delRow.contains("BulkTheme.danger(this)"));
+        assertFalse(delRow.contains("ic_bulk_trash"));
+        assertFalse(delRow.contains("BulkTheme.danger"));
         assertTrue(delRow.contains("BulkProjectsActivity.class"));
         assertEquals("Delete & Batch",
             BulkStrings.get(BulkStrings.HOME_DELETE, false));
