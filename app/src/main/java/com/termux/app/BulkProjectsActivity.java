@@ -54,6 +54,7 @@ public class BulkProjectsActivity extends Activity {
     private static boolean sShowAllEmpty = false;
 
     private LinearLayout mBody;
+    private View mEmptyToggleBtn;
     private LinearLayout mSearchRow;
     private android.widget.EditText mSearchField;
 
@@ -197,9 +198,14 @@ public class BulkProjectsActivity extends Activity {
         LinearLayout.LayoutParams thp = new LinearLayout.LayoutParams(
             BulkTheme.dp(this, 34), BulkTheme.dp(this, 34));
         thp.leftMargin = BulkTheme.dp(this, 8);
-        View themeBtn = BulkTheme.themeButton(this);
-        themeBtn.setLayoutParams(thp);
-        bar.addView(themeBtn);
+        // v168: moon/theme ki jagah hide/show empty designs toggle
+        mEmptyToggleBtn = BulkTheme.circleButton(this, R.drawable.ic_bulk_eye, 34, v -> {
+            sShowAllEmpty = !sShowAllEmpty;
+            refreshList();
+        });
+        mEmptyToggleBtn.setLayoutParams(thp);
+        bar.addView(mEmptyToggleBtn);
+        syncEmptyToggleIcon();
         wrap.addView(bar);
         View line = new View(this);
         line.setBackground(BulkTheme.hLine(this));
@@ -253,7 +259,18 @@ public class BulkProjectsActivity extends Activity {
     }
 
     /** Sirf list dobara banti hai (counts + search filter fresh). */
+    /** Upar wala eye toggle neeche wali row ke sath sync. */
+    private void syncEmptyToggleIcon() {
+        if (mEmptyToggleBtn != null) {
+            mEmptyToggleBtn.setAlpha(sShowAllEmpty ? 1f : 0.45f);
+            mEmptyToggleBtn.setContentDescription(BulkStrings.t(this, sShowAllEmpty
+                ? BulkStrings.HIDE_EMPTY_PROJECTS
+                : BulkStrings.SHOW_ALL_PROJECTS));
+        }
+    }
+
     private void refreshList() {
+        syncEmptyToggleIcon();
         if (mBody == null) return;
         mBody.removeAllViews();
         List<BulkProjects.ProjectInfo> projects = loadProjects();

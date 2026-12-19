@@ -165,6 +165,11 @@ public class BulkV168Test {
         assertTrue(stage.contains("ALL_DESIGNS_HEADER"));
         assertTrue(stage.contains("BulkFavorites.toggle"));
         assertTrue(stage.contains("onPickerDragTouch"));
+        // Designs header: moon ki jagah eye toggle, neeche row sync
+        String proj = read.apply(base + "BulkProjectsActivity.java");
+        assertTrue(proj.contains("ic_bulk_eye"));
+        assertTrue(proj.contains("syncEmptyToggleIcon()"));
+        assertFalse(proj.contains("BulkTheme.themeButton(this)"));
         // Designs (Delete & Folder) + All Designs me favorites NAHI
         assertFalse(read.apply(base + "BulkProjectsActivity.java")
             .contains("BulkFavorites"));
