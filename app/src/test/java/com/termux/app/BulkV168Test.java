@@ -395,7 +395,7 @@ public class BulkV168Test {
         // Wahi prefs jo Run Settings istemal karta hai (sync):
         // yahan ke getter/setter Run Settings walay hi hain
         assertTrue(dash.contains("BulkRunHelper.refreshLiveSection(inner, this)"));
-        assertTrue(dash.contains("showLiveSettings"));
+        assertTrue(dash.contains("livePillRow"));
         // Run Settings me badla hua band hote hi yahan refresh
         String rh = read.apply(base + "BulkRunHelper.java");
         assertTrue(rh.contains(
