@@ -1311,6 +1311,58 @@ public final class BulkRunHelper {
                 refreshLiveSection(group, a); }));
     }
 
+    /** Wallpaper / Live Wallpaper pill row (preview jaisa). */
+    public static LinearLayout livePillRow(final Activity a,
+            final Runnable onChanged) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] pills = new TextView[2];
+        final Runnable[] sync = new Runnable[1];
+        String[] labels = {
+            BulkStrings.t(a, BulkStrings.WALLPAPER_PILL),
+            "▶ " + BulkStrings.t(a, BulkStrings.LIVE_WALLPAPER_PILL)};
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            TextView pill = new TextView(a);
+            pill.setText(labels[i]);
+            pill.setTextSize(13.5f);
+            pill.setGravity(android.view.Gravity.CENTER);
+            pill.setPadding(BulkTheme.dp(a, 18), BulkTheme.dp(a, 8),
+                BulkTheme.dp(a, 18), BulkTheme.dp(a, 8));
+            pill.setClickable(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.leftMargin = BulkTheme.dp(a, 10);
+            pill.setLayoutParams(lp);
+            pill.setOnClickListener(v -> {
+                BulkRunSettings.setLiveMode(a, idx == 0
+                    ? BulkRunSettings.LIVE_IMAGES
+                    : BulkRunSettings.LIVE_VIDEO);
+                sync[0].run();
+                if (onChanged != null) onChanged.run();
+            });
+            pills[i] = pill;
+            row.addView(pill);
+        }
+        sync[0] = () -> {
+            boolean live = BulkRunSettings.liveMode(a)
+                != BulkRunSettings.LIVE_IMAGES;
+            for (int i = 0; i < 2; i++) {
+                boolean sel = (i == 1) == live;
+                pills[i].setBackground(sel
+                    ? BulkTheme.primaryBg(a) : BulkTheme.pillBg(a));
+                pills[i].setTextColor(sel ? android.graphics.Color.WHITE
+                    : BulkTheme.textMain(a));
+                pills[i].setTypeface(sel
+                    ? android.graphics.Typeface.DEFAULT_BOLD
+                    : android.graphics.Typeface.DEFAULT);
+            }
+        };
+        sync[0].run();
+        return row;
+    }
+
     /** Setting icon se khulne wali saari Live setting. */
     public static void showLiveSettings(Activity a, Runnable onDismiss) {
         final android.app.Dialog dialog = new android.app.Dialog(a);

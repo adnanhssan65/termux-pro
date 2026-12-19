@@ -70,6 +70,8 @@ public final class BulkStrings {
     public static final String HIDE_OPTIONS = "hide_options";
     public static final String VIDEO_DESIGN = "video_design";
     public static final String LIVE_OPTION = "live_option";
+    public static final String WALLPAPER_PILL = "wallpaper_pill";
+    public static final String LIVE_WALLPAPER_PILL = "live_wallpaper_pill";
     public static final String BOTH_OPTION = "both_option";
     public static final String ONLY_VIDEO = "only_video";
     public static final String ONLY_IMAGES = "only_images";
@@ -568,6 +570,8 @@ public final class BulkStrings {
         put(HIDE_OPTIONS, "Hide Options", "Options Chhupao");
         put(VIDEO_DESIGN, "Video", "Video");
         put(LIVE_OPTION, "LIVE", "LIVE");
+        put(WALLPAPER_PILL, "Wallpaper", "Wallpaper");
+        put(LIVE_WALLPAPER_PILL, "Live Wallpaper", "Live Wallpaper");
         put(BOTH_OPTION, "Dono", "Dono");
         put(ONLY_VIDEO, "Sirf Video", "Sirf Video");
         put(ONLY_IMAGES, "Sirf Images", "Sirf Images");

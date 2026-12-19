@@ -1459,38 +1459,16 @@ public class BulkDashboardActivity extends Activity {
         topRow.addView(gear);
         panel.addView(topRow);
 
-        // Video switch samne chhota sa — Run Settings wala hi, sync
-        final TextView videoSwitch = new TextView(this);
-        videoSwitch.setTextSize(12.5f);
-        videoSwitch.setTypeface(medium());
-        videoSwitch.setGravity(Gravity.CENTER);
-        videoSwitch.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
-            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
-        videoSwitch.setClickable(true);
-        LinearLayout.LayoutParams vsp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vsp.topMargin = BulkTheme.dp(this, 8);
-        videoSwitch.setLayoutParams(vsp);
-        panel.addView(videoSwitch);
-        final Runnable[] syncVideoSwitch = new Runnable[1];
-        syncVideoSwitch[0] = () -> {
-            int lm = BulkRunSettings.liveMode(this);
-            String name = lm == BulkRunSettings.LIVE_VIDEO
-                ? BulkStrings.t(this, BulkStrings.ONLY_VIDEO)
-                : lm == BulkRunSettings.LIVE_BOTH
-                ? BulkStrings.t(this, BulkStrings.BOTH_OPTION)
-                : BulkStrings.t(this, BulkStrings.ONLY_IMAGES);
-            videoSwitch.setText("⚙  " + BulkStrings.t(this, BulkStrings.LIVE_OPTION)
-                + ": " + name);
-            videoSwitch.setTextColor(lm == 0 ? BulkTheme.textMuted(this)
-                : BulkTheme.accent(this));
-            videoSwitch.setBackground(BulkTheme.pillBg(this));
-        };
-        syncVideoSwitch[0].run();
-        videoSwitch.setOnClickListener(v ->
-            BulkRunHelper.showLiveSettings(this, () -> {
-                dialog.dismiss(); showQuickRun();
-            }));
+        // Wallpaper / Live Wallpaper pill — Add screen jaisa hi
+        LinearLayout pillRow = BulkRunHelper.livePillRow(this, () -> {
+            dialog.dismiss(); showQuickRun();
+        });
+        LinearLayout.LayoutParams prp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        prp.topMargin = BulkTheme.dp(this, 10);
+        pillRow.setLayoutParams(prp);
+        panel.addView(pillRow);
 
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);

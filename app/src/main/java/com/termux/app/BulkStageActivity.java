@@ -668,6 +668,13 @@ public class BulkStageActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56)));
         mLinkView = systemPickerLink();
         body.addView(mLinkView);
+        LinearLayout pillRow = BulkRunHelper.livePillRow(this, null);
+        LinearLayout.LayoutParams prp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        prp.topMargin = BulkTheme.dp(this, 12);
+        pillRow.setLayoutParams(prp);
+        body.addView(pillRow);
         mStep1View = step1Panel();
         body.addView(mStep1View, panelLp(12));
         mDropBoxView = dropBoxPanel();
