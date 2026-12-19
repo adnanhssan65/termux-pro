@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -487,6 +488,17 @@ public final class BulkTheme {
     public static void applyWindow(Activity a) {
         try {
             Window w = a.getWindow();
+            // v166 blink fix: window ka apna background palette ke
+            // appBg par rakho. Bulk activities ka theme system
+            // DayNight hai (windowBackground system ke light/dark
+            // se), jabke palette us se alag chunti hai — dono ka
+            // rang alag ho to pehla khaali frame (khas tor par
+            // Gallery, jahan content MediaStore scan ke baad
+            // async ata hai) kaala/safed flash ban kar blink
+            // lagta tha. Ab khaali frame bhi wohi rang hai jo
+            // har screen ke root ka hai, is liye content ane par
+            // rang nahi badalta.
+            w.setBackgroundDrawable(new ColorDrawable(appBg(a)));
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             w.setStatusBarColor(Color.TRANSPARENT);
             w.setNavigationBarColor(Color.TRANSPARENT);
