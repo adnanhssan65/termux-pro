@@ -59,6 +59,8 @@ public final class BulkPanelSettings {
     public static final String KEY_ICON = "panel_icon";
     /** v165: Quick Run picker me owner ke chhupaye hue projects (CSV numbers). */
     public static final String KEY_RUN_PICKER_HIDDEN = "run_picker_hidden";
+    /** v167: edge swipe se drawer (More Settings toggle, default OFF). */
+    public static final String KEY_SWIPE_DRAWER = "swipe_drawer";
 
     /** Backup ke andar custom logo (base64 PNG) ki synthetic key. */
     public static final String LOGO_BACKUP_KEY = PREFS + "|panel_logo_png";
@@ -153,12 +155,13 @@ public final class BulkPanelSettings {
     public static final String ROW_PREVIEW = "preview";
     public static final String ROW_TERMINAL = "terminal";
 
-    // v166 final home rows exactly: Add Wallpapers / Run /
-    // Delete & Batch / Preview Ready Assets / Terminal (All Designs
-    // Home par NAHI — sidebar drawer me hai)
+    // v167 final home rows exactly: Add Wallpapers / Run /
+    // Delete & Folder / Ready Wallpapers. Terminal row KHATAM
+    // (neeche gol terminal button hi hai). All Designs Home
+    // par NAHI — sidebar drawer me hai.
     public static final List<String> DEFAULT_ORDER = Arrays.asList(
-        ROW_ADD, ROW_RUN, ROW_PROJECTS, ROW_PREVIEW, ROW_TERMINAL);
-    public static final String DEFAULT_ORDER_CSV = "add,run,projects,preview,terminal";
+        ROW_ADD, ROW_RUN, ROW_PROJECTS, ROW_PREVIEW);
+    public static final String DEFAULT_ORDER_CSV = "add,run,projects,preview";
 
     /** CSV -> saaf tartib: sirf valid ids, dedup, ghayab default order se akhir me. */
     public static List<String> parseOrder(String csv) {
@@ -450,6 +453,7 @@ public final class BulkPanelSettings {
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V163_RESET, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_ICON_V165_RESET, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_RUN_PICKER_HIDDEN, 's', ""));
+        REGISTRY.add(new Entry(PREFS, KEY_SWIPE_DRAWER, 'b', "false"));
         REGISTRY.add(new Entry(PREFS, KEY_PREVIEW_V163_CLEANUP, 'b', "false"));
         // bulk_gallery — scroll button (BulkScrollSettings ki key)
         REGISTRY.add(new Entry(GALLERY_PREFS, "scroll_button_show", 'b', "true"));
@@ -815,6 +819,21 @@ public final class BulkPanelSettings {
     }
 
     /** v165: Quick Run picker ke chhupaye hue projects (persisted set). */
+    /** Edge swipe drawer on hai? Default OFF — sirf 3-line button. */
+    public static boolean swipeDrawer(Context c) {
+        try {
+            return prefs(c).getBoolean(KEY_SWIPE_DRAWER, false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void setSwipeDrawer(Context c, boolean on) {
+        try {
+            prefs(c).edit().putBoolean(KEY_SWIPE_DRAWER, on).apply();
+        } catch (Exception ignored) {}
+    }
+
     public static java.util.Set<Integer> runPickerHidden(Context c) {
         try {
             return BulkProjects.parseRunPickerHidden(

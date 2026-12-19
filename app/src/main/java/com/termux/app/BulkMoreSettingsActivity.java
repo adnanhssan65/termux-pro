@@ -83,6 +83,13 @@ public class BulkMoreSettingsActivity extends Activity {
             }
         }));
         body.addView(galleryScanRow());
+        // v167: edge swipe drawer toggle — DEFAULT OFF, off ho
+        // to sidebar sirf 3-line button se khulta hai
+        body.addView(switchRow(
+            BulkStrings.t(this, BulkStrings.SWIPE_DRAWER),
+            BulkStrings.t(this, BulkStrings.SWIPE_DRAWER_SUB),
+            BulkPanelSettings.swipeDrawer(this),
+            on -> BulkPanelSettings.setSwipeDrawer(this, on)));
         // v162: Wait Time row KHATAM (owner ka hukm) — wait
         // ka koi application bhi nahi raha, runs hamesha
         // 0 seconds jese chalte hain.

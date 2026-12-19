@@ -11,6 +11,7 @@ import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -1202,6 +1203,10 @@ public class BulkDashboardActivity extends Activity {
             closeDrawer();
             openTerminal();
         }));
+        drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.EXIT_TERMINALS), false, v -> {
+            closeDrawer();
+            exitAllTerminals();
+        }));
         drawer.addView(drawerRow(BulkStrings.t(this, BulkStrings.PERMISSIONS), false, v -> {
             closeDrawer();
             openScreen(BulkPermissionsActivity.class, "Permissions screen nahi khul saki.");
@@ -1328,6 +1333,53 @@ public class BulkDashboardActivity extends Activity {
                     mScrim.setVisibility(View.GONE);
                 }
             }).start();
+    }
+
+    // v167 edge swipe drawer — sirf More Settings toggle ON ho
+    // tab; DEFAULT OFF hai, off ho to sirf 3-line button chalta
+    // hai. Left edge se right swipe = open, open halat me left
+    // swipe = band. Touch consume nahi hota, clicks waisay hi.
+    private float mSwipeDownX = -1f;
+    private float mSwipeDownY = -1f;
+    private boolean mSwipeFired = false;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (BulkPanelSettings.swipeDrawer(this)) {
+            float x = ev.getX();
+            float y = ev.getY();
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    mSwipeDownX = x;
+                    mSwipeDownY = y;
+                    mSwipeFired = false;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (!mSwipeFired && mSwipeDownX >= 0) {
+                        float dx = x - mSwipeDownX;
+                        float dy = Math.abs(y - mSwipeDownY);
+                        float edge = BulkTheme.dp(this, 28);
+                        float need = BulkTheme.dp(this, 64);
+                        if (dy < BulkTheme.dp(this, 48)) {
+                            if (!mDrawerOpen && mSwipeDownX <= edge && dx > need) {
+                                mSwipeFired = true;
+                                openDrawer();
+                            } else if (mDrawerOpen && dx < -need) {
+                                mSwipeFired = true;
+                                closeDrawer();
+                            }
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    mSwipeDownX = -1f;
+                    break;
+                default:
+                    break;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override

@@ -448,7 +448,7 @@ public class BulkV166ProjectsTest {
             BulkStrings.get(BulkStrings.HOME_DELETE, true));
         // Home rows exactly 5 — All Designs Home par NAHI
         assertEquals(java.util.Arrays.asList(
-                "add", "run", "projects", "preview", "terminal"),
+                "add", "run", "projects", "preview"),
             BulkPanelSettings.parseOrder(null));
         assertFalse(dash.contains("ROW_ALL_DESIGNS"));
         String panel = findSource(
@@ -469,6 +469,7 @@ public class BulkV166ProjectsTest {
             "BulkStrings.HOME", "BulkStrings.ALL_DESIGNS",
             "BulkStrings.NEW_PROJECT_ZIP",
             "BulkStrings.PREVIEW_READY", "BulkStrings.TERMINAL",
+            "BulkStrings.EXIT_TERMINALS",
             "BulkStrings.PERMISSIONS", "BulkStrings.CONTROL_PANEL",
             "BulkStrings.MORE_SETTINGS", "BulkStrings.CHECK_FOR_UPDATES",
             "BulkStrings.ABOUT"};
@@ -482,6 +483,32 @@ public class BulkV166ProjectsTest {
         assertEquals("All Designs", BulkStrings.get(BulkStrings.ALL_DESIGNS, false));
         assertEquals("New Design (ZIP)",
             BulkStrings.get(BulkStrings.NEW_PROJECT_ZIP, false));
+    }
+
+
+    @Test
+    public void v167HomeTerminalRowGoneReadyTextSwipeDefaultOff() throws Exception {
+        // Home Terminal row khatam — gol terminal button rehta hai
+        assertFalse(BulkPanelSettings.DEFAULT_ORDER
+            .contains(BulkPanelSettings.ROW_TERMINAL));
+        String dash = findSource(DASH);
+        assertTrue(dash.contains("badge.setOnClickListener(v -> openTerminal())"));
+        // Ready Wallpapers easy text har jagah (ek hi string)
+        assertEquals("Ready Wallpapers",
+            BulkStrings.get(BulkStrings.PREVIEW_READY, false));
+        assertEquals("Exit Terminal",
+            BulkStrings.get(BulkStrings.EXIT_TERMINALS, false));
+        // Swipe drawer default OFF + More Settings toggle
+        assertTrue(dash.contains("BulkPanelSettings.swipeDrawer(this)"));
+        assertTrue(dash.contains("dispatchTouchEvent"));
+        String more = findSource(
+            "app/src/main/java/com/termux/app/BulkMoreSettingsActivity.java");
+        assertTrue(more.contains("BulkStrings.SWIPE_DRAWER"));
+        assertTrue(more.contains("setSwipeDrawer"));
+        String panel = findSource(
+            "app/src/main/java/com/termux/app/BulkPanelSettings.java");
+        assertTrue(panel.contains(
+            "new Entry(PREFS, KEY_SWIPE_DRAWER, 'b', \"false\")"));
     }
 
     // ------------------------------------------------------------ v166 final: All Designs

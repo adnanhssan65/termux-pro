@@ -98,29 +98,29 @@ public class BulkV135Test {
 
     @Test
     public void defaultOrderIsV129Order() {
-        assertEquals(Arrays.asList("add", "run", "projects", "preview", "terminal"),
+        assertEquals(Arrays.asList("add", "run", "projects", "preview"),
             BulkPanelSettings.parseOrder(null));
-        assertEquals(Arrays.asList("add", "run", "projects", "preview", "terminal"),
+        assertEquals(Arrays.asList("add", "run", "projects", "preview"),
             BulkPanelSettings.parseOrder(""));
-        assertEquals("add,run,projects,preview,terminal", BulkPanelSettings.DEFAULT_ORDER_CSV);
+        assertEquals("add,run,projects,preview", BulkPanelSettings.DEFAULT_ORDER_CSV);
     }
 
     @Test
     public void parseOrderKeepsCustomOrderAndAppendsMissing() {
-        assertEquals(Arrays.asList("terminal", "add", "run", "projects", "preview"),
-            BulkPanelSettings.parseOrder("terminal,add"));
+        assertEquals(Arrays.asList("preview", "add", "run", "projects"),
+            BulkPanelSettings.parseOrder("preview,add"));
     }
 
     @Test
     public void parseOrderDropsInvalidAndDuplicates() {
-        assertEquals(Arrays.asList("run", "add", "projects", "preview", "terminal"),
+        assertEquals(Arrays.asList("run", "add", "projects", "preview"),
             BulkPanelSettings.parseOrder("run,run,bogus,add"));
     }
 
     @Test
     public void orderRoundTrips() {
-        List<String> order = BulkPanelSettings.parseOrder("preview,terminal,add,run,projects");
-        assertEquals("preview,terminal,add,run,projects",
+        List<String> order = BulkPanelSettings.parseOrder("preview,add,run,projects");
+        assertEquals("preview,add,run,projects",
             BulkPanelSettings.serializeOrder(order));
         assertEquals(order, BulkPanelSettings.parseOrder(
             BulkPanelSettings.serializeOrder(order)));
@@ -129,21 +129,21 @@ public class BulkV135Test {
     @Test
     public void movedSwapsAndClampsAtEdges() {
         List<String> order = new ArrayList<>(BulkPanelSettings.DEFAULT_ORDER);
-        assertEquals(Arrays.asList("run", "add", "projects", "preview", "terminal"),
+        assertEquals(Arrays.asList("run", "add", "projects", "preview"),
             BulkPanelSettings.moved(order, 0, 1));
-        assertEquals(Arrays.asList("add", "projects", "run", "preview", "terminal"),
+        assertEquals(Arrays.asList("add", "projects", "run", "preview"),
             BulkPanelSettings.moved(order, 2, -1));
         // kinare par clamp: koi tabdili nahi
         assertEquals(order, BulkPanelSettings.moved(order, 0, -1));
-        assertEquals(order, BulkPanelSettings.moved(order, 4, 1));
+        assertEquals(order, BulkPanelSettings.moved(order, 3, 1));
     }
 
     @Test
     public void hiddenRowsRoundTripAndFilter() {
-        Set<String> hidden = BulkPanelSettings.parseHidden("run,terminal");
+        Set<String> hidden = BulkPanelSettings.parseHidden("run,preview");
         assertEquals(2, hidden.size());
-        assertEquals("run,terminal", BulkPanelSettings.serializeHidden(hidden));
-        assertEquals(Arrays.asList("add", "projects", "preview"),
+        assertEquals("run,preview", BulkPanelSettings.serializeHidden(hidden));
+        assertEquals(Arrays.asList("add", "projects"),
             BulkPanelSettings.visibleRows(BulkPanelSettings.DEFAULT_ORDER, hidden));
         assertTrue(BulkPanelSettings.parseHidden("bogus").isEmpty());
         assertTrue(BulkPanelSettings.parseHidden(null).isEmpty());
@@ -282,7 +282,7 @@ public class BulkV135Test {
         assertEquals("b:false", d.get("bulk_mockup|panel_app_lock"));
         assertEquals("s:", d.get("bulk_mockup|panel_pw_hash"));
         assertEquals("s:+44 7404 032136", d.get("bulk_mockup|panel_contact"));
-        assertEquals("s:add,run,projects,preview,terminal", d.get("bulk_mockup|panel_home_order"));
+        assertEquals("s:add,run,projects,preview", d.get("bulk_mockup|panel_home_order"));
         assertEquals("s:en", d.get("bulk_mockup|ui_language"));
         assertEquals("s:default", d.get("bulk_mockup|ui_theme"));
         assertEquals("s:poppins", d.get("bulk_mockup|ui_font"));

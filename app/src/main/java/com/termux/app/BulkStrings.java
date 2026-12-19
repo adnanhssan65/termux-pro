@@ -422,6 +422,8 @@ public final class BulkStrings {
 
     // v145 — More Settings (sidebar ki teen rows ab is apni screen par)
     public static final String MORE_SETTINGS = "more_settings";
+    public static final String SWIPE_DRAWER = "swipe_drawer";
+    public static final String SWIPE_DRAWER_SUB = "swipe_drawer_sub";
     public static final String MORE_SETTINGS_SUB = "more_settings_sub";
     public static final String ORDER_FIX = "order_fix";
     public static final String ORDER_FIX_SUB = "order_fix_sub";
@@ -564,7 +566,7 @@ public final class BulkStrings {
         put(OPEN_TERMINAL, "Open Terminal", "Terminal Kholo");
         put(PROJECT_BTN, "Design", "Design");
         put(ADD_PROJECT_ZIP, "Add Design (ZIP)", "Design Add Karo (ZIP)");
-        put(EXIT_TERMINALS, "Exit Terminals", "Exit Terminals");
+        put(EXIT_TERMINALS, "Exit Terminal", "Exit Terminal");
         put(EXIT_TERMINALS_DONE_FMT, "Terminals closed — %d",
             "Terminals band ho gaye — %d");
         put(EXIT_TERMINALS_NONE, "No terminal session is open",
@@ -775,7 +777,7 @@ public final class BulkStrings {
             "Unlock karne ke liye design select karein");
         put(UNLOCK_ADD_IMAGES, "Add wallpapers to unlock",
             "Unlock karne ke liye wallpapers add karein");
-        put(PREVIEW_READY, "Preview Ready Assets", "Preview Ready Assets");
+        put(PREVIEW_READY, "Ready Wallpapers", "Ready Wallpapers");
         put(NO_READY_PROJECTS, "No completed mockups yet. Run a design first.",
             "Abhi koi mockup tayyar nahi hai. Pehle design run karein.");
         put(TAP_TO_INSPECT, "Tap any item to inspect full preview",
@@ -1047,6 +1049,9 @@ public final class BulkStrings {
         put(CHECK_GALLERY_CLAUDE, "Gallery sequence not applied — send this design to Muse, he will add it.",
             "Gallery sequence nahi laga — ye design Muse ko bhejo, wo laga de ga");
         put(MORE_SETTINGS, "More Settings", "More Settings");
+        put(SWIPE_DRAWER, "Swipe Drawer", "Swipe Drawer");
+        put(SWIPE_DRAWER_SUB, "Edge swipe se sidebar kholo / band karo",
+            "Edge swipe se sidebar kholo / band karo");
         put(ORDER_FIX, "Order Fix", "Order Fix");
         put(ORDER_FIX_SUB, "When off, the app will not fix the gallery order of new files",
             "Band karne par app nayi files ka gallery order fix nahi kare ga");

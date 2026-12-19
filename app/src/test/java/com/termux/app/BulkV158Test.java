@@ -590,7 +590,7 @@ public class BulkV158Test {
         assertTrue(dash.contains("private void exitAllTerminals()"));
         String strings = findSource(STRINGS);
         assertTrue(strings.contains("EXIT_TERMINALS"));
-        assertTrue(strings.contains("\"Exit Terminals\""));
+        assertTrue(strings.contains("\"Exit Terminal\""));
     }
 
     @Test
