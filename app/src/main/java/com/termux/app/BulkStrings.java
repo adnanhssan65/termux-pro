@@ -61,6 +61,9 @@ public final class BulkStrings {
     public static final String ALL_DESIGNS_SUBTITLE = "all_designs_subtitle";
     public static final String ALL_DESIGNS_SEARCH = "all_designs_search";
     public static final String MOCKUPS_COUNT_FMT = "mockups_count_fmt";
+    public static final String MOCKUPS_READY_FMT = "mockups_ready_fmt";
+    public static final String DESIGN_COUNTS_FMT = "design_counts_fmt";
+    public static final String LIVE_WALLPAPER_DESIGN = "live_wallpaper_design";
     public static final String SHOW_MORE_OPTIONS = "show_more_options";
     public static final String HIDE_OPTIONS = "hide_options";
     public static final String NO_PROJECTS = "no_projects";
@@ -529,11 +532,17 @@ public final class BulkStrings {
             "%d khaali design chhupe hain");
         // v166 final — Home ki Delete row + All Designs
         // (preview wale alfaaz dono zubano me wahi)
-        put(HOME_DELETE, "Delete", "Delete");
+        put(HOME_DELETE, "Delete & Batch", "Delete & Batch");
         put(ALL_DESIGNS, "All Designs", "All Designs");
-        put(ALL_DESIGNS_SUBTITLE, "Saaray design ek jagah", "Saaray design ek jagah");
+        put(ALL_DESIGNS_SUBTITLE, "%d designs - tap to open",
+            "%d designs - tap to open");
         put(ALL_DESIGNS_SEARCH, "Design search karein...", "Design search karein...");
         put(MOCKUPS_COUNT_FMT, "%d mockups", "%d mockups");
+        put(MOCKUPS_READY_FMT, "%d mockups - %d ready", "%d mockups - %d ready");
+        put(DESIGN_COUNTS_FMT, "Wallpapers: %d - Mockups: %d - Ready: %d",
+            "Wallpapers: %d - Mockups: %d - Ready: %d");
+        put(LIVE_WALLPAPER_DESIGN, "Live wallpaper design",
+            "Live wallpaper design");
         put(SHOW_MORE_OPTIONS, "Show More Options", "Aur Options Dikhao");
         put(HIDE_OPTIONS, "Hide Options", "Options Chhupao");
         put(NO_PROJECTS, "No Designs Installed", "Koi Design Install Nahi");

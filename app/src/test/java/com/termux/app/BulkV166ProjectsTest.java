@@ -35,18 +35,24 @@ import java.util.List;
  *  5. BulkFavorites.java delete ho chuka hai; sirf
  *     BulkEmptyProjects empty-hide helper bacha hai — koi
  *     star/favorite prefs ya logic kahin nahi.
- *  6. FINAL scope: Home par Projects row ka label "Delete"
- *     (red trash, kaam wahi Designs list); home rows exactly
- *     Add Wallpapers / Run / Delete / Preview Ready Assets /
- *     Terminal. "All Designs" Home par NAHI — sidebar drawer
+ *  6. FINAL scope: Home par Projects row ka label
+ *     "Delete & Batch" (red trash icon/color/layout purana
+ *     hi, sirf text badla; kaam wahi Designs list); home rows
+ *     exactly Add Wallpapers / Run / Delete & Batch / Preview
+ *     Ready Assets / Terminal. "All Designs" Home par NAHI —
+ *     sidebar drawer
  *     me sab se upar hai (sidebar se Home / Add Wallpapers /
  *     Projects khatam; baqi: New Design (ZIP), Preview Ready
  *     Assets, Terminal, Permissions, Control Panel, More
  *     Settings, Check for Updates, About, Contact Admin).
- *     All Designs gallery grid screen kholti hai (search + thumbnail
- *     cards + "N mockups", tap = preview popup; 0-mockup
- *     designs bhi dikhte hain — preview me hain, empty-hide
- *     yahan nahi). Har visible jagah Project -> Design
+ *     All Designs screen kholti hai (search + list/grid
+ *     toggle pill, session-only, default list; list rows
+ *     Designs jaisi thumb/naam/counts/chevron, grid 2-column
+ *     cards "N mockups - N ready"; tap = dark full preview,
+ *     asal ratio FIT_CENTER crop nahi, "Design N" + close +
+ *     counts, SIRF show ke liye — koi Run button nahi;
+ *     empty designs bhi dikhte hain — preview me hain,
+ *     empty-hide yahan nahi). Har visible jagah Project -> Design
  *     ("Design 1", "Designs", "+ Design", "Show All
  *     Designs", "Hide Empty Designs"); andar ke naam
  *     (class/folder/prefs/conf) bilkul waisay hi.
@@ -365,7 +371,7 @@ public class BulkV166ProjectsTest {
     @Test
     public void homeDeleteRowAndSidebarAllDesigns() throws Exception {
         String dash = findSource(DASH);
-        // Home Delete row: red trash + HOME_DELETE label, kaam
+        // Home Delete & Batch row: red trash + HOME_DELETE label, kaam
         // wahi Designs list (BulkProjectsActivity)
         int del = dash.indexOf("case BulkPanelSettings.ROW_PROJECTS:");
         int prev = dash.indexOf("case BulkPanelSettings.ROW_PREVIEW:");
@@ -375,7 +381,10 @@ public class BulkV166ProjectsTest {
         assertTrue(delRow.contains("BulkStrings.HOME_DELETE"));
         assertTrue(delRow.contains("BulkTheme.danger(this)"));
         assertTrue(delRow.contains("BulkProjectsActivity.class"));
-        assertEquals("Delete", BulkStrings.get(BulkStrings.HOME_DELETE, false));
+        assertEquals("Delete & Batch",
+            BulkStrings.get(BulkStrings.HOME_DELETE, false));
+        assertEquals("Delete & Batch",
+            BulkStrings.get(BulkStrings.HOME_DELETE, true));
         // Home rows exactly 5 — All Designs Home par NAHI
         assertEquals(java.util.Arrays.asList(
                 "add", "run", "projects", "preview", "terminal"),
@@ -416,26 +425,61 @@ public class BulkV166ProjectsTest {
     // ------------------------------------------------------------ v166 final: All Designs
 
     @Test
-    public void allDesignsScreenGalleryGrid() throws Exception {
+    public void allDesignsListGridToggleFullPreview() throws Exception {
         String src = findSource(
             "app/src/main/java/com/termux/app/BulkAllDesignsActivity.java");
-        // Header + search preview wale alfaaz se
+        // Header + search preview wale alfaaz se; subtitle me
+        // kul designs ki ginti ("28 designs - tap to open")
         assertTrue(src.contains("BulkStrings.ALL_DESIGNS_SUBTITLE"));
         assertTrue(src.contains("BulkStrings.ALL_DESIGNS_SEARCH"));
-        assertEquals("Saaray design ek jagah",
+        assertEquals("%d designs - tap to open",
             BulkStrings.get(BulkStrings.ALL_DESIGNS_SUBTITLE, false));
         assertEquals("Design search karein...",
             BulkStrings.get(BulkStrings.ALL_DESIGNS_SEARCH, false));
-        // 3-column grid, thumbnail DP wale source se, mockups
-        // ginti, tap = preview popup
-        assertTrue(src.contains("COLUMNS = 3"));
-        assertTrue(src.contains("BulkPreviewUi.loadBitmap"));
-        assertTrue(src.contains("BulkStrings.MOCKUPS_COUNT_FMT"));
-        assertTrue(src.contains("BulkProjects.outputCounts(number)[0]"));
-        assertTrue(src.contains("BulkPreviewUi.showPopup(this, p, false, null)"));
-        assertTrue(src.contains("p.displayName()"));
         assertTrue(src.contains("BulkPreviewSource.matchesQuery"));
-        // Preview me 0-mockup designs dikhte hain — yahan
+        // List/grid toggle pill (menu | grid icon), session-only
+        // (persist nahi), default list
+        assertTrue(src.contains("private static boolean sGridMode = false"));
+        assertTrue(src.contains("sGridMode = grid"));
+        assertTrue(src.contains("R.drawable.ic_bulk_menu"));
+        assertTrue(src.contains("R.drawable.ic_bulk_grid"));
+        assertTrue(src.contains("togglePill()"));
+        assertFalse(src.contains("SharedPreferences"));
+        // List rows Designs screen jaisi: thumb + naam + counts
+        // + chevron
+        assertTrue(src.contains("refreshList(designs)"));
+        assertTrue(src.contains("BulkPreviewUi.dpView(this, p.number, 60)"));
+        assertTrue(src.contains("BulkStrings.DESIGN_COUNTS_FMT"));
+        assertEquals("Wallpapers: %d - Mockups: %d - Ready: %d",
+            BulkStrings.get(BulkStrings.DESIGN_COUNTS_FMT, false));
+        assertTrue(src.contains("R.drawable.ic_bulk_chevron"));
+        // Grid 2-column cards (3 nahi), bari thumbnail DP wale
+        // source se, "N mockups - N ready"
+        assertTrue(src.contains("COLUMNS = 2"));
+        assertFalse(src.contains("COLUMNS = 3"));
+        assertTrue(src.contains("refreshGrid(designs)"));
+        assertTrue(src.contains("BulkPreviewUi.loadBitmap"));
+        assertTrue(src.contains("BulkStrings.MOCKUPS_READY_FMT"));
+        assertEquals("%d mockups - %d ready",
+            BulkStrings.get(BulkStrings.MOCKUPS_READY_FMT, false));
+        assertTrue(src.contains("BulkProjects.outputCounts(number)"));
+        assertTrue(src.contains("p.displayName()"));
+        // Tap (list row ya grid card) = full preview, purana
+        // preview popup nahi
+        assertTrue(src.contains("showFullPreview(p)"));
+        assertFalse(src.contains("BulkPreviewUi.showPopup"));
+        // Full preview: dark, asal ratio FIT_CENTER (crop nahi),
+        // "Design N" + Live wallpaper design + close (X) +
+        // counts — SIRF show ke liye, koi Run button nahi
+        assertTrue(src.contains("ImageView.ScaleType.FIT_CENTER"));
+        assertTrue(src.contains("BulkStrings.LIVE_WALLPAPER_DESIGN"));
+        assertEquals("Live wallpaper design",
+            BulkStrings.get(BulkStrings.LIVE_WALLPAPER_DESIGN, false));
+        assertTrue(src.contains("R.drawable.ic_bulk_close"));
+        assertFalse(src.contains("RUN_DESIGN"));
+        assertFalse(src.contains("Run Design"));
+        assertFalse(src.contains("BulkRunHelper"));
+        // Preview me empty designs dikhte hain — yahan
         // empty-hide NAHI hai
         assertFalse(src.contains("BulkEmptyProjects"));
         // Manifest me poora naam + CI check line

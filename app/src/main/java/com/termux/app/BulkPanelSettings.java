@@ -147,14 +147,14 @@ public final class BulkPanelSettings {
 
     public static final String ROW_ADD = "add";
     public static final String ROW_RUN = "run";
-    // v166 final: ye row ab "Delete" label se dikhti hai (kaam
+    // v166 final: ye row ab "Delete & Batch" label se dikhti hai (kaam
     // wahi Designs list); id andar ka hai, badla nahi.
     public static final String ROW_PROJECTS = "projects";
     public static final String ROW_PREVIEW = "preview";
     public static final String ROW_TERMINAL = "terminal";
 
     // v166 final home rows exactly: Add Wallpapers / Run /
-    // Delete / Preview Ready Assets / Terminal (All Designs
+    // Delete & Batch / Preview Ready Assets / Terminal (All Designs
     // Home par NAHI — sidebar drawer me hai)
     public static final List<String> DEFAULT_ORDER = Arrays.asList(
         ROW_ADD, ROW_RUN, ROW_PROJECTS, ROW_PREVIEW, ROW_TERMINAL);
