@@ -52,7 +52,7 @@ public class BulkV169Test {
         assertFalse(gal.contains("BulkPreviewActivity.class"));
         // Folders list waisi hi: All Images/Videos pehli row
         assertTrue(gal.contains("BulkStrings.ALL_IMAGES"));
-        assertTrue(gal.contains("folderRow(b.id, b.name, b.count, b.coverId)"));
+        assertTrue(gal.contains("folderRow(b.ids, b.name, b.count, b.coverId)"));
     }
 
     @Test

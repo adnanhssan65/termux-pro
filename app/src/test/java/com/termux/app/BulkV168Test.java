@@ -87,7 +87,7 @@ public class BulkV168Test {
         assertTrue(dash.contains("BulkProjects.liveVideoNumbers(allProjects)"));
         assertTrue(dash.contains(
             "filterRunPickerToggleable(allProjects, counts, liveVideo)"));
-        assertTrue(gradle.contains("versionCode 169"));
+        assertTrue(gradle.contains("versionCode 170"));
     }
 
     @Test
@@ -146,9 +146,9 @@ public class BulkV168Test {
         // Delete/Add: bundled removed design wapas na aye,
         // Add par bin entry saaf
         assertTrue(read.apply(base + "BulkProjectBundles.java")
-            .contains("BulkRecycleBin.hasEntry(n)"));
+            .contains("BulkRecycleBin.isRemoved(n)"));
         assertTrue(read.apply(base + "BulkProjectInstaller.java")
-            .contains("BulkRecycleBin.deleteForever(n)"));
+            .contains("BulkRecycleBin.clearForReAdd(n)"));
         // Home Add seedha gallery, hub skip
         String dash = read.apply(base + "BulkDashboardActivity.java");
         assertTrue(dash.contains("EXTRA_OPEN_GALLERY"));

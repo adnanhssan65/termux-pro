@@ -99,12 +99,64 @@ public class BulkGalleryActivity extends Activity {
     /** v166: Stage ka select-shuda project number (video grid subtitle ke liye; -1 = koi nahi). */
     public static final String EXTRA_PROJECT_NUMBER = "gallery_project_number";
 
-    private static final class Bucket {
-        final String id;
+    // v170: ek display name = EK row. Ek hi naam ke alag
+    // BUCKET_ID (masalan AdobeLightroom 1 + 22, alag jagah par
+    // pare folder) ids list me merge ho jate hain; count jama,
+    // cover sab se nayi media (neeche addToBucket).
+    static final class Bucket {
+        final List<String> ids = new ArrayList<>();
         final String name;
         int count;
         long coverId;
-        Bucket(String id, String name) { this.id = id; this.name = name; }
+        Bucket(String name) { this.name = name; }
+    }
+
+    /**
+     * v170 (PURE): DATE_ADDED DESC scan ki ek row ko naam walay
+     * bucket me jama karo. Bucket pehli dafa banta hai to wohi
+     * row us naam ki sab se nayi media hai (poora scan nayi se
+     * purani taraf hai) — cover wohi rehta hai, baad wali rows
+     * (chahe dusre BUCKET_ID ki hon) cover nahi badaltin.
+     */
+    static Bucket addToBucket(Map<String, Bucket> byName, String bucketId,
+            String name, String fallbackName, long mediaId) {
+        if (bucketId == null) bucketId = "";
+        if (name == null || name.isEmpty()) name = fallbackName;
+        Bucket b = byName.get(name);
+        if (b == null) {
+            b = new Bucket(name);
+            b.coverId = mediaId;
+            byName.put(name, b);
+        }
+        if (!b.ids.contains(bucketId)) b.ids.add(bucketId);
+        b.count++;
+        return b;
+    }
+
+    /**
+     * v170 (PURE): bucket selection — null = All (koi selection
+     * nahi, purana rawaiya), ek id = purani "BUCKET_ID=?" shakal,
+     * merged ids = "BUCKET_ID IN (?,?,...)". Sirf selection
+     * badalta hai; projection/order (DATE_ADDED DESC) frozen hai.
+     * Khaali list kabhi nahi ati (bucket me kam az kam ek id
+     * hota hai) — phir bhi "1=0" (kuch nahi) All se mehfooz hai.
+     */
+    static String bucketSelection(String column, List<String> bucketIds) {
+        if (bucketIds == null) return null;
+        if (bucketIds.isEmpty()) return "1=0";
+        if (bucketIds.size() == 1) return column + "=?";
+        StringBuilder sb = new StringBuilder(column).append(" IN (");
+        for (int i = 0; i < bucketIds.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append('?');
+        }
+        return sb.append(')').toString();
+    }
+
+    /** v170 (PURE): bucketSelection ke args, wohi tartib. */
+    static String[] bucketSelectionArgs(List<String> bucketIds) {
+        if (bucketIds == null) return null;
+        return bucketIds.toArray(new String[0]);
     }
 
     private final List<Bucket> mBuckets = new ArrayList<>();
@@ -133,7 +185,8 @@ public class BulkGalleryActivity extends Activity {
     // Naam sirf Name-sort ke liye alag se (lazy) ate hain.
     private boolean mInGrid = false;
     private String mGridTitle = "";
-    private String mBucketId = null;
+    // v170: khulay folder ke bucket ids (merged naam par 2+); null = All
+    private List<String> mBucketIds = null;
     private List<Long> mLoadOrder = new ArrayList<>();
     private List<Long> mIds = new ArrayList<>();
     private java.util.Map<Long, String> mNames = null;
@@ -287,17 +340,9 @@ public class BulkGalleryActivity extends Activity {
                 // v132: sab se pehli row (DATE_ADDED DESC = sab se
                 // nayi image) hi "All Images" ka cover hai
                 if (mAllCoverId < 0) mAllCoverId = id;
-                String bid = c.getString(1);
-                String name = c.getString(2);
-                if (bid == null) bid = "";
-                if (name == null || name.isEmpty()) name = "Images";
-                Bucket b = map.get(bid);
-                if (b == null) {
-                    b = new Bucket(bid, name);
-                    b.coverId = id;
-                    map.put(bid, b);
-                }
-                b.count++;
+                // v170: map BUCKET_ID par nahi, display name par
+                // hai — ek naam ek row (addToBucket)
+                addToBucket(map, c.getString(1), c.getString(2), "Images", id);
                 mTotalCount++;
             }
             mBuckets.addAll(map.values());
@@ -335,17 +380,8 @@ public class BulkGalleryActivity extends Activity {
             while (c.moveToNext()) {
                 long id = c.getLong(0);
                 if (allCover < 0) allCover = id;
-                String bid = c.getString(1);
-                String name = c.getString(2);
-                if (bid == null) bid = "";
-                if (name == null || name.isEmpty()) name = "Videos";
-                Bucket b = map.get(bid);
-                if (b == null) {
-                    b = new Bucket(bid, name);
-                    b.coverId = id;
-                    map.put(bid, b);
-                }
-                b.count++;
+                // v170: video buckets bhi naam par merge (image jaisa)
+                addToBucket(map, c.getString(1), c.getString(2), "Videos", id);
                 total++;
             }
             buckets.addAll(map.values());
@@ -364,18 +400,14 @@ public class BulkGalleryActivity extends Activity {
         }
     }
 
-    /** v166: video folder ke ids + durations (DATE_ADDED DESC, Newest pehle). */
-    private List<Long> loadVideoIds(String bucketId) {
+    /** v166: video folder ke ids + durations (DATE_ADDED DESC, Newest pehle). v170: merged naam par bucketIds 2+ (IN selection). */
+    private List<Long> loadVideoIds(List<String> bucketIds) {
         List<Long> out = new ArrayList<>();
         java.util.Map<Long, Long> durations = new java.util.HashMap<>();
         Cursor c = null;
         try {
-            String sel = null;
-            String[] args = null;
-            if (bucketId != null) {
-                sel = MediaStore.Video.Media.BUCKET_ID + "=?";
-                args = new String[]{bucketId};
-            }
+            String sel = bucketSelection(MediaStore.Video.Media.BUCKET_ID, bucketIds);
+            String[] args = bucketSelectionArgs(bucketIds);
             c = getContentResolver().query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Video.Media._ID,
@@ -440,19 +472,17 @@ public class BulkGalleryActivity extends Activity {
      * chalti thi). Display order BulkGalleryState.orderIds se banta
      * hai; naam Name-sort ke waqt alag query se ate hain (fetchNames).
      */
-    private List<Long> loadIds(String bucketId) {
+    private List<Long> loadIds(List<String> bucketIds) {
         // v166: video mode apni alag query par jata hai — neeche
-        // wali image query (v157 frozen) bilkul nahi badalti
-        if (mVideoMode) return loadVideoIds(bucketId);
+        // wali image query (v157 frozen) bilkul nahi badalti.
+        // v170: sirf selection merged ids par IN (...) hota hai;
+        // projection {_ID} or DATE_ADDED DESC order wohi frozen.
+        if (mVideoMode) return loadVideoIds(bucketIds);
         List<Long> out = new ArrayList<>();
         Cursor c = null;
         try {
-            String sel = null;
-            String[] args = null;
-            if (bucketId != null) {
-                sel = MediaStore.Images.Media.BUCKET_ID + "=?";
-                args = new String[]{bucketId};
-            }
+            String sel = bucketSelection(MediaStore.Images.Media.BUCKET_ID, bucketIds);
+            String[] args = bucketSelectionArgs(bucketIds);
             c = getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Images.Media._ID},
@@ -476,17 +506,15 @@ public class BulkGalleryActivity extends Activity {
      * (gallery ka main rasta is par munhasir NAHI hai).
      */
     private void fetchNamesAsync() {
-        final String bucketId = mBucketId;
+        final List<String> bucketIds = mBucketIds;
         new Thread(() -> {
             java.util.Map<Long, String> names = new java.util.HashMap<>();
             Cursor c = null;
             try {
-                String sel = null;
-                String[] args = null;
-                if (bucketId != null) {
-                    sel = MediaStore.Images.Media.BUCKET_ID + "=?";
-                    args = new String[]{bucketId};
-                }
+                // v170: merged folder ke tamam buckets ke naam
+                // (ek id par purani =? shakal hi rehti hai)
+                String sel = bucketSelection(MediaStore.Images.Media.BUCKET_ID, bucketIds);
+                String[] args = bucketSelectionArgs(bucketIds);
                 // v166: Name-sort video mode me bhi — sirf URI badalta hai
                 c = getContentResolver().query(
                     mVideoMode ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -546,7 +574,11 @@ public class BulkGalleryActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(BulkTheme.dp(this, 18), BulkTheme.dp(this, 12),
+        // v170: top padding 0 — divider se pehli row (All Images)
+        // tak sirf us row ka 10dp topMargin hai, bilkul baqi rows
+        // ke darmiyan walay 10dp gap jaisa. Pehle 12dp padding +
+        // 10dp margin mil kar double/uneven gap banta tha.
+        body.setPadding(BulkTheme.dp(this, 18), 0,
             BulkTheme.dp(this, 18), BulkTheme.dp(this, 14));
         scroll.addView(body);
         root.addView(scroll);
@@ -566,7 +598,7 @@ public class BulkGalleryActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = BulkTheme.dp(this, 10);
-            body.addView(folderRow(b.id, b.name, b.count, b.coverId), lp);
+            body.addView(folderRow(b.ids, b.name, b.count, b.coverId), lp);
         }
         if ((mVideoMode ? mVideoTotalCount : mTotalCount) == 0) {
             TextView empty = new TextView(this);
@@ -767,7 +799,7 @@ public class BulkGalleryActivity extends Activity {
         finish();
     }
 
-    private View folderRow(final String bucketId, final String name, int count, long coverId) {
+    private View folderRow(final List<String> bucketIds, final String name, int count, long coverId) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -832,14 +864,14 @@ public class BulkGalleryActivity extends Activity {
         // Select All control BILKUL nahi — na pill, na icon. Folder
         // select karne ka wahid rasta grid toolbar ka Select All
         // button hai (har folder type par wohi chalta hai).
-        row.setOnClickListener(v -> openGrid(bucketId, name));
+        row.setOnClickListener(v -> openGrid(bucketIds, name));
         return row;
     }
 
     // ------------------------------------------------------------ grid
 
-    private void openGrid(final String bucketId, final String title) {
-        openGrid(bucketId, title, false);
+    private void openGrid(final List<String> bucketIds, final String title) {
+        openGrid(bucketIds, title, false);
     }
 
     /**
@@ -848,16 +880,18 @@ public class BulkGalleryActivity extends Activity {
      *                  baqi flow (grid, toolbar, confirm → staging)
      *                  bilkul wohi hai
      */
-    private void openGrid(final String bucketId, final String title, final boolean selectAll) {
+    private void openGrid(final List<String> bucketIds, final String title, final boolean selectAll) {
         mInGrid = true;
         mGridTitle = title;
-        mBucketId = bucketId;
+        // v170: snapshot copy — merged ids grid/Name-sort ke liye pakkay
+        mBucketIds = bucketIds == null ? null : new ArrayList<>(bucketIds);
         mNames = null;
         mSelectedIds.clear();
         // v132: lock per-visit hai — grid khulte hi hamesha OFF
         mLocked = false;
+        final List<String> bucketSnapshot = mBucketIds;
         new Thread(() -> {
-            final List<Long> ids = loadIds(bucketId);
+            final List<Long> ids = loadIds(bucketSnapshot);
             runOnUiThread(() -> {
                 mLoadOrder = ids;
                 mIds = BulkGalleryState.orderIds(mLoadOrder, mSortMode, mNames);

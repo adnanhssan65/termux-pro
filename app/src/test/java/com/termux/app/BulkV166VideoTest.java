@@ -102,7 +102,7 @@ public class BulkV166VideoTest {
         assertNotNull(g);
         // Video buckets + ids: MediaStore.Video, DATE_ADDED DESC
         assertTrue(g.contains("loadVideoBuckets()"));
-        assertTrue(g.contains("loadVideoIds(String bucketId)"));
+        assertTrue(g.contains("loadVideoIds(List<String> bucketIds)"));
         assertTrue(g.contains("MediaStore.Video.Media.EXTERNAL_CONTENT_URI"));
         assertTrue(g.contains("MediaStore.Video.Media.DATE_ADDED + \" DESC\""));
         assertTrue(g.contains("MediaStore.Video.Media.BUCKET_ID"));
@@ -111,7 +111,7 @@ public class BulkV166VideoTest {
         assertTrue(g.contains("new String[]{MediaStore.Images.Media._ID},"));
         assertTrue(g.contains("MediaStore.Images.Media.DATE_ADDED + \" DESC\""));
         // loadIds video mode ko alag raste par bhejta hai
-        assertTrue(g.contains("if (mVideoMode) return loadVideoIds(bucketId);"));
+        assertTrue(g.contains("if (mVideoMode) return loadVideoIds(bucketIds);"));
         // All Videos pehle, phir buckets; count video wala
         assertTrue(g.contains("BulkStrings.ALL_VIDEOS"));
         assertTrue(g.contains("BulkStrings.VIDEOS_COUNT"));

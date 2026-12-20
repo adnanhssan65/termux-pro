@@ -145,7 +145,7 @@ public final class BulkProjectInstaller {
         // v168: wahi number dobara Add ho gaya — Recycle Bin ki
         // purani entry saaf, warna design list me bhi or bin me
         // bhi dikhta tha or Restore purani copy se takrata tha.
-        BulkRecycleBin.deleteForever(n);
+        BulkRecycleBin.clearForReAdd(n);
         // v149: add hote hi preview — project ke template asset
         // se saved preview bana do (pehle run ka intezar nahi).
         // Fail ho to bhi install par koi asar nahi.
@@ -201,17 +201,16 @@ public final class BulkProjectInstaller {
      * TermuxMod/Project N or us ki images ko hath NAHI lagta —
      * wo owner ke outputs hain, hamesha mehfooz.
      *
-     * Bundled project: Projects screen khud kabhi extract nahi
-     * karti, is liye removal ke baad project tamam lists se
-     * foran ghayab ho jata hai; agli dafa Dashboard khulne par
-     * BulkProjectBundles ki only-if-missing extraction fresh
-     * bundled copy wapas laga degi (installProject aliases +
-     * conf line bhi dobara register kar deta hai). ZIP wala
+     * Bundled project: removal par removed nishan lag jata hai
+     * (v170), is liye Dashboard bundled copy khud wapas NAHI
+     * lagata — Delete Forever ke baad bhi nahi. Wapas lana ho
+     * to Restore ya dobara ZIP Add. ZIP wala
      * project dobara ZIP add karne tak ghayab rehta hai, or
      * re-add bilkul saaf register hota hai.
      */
     public static void removeProject(Context context, int n) throws Exception {
         if (n <= 0) return;
+        BulkRecycleBin.markRemoved(n);
         deleteRecursive(BulkProjects.projectDir(n));
         unregisterProject(context, n);
         Logger.logInfo(LOG_TAG, "Project " + n + " removed");
@@ -243,6 +242,7 @@ public final class BulkProjectInstaller {
             }
         }
         BulkRecycleBin.writeMeta(n, displayName);
+        BulkRecycleBin.markRemoved(n);
         unregisterProject(context, n);
         Logger.logInfo(LOG_TAG, "Project " + n + " moved to recycle bin");
     }

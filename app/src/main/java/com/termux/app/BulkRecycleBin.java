@@ -112,6 +112,49 @@ public final class BulkRecycleBin {
         return n > 0 && entryDir(n).isDirectory();
     }
 
+    // v170: Delete Forever ke baad bhi removed ka nishan rehta
+    // hai — warna bin entry khatam hote hi bundled design
+    // Dashboard par khud dobara lag jata tha (Design 26 wala
+    // masla, sab bundled designs par). Nishan sirf Restore ya
+    // dobara ZIP Add par saaf hota hai.
+    public static String removedMarkerName(int n) {
+        return "removed_project_" + n + ".marker";
+    }
+
+    public static File removedMarkerFile(int n) {
+        return new File(binRoot(), removedMarkerName(n));
+    }
+
+    public static void markRemoved(int n) {
+        if (n <= 0) return;
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            binRoot().mkdirs();
+            //noinspection ResultOfMethodCallIgnored
+            removedMarkerFile(n).createNewFile();
+        } catch (Exception ignored) {}
+    }
+
+    public static void clearRemoved(int n) {
+        if (n <= 0) return;
+        //noinspection ResultOfMethodCallIgnored
+        removedMarkerFile(n).delete();
+    }
+
+    /** Design owner ne remove kiya hai (bin me ho ya Delete Forever ho chuka ho). */
+    public static boolean isRemoved(int n) {
+        return n > 0 && (hasEntry(n) || removedMarkerFile(n).isFile());
+    }
+
+    /** Dobara ZIP Add par bin entry + removed nishan dono saaf. */
+    public static void clearForReAdd(int n) {
+        if (n <= 0) return;
+        BulkProjectInstaller.deleteRecursive(entryDir(n));
+        //noinspection ResultOfMethodCallIgnored
+        metaFile(n).delete();
+        clearRemoved(n);
+    }
+
     /**
      * Entry ko RESTORE karo: engine folder wapas apni jagah,
      * phir conf line + aliases dobara register or drop folder
@@ -146,15 +189,18 @@ public final class BulkRecycleBin {
             BulkDropFolders.ensureForProject(ctx, n);
             //noinspection ResultOfMethodCallIgnored
             metaFile(n).delete();
+            clearRemoved(n);
             return true;
         } catch (Exception e) {
             return false;
         }
     }
 
-    /** Entry ko hamesha ke liye delete karo (folder + meta). */
+    /** Entry hamesha ke liye delete karo; removed nishan rehta hai
+     *  taake bundled copy khud wapas na lage (v170). */
     public static void deleteForever(int n) {
         if (n <= 0) return;
+        markRemoved(n);
         BulkProjectInstaller.deleteRecursive(entryDir(n));
         //noinspection ResultOfMethodCallIgnored
         metaFile(n).delete();
