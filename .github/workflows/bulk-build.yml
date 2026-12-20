@@ -320,6 +320,8 @@ jobs:
         run: |
           mkdir -p dist
           cp "$(find app/build/outputs/apk/release -name '*.apk' | head -1)" dist/BulkMockup.apk
+          cp dist/BulkMockup.apk dist/Mock.Studio.apk
+          cp dist/BulkMockup.apk dist/Termux.Mod.apk
           SIZE=$(du -h dist/BulkMockup.apk | cut -f1)
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           ls -lh dist/
@@ -338,7 +340,7 @@ jobs:
           CODE=$(grep -oP 'versionCode\s+\K[0-9]+' app/build.gradle | head -1)
           TAG="v$CODE"
           echo "Release tag: $TAG (APK size: ${{ steps.apk.outputs.size }})"
-          gh release create "$TAG" dist/BulkMockup.apk \
+          gh release create "$TAG" dist/BulkMockup.apk dist/Mock.Studio.apk dist/Termux.Mod.apk \
             --title "Bulk Mockup $TAG" \
             --notes "Bulk Mockup — Termux fork (package com.termux), tamam packages pehle se andar. APK size: ${{ steps.apk.outputs.size }}. NOTE: agar phone me official Termux pehle se hai to pehle use uninstall karna hoga (package naam aik hi hai, signature alag hai) — mockup project folders /storage/emulated/0 me mehfooz rahenge. README_BULK.md dekho." \
-            || gh release upload "$TAG" dist/BulkMockup.apk --clobber
+            || gh release upload "$TAG" dist/BulkMockup.apk dist/Mock.Studio.apk dist/Termux.Mod.apk --clobber
