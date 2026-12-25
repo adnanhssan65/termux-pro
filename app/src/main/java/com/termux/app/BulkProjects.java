@@ -185,6 +185,49 @@ public final class BulkProjects {
         return n == 21 || n == 28 || hasLiveVideoMarker(projectDir(n));
     }
 
+    /**
+     * v171: is design me asal countable video input hai?
+     * Mode-independent hai (sLiveMode nahi parhta) — Run pill
+     * sirf tab show ho jab kisi design me video add ho.
+     * Folders wahi jo inputCount ginta hai: staging + shared
+     * loose + folder-system ho to shared N_wallpapers.
+     * Hidden/_temp/preview video nahi gini jati, warna pill
+     * show hoga magar Video-mode count 0 reh jayega.
+     */
+    public static boolean hasCountableVideoInput(int n) {
+        if (n <= 0) return false;
+        java.util.List<File> dirs = new ArrayList<>();
+        dirs.add(wallpapersDir(n));
+        dirs.add(sharedProjectDir(n));
+        if (isFolderSystem(sharedProjectDir(n), n)) {
+            dirs.add(new File(sharedProjectDir(n), n + "_wallpapers"));
+        }
+        for (File d : dirs) {
+            File[] kids = d.listFiles();
+            if (kids == null) continue;
+            for (File k : kids) {
+                String name = k.getName();
+                if (k.isFile() && isVideoFile(name)
+                        && !name.startsWith(".") && !name.contains("_temp")
+                        && !name.equals(BulkDropFolders.previewFileName(n))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** v171: kisi bhi design me video input hai? (Run pill gate) */
+    public static boolean anyCountableVideoInput(List<ProjectInfo> projects) {
+        if (projects == null) return false;
+        for (ProjectInfo p : projects) {
+            if (p != null && p.number > 0 && hasCountableVideoInput(p.number)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isLiveVideoDesign(int n) {
         if (n <= 0 || sLiveMode == 0) return false;
         if (hasLiveVideoMarker(projectDir(n))
@@ -1256,6 +1299,36 @@ public final class BulkProjects {
                 out.write(clean.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * v171: batch folder ka chuna hua jawab engine folder ki
+     * ".batch_folder_choice" file me (ONE/SEPARATE) — batch
+     * sync isi se faisla karta hai ke batch ek hi Batches
+     * folder me jaye ya apne alag folder me. Runner ise
+     * nahi parhta, app ka apna signal hai.
+     */
+    public static void writeBatchFolderChoice(int n, boolean separate) {
+        try {
+            File f = new File(projectDir(n), ".batch_folder_choice");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                out.write((separate ? "SEPARATE" : "ONE")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** Saved batch folder jawab; na mile to ONE (ek folder). */
+    public static String readBatchFolderChoice(int n) {
+        try {
+            File f = new File(projectDir(n), ".batch_folder_choice");
+            if (!f.isFile()) return "ONE";
+            String v = new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                java.nio.charset.StandardCharsets.UTF_8).trim();
+            return "SEPARATE".equals(v) ? "SEPARATE" : "ONE";
+        } catch (Exception e) {
+            return "ONE";
+        }
     }
 
     /** Counts wali line: "Wallpapers: 3 · Mockups: 1 · Ready: 2" */

@@ -388,19 +388,15 @@ public class BulkV158Test {
 
     @Test
     public void registerPassSkipsFolderSystem() throws Exception {
+        // v171: folder-system ke Pairs ab bhi skip, lekin
+        // Batches sab projects ke liye register hota hai
         String reg = findSource(REGISTER);
-        String body = region(reg,
-            "public static int registerProject(Context ctx, int n)",
-            "BulkDropFolders.ensureProjectFolders(n);");
-        assertTrue(body.contains("BulkProjects.isFolderSystem(n)"));
-        assertTrue(body.contains("return 0"));
-        // Guard collectMedia se pehle hai (poora body yahi parakhta hai)
         String whole = region(reg,
             "public static int registerProject(Context ctx, int n)",
-            "public static int registerAllProjects");
-        assertTrue(whole.indexOf("isFolderSystem") < whole.indexOf("collectMedia"));
-        // Register pass ki collection sirf Pairs folder par hai
+            "public static int registerBatches");
+        assertTrue(whole.contains("!BulkProjects.isFolderSystem(n)"));
         assertTrue(whole.contains("BulkMirror.PAIRS_SUB"));
+        assertTrue(whole.contains("BulkMirror.BATCHES_SUB"));
     }
 
     @Test

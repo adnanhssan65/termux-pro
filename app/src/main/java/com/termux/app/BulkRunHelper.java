@@ -170,12 +170,19 @@ public final class BulkRunHelper {
     static boolean writeLiveMode(int number, boolean normal, String mockupMode,
                                  boolean soundOn, boolean sizeCrop) {
         try {
-            if (number <= 0 || !BulkProjects.isLiveVideoDesign(number)) return false;
+            if (number <= 0) return false;
             java.io.File dir = BulkProjects.projectDir(number);
+            // HD + Size har design par (P31 static bhi app setting
+            // parhta hai); Mockup Mode/Sound sirf live design par.
             java.io.FileWriter w = new java.io.FileWriter(
                 new java.io.File(dir, ".p" + number + "_mode"));
             w.write(normal ? "NORMAL\n" : "HD\n");
             w.close();
+            java.io.FileWriter zw = new java.io.FileWriter(
+                new java.io.File(dir, ".mockup_size"));
+            zw.write((sizeCrop ? "CROP" : "ORIGINAL") + "\n");
+            zw.close();
+            if (!BulkProjects.isLiveVideoDesign(number)) return false;
             java.io.FileWriter mw = new java.io.FileWriter(
                 new java.io.File(dir, ".mockup_mode"));
             mw.write(BulkRunSettings.normalizeMockupMode(mockupMode) + "\n");
@@ -184,10 +191,6 @@ public final class BulkRunHelper {
                 new java.io.File(dir, ".mockup_sound"));
             sw.write(BulkRunSettings.mockupSoundValue(soundOn) + "\n");
             sw.close();
-            java.io.FileWriter zw = new java.io.FileWriter(
-                new java.io.File(dir, ".mockup_size"));
-            zw.write((sizeCrop ? "CROP" : "ORIGINAL") + "\n");
-            zw.close();
             return true;
         } catch (Exception e) {
             return false;
@@ -1272,6 +1275,12 @@ public final class BulkRunHelper {
         refreshSize.run();
 
 
+        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.BATCH_FOLDER)));
+        final LinearLayout batchGroup = new LinearLayout(a);
+        batchGroup.setOrientation(LinearLayout.VERTICAL);
+        content.addView(batchGroup);
+        refreshBatchFolderGroup(batchGroup, a);
+
         // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
 
         content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE_OPTION)));
@@ -1295,6 +1304,31 @@ public final class BulkRunHelper {
         }
     }
 
+
+    /** v171 Batch Folder: Ek / Alag / Har Dafa Poochho. */
+    private static void refreshBatchFolderGroup(LinearLayout group, Activity a) {
+        group.removeAllViews();
+        String mode = BulkRunSettings.batchFolder(a);
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.BATCH_FOLDER_ONE) + "  "
+                + BulkStrings.t(a, BulkStrings.DEFAULT_TAG),
+            BulkRunSettings.BATCH_FOLDER_ONE.equals(mode),
+            () -> { BulkRunSettings.setBatchFolder(a,
+                BulkRunSettings.BATCH_FOLDER_ONE);
+                refreshBatchFolderGroup(group, a); }));
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.BATCH_FOLDER_SEPARATE),
+            BulkRunSettings.BATCH_FOLDER_SEPARATE.equals(mode),
+            () -> { BulkRunSettings.setBatchFolder(a,
+                BulkRunSettings.BATCH_FOLDER_SEPARATE);
+                refreshBatchFolderGroup(group, a); }));
+        group.addView(optionRow(a,
+            BulkStrings.t(a, BulkStrings.BATCH_FOLDER_ASK),
+            BulkRunSettings.BATCH_FOLDER_ASK.equals(mode),
+            () -> { BulkRunSettings.setBatchFolder(a,
+                BulkRunSettings.BATCH_FOLDER_ASK);
+                refreshBatchFolderGroup(group, a); }));
+    }
 
     /** Add Mode (Copy/Move) — wohi bulk_gallery/add_choice pref jo Gallery parhti hai. */
     private static void refreshAddModeGroup(LinearLayout group, Activity a) {

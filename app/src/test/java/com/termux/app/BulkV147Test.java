@@ -162,7 +162,7 @@ public class BulkV147Test {
 
     @Test
     public void bundledPreviewRangeCovers20And21() {
-        assertEquals(28, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 (v147 me 21 tha)
+        assertEquals(31, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 (v147 me 21 tha)
         for (int n : new int[]{20, 21}) {
             assertTrue("p" + n, BulkPreviewSource.hasBundledRange(n));
             assertTrue("bundled p" + n, BulkPreviewSource.isBundledProject(n));

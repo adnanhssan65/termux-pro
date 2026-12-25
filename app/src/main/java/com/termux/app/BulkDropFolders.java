@@ -409,6 +409,47 @@ public final class BulkDropFolders {
         return ensureDropFoldersFull(knownNumbers);
     }
 
+
+    // ------------------------------------------------------------ v171: batch ek folder
+
+    /** File naam ka numeric stem (1.jpg -> 1), warna -1. */
+    public static long batchNumericStem(String name) {
+        if (name == null || name.startsWith(".")) return -1;
+        int dot = name.indexOf('.');
+        String stem = dot >= 0 ? name.substring(0, dot) : name;
+        if (stem.isEmpty()) return -1;
+        try {
+            return Long.parseLong(stem);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /**
+     * v171 (pure): naye batch ki pehli file ka number EK hi
+     * Batches folder me. Folder khaali ho ya mojooda max naye
+     * batch ke min se chhota ho to asal number waisay hi
+     * (1,2,3...). Warna continuing number — parity wahi jo
+     * batch ke min ki hai, taake odd=mockup / even=ready
+     * jori kabhi na toote.
+     */
+    public static long batchBaseNumber(long existingMax, long unitMin) {
+        if (unitMin < 0) return -1;
+        if (existingMax < unitMin) return unitMin;
+        long base = existingMax + 1;
+        if ((base % 2) != (unitMin % 2)) base++;
+        return base;
+    }
+
+    /** v171 (pure): batch file ka EK-folder wala naya naam. */
+    public static String batchDestName(long base, long unitMin, String name) {
+        long num = batchNumericStem(name);
+        if (num < 0 || base < 0 || unitMin < 0) return name;
+        int dot = name.indexOf('.');
+        String ext = dot >= 0 ? name.substring(dot) : "";
+        return (base + (num - unitMin)) + ext;
+    }
+
     // ------------------------------------------------------------ fetch (auto-import)
 
     /**
@@ -638,6 +679,218 @@ public final class BulkDropFolders {
         }
     }
 
+
+    // ------------------------------------------------------------ v171: batch sync
+
+    /** Batch abhi likha ja raha ho to itni dair chup rehne par
+     *  hi unit uthaya jata hai (manual Gallery Scan force karta hai). */
+    static final long BATCH_QUIET_MS = 10000L;
+
+    /**
+     * v171 — Batch ka asal masla: runner batch hamesha app-private
+     * engine warehouse (Ready_Upload_Batches/<batch-naam>/) me
+     * likhta tha, jahan gallery pohanch hi nahi sakti, or shared
+     * TermuxMod/Project N/Batches hamesha khaali rehta tha. Ab
+     * har sync pass private warehouse ke batch folders ko EK hi
+     * shared Batches folder me flatten karke MOVE karta hai —
+     * files continuing number 1,2,3... me, alag alag folder
+     * nahi — or phir Batches register hota hai taake post
+     * gallery album me show ho. Purane private batches bhi isi
+     * pass se recover ho jate hain. Caller background thread par ho.
+     * @return move hui kul files
+     */
+    public static int syncBatches(Context ctx, Set<Integer> knownNumbers,
+                                  boolean force) {
+        if (ctx == null || knownNumbers == null || knownNumbers.isEmpty()) {
+            return 0;
+        }
+        int totalMoved = 0;
+        java.util.List<Integer> order = new ArrayList<>(knownNumbers);
+        Collections.sort(order);
+        for (int n : order) {
+            if (n <= 0) continue;
+            try {
+                boolean separate = BulkRunSettings.batchSeparate(
+                    BulkRunSettings.batchFolder(ctx),
+                    BulkProjects.readBatchFolderChoice(n));
+                int moved = syncProjectBatches(n, force, separate);
+                if (moved > 0) {
+                    totalMoved += moved;
+                    final int fn = n;
+                    new Thread(() ->
+                        BulkMediaRegister.registerBatches(ctx, fn)).start();
+                }
+            } catch (Exception e) {
+                Logger.logError(LOG_TAG, "Batch sync fail Project " + n
+                    + ": " + e.getMessage());
+            }
+        }
+        return totalMoved;
+    }
+
+    private static int syncProjectBatches(int n, boolean force,
+                                          boolean separate) {
+        File warehouse = BulkProjects.warehouseDir(n);
+        if (!warehouse.isDirectory()) return 0;
+        File batchesDir = new File(new File(rootDir(), dropFolderName(n)),
+            BulkMirror.BATCHES_SUB);
+        if (!batchesDir.exists()) batchesDir.mkdirs();
+        if (!batchesDir.isDirectory()) return 0;
+
+        // Units: har batch subfolder (purana pehle) + warehouse
+        // ki loose media ek unit. Naam wala folder gallery me
+        // nahi jata — sirf us ki files, ek hi Batches me.
+        java.util.List<File> units = new ArrayList<>();
+        java.util.List<File> loose = new ArrayList<>();
+        File[] kids = warehouse.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                if (k.isDirectory()) units.add(k);
+                else if (k.isFile() && isBatchMedia(k.getName())) loose.add(k);
+            }
+        }
+        units.sort((a, b) -> {
+            int byTime = Long.compare(a.lastModified(), b.lastModified());
+            return byTime != 0 ? byTime : a.getName().compareTo(b.getName());
+        });
+
+        int moved = 0;
+        for (File unit : units) {
+            // v171 Batch Folder: Alag ho to batch apne naam ke
+            // folder me (Batches/<batch-naam>/, asal 1,2,3 naam);
+            // Ek ho to sab ek hi Batches me continuing number.
+            File destDir = separate
+                ? separateBatchDir(batchesDir, unit.getName()) : batchesDir;
+            moved += moveBatchUnit(unit, destDir, force, separate);
+            // Khaali batch folder saaf (files ja chuki hon to)
+            File[] left = unit.listFiles();
+            if (left != null && left.length == 0) unit.delete();
+        }
+        if (!loose.isEmpty()) {
+            File destDir = separate
+                ? separateBatchDir(batchesDir,
+                    BulkProjects.defaultBatchName(warehouse, n))
+                : batchesDir;
+            moved += moveBatchFiles(loose, destDir, force, separate);
+        }
+        if (moved > 0) {
+            BulkLog.add("Design " + n + " batch Batches folder me aa gaya ("
+                + moved + " files)");
+        }
+        return moved;
+    }
+
+    private static boolean isBatchMedia(String name) {
+        if (name == null || name.startsWith(".")) return false;
+        String low = name.toLowerCase();
+        return low.endsWith(".jpg") || low.endsWith(".jpeg")
+            || low.endsWith(".png") || low.endsWith(".mp4")
+            || low.endsWith(".webp");
+    }
+
+    /** Alag batch folder: Batches/<naam>, naam takraye to -2, -3. */
+    private static File separateBatchDir(File batchesDir, String name) {
+        String clean = name == null ? "" : name.trim()
+            .replaceAll("[^A-Za-z0-9 _-]", "_");
+        if (clean.isEmpty()) clean = "Batch";
+        File dir = new File(batchesDir, clean);
+        int suffix = 2;
+        while (dir.isFile()) {
+            dir = new File(batchesDir, clean + "-" + suffix++);
+        }
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private static int moveBatchUnit(File unitDir, File batchesDir,
+                                     boolean force, boolean separate) {
+        java.util.List<File> files = new ArrayList<>();
+        File[] kids = unitDir.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                if (k.isFile() && isBatchMedia(k.getName())) files.add(k);
+            }
+        }
+        return moveBatchFiles(files, batchesDir, force, separate);
+    }
+
+    private static int moveBatchFiles(java.util.List<File> files,
+                                      File batchesDir, boolean force,
+                                      boolean separate) {
+        if (files == null || files.isEmpty()) return 0;
+        long newest = 0;
+        long unitMin = -1;
+        for (File f : files) {
+            newest = Math.max(newest, f.lastModified());
+            long num = batchNumericStem(f.getName());
+            if (num >= 0 && (unitMin < 0 || num < unitMin)) unitMin = num;
+        }
+        // Batch abhi bann raha ho sakta hai — chup honay tak ruko
+        if (!force && System.currentTimeMillis() - newest < BATCH_QUIET_MS) {
+            return 0;
+        }
+        files.sort((a, b) -> {
+            long na = batchNumericStem(a.getName());
+            long nb = batchNumericStem(b.getName());
+            if (na >= 0 && nb >= 0 && na != nb) return Long.compare(na, nb);
+            if (na >= 0 && nb < 0) return -1;
+            if (na < 0 && nb >= 0) return 1;
+            return a.getName().compareTo(b.getName());
+        });
+        long existingMax = 0;
+        Set<String> taken = new HashSet<>();
+        File[] existing = batchesDir.listFiles();
+        if (existing != null) {
+            for (File e : existing) {
+                taken.add(e.getName());
+                long num = batchNumericStem(e.getName());
+                if (num > existingMax) existingMax = num;
+            }
+        }
+        long base = batchBaseNumber(existingMax, unitMin);
+        int moved = 0;
+        for (File f : files) {
+            // Alag folder me asal naam (1,2,3) hi rehta hai;
+            // ek folder me continuing number lagta hai.
+            String destName = separate ? f.getName()
+                : batchDestName(base, unitMin, f.getName());
+            if (taken.contains(destName)) {
+                destName = uniqueDestName(destName, taken);
+            }
+            File dest = new File(batchesDir, destName);
+            if (moveFilePreserve(f, dest)) {
+                taken.add(destName);
+                moved++;
+            }
+        }
+        return moved;
+    }
+
+    /** Move (rename, warna copy-verify-delete), mtime mehfooz. */
+    private static boolean moveFilePreserve(File src, File dest) {
+        long mtime = src.lastModified();
+        try {
+            if (src.renameTo(dest)) {
+                dest.setLastModified(mtime);
+                return true;
+            }
+        } catch (Exception ignored) {}
+        try (InputStream in = new FileInputStream(src);
+             OutputStream out = new FileOutputStream(dest)) {
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+        } catch (Exception e) {
+            return false;
+        }
+        if (dest.length() != src.length()) {
+            dest.delete();
+            return false;
+        }
+        dest.setLastModified(mtime);
+        return src.delete();
+    }
+
     /**
      * Ek pass: folder check + preview videos (sirf mojooda
      * folders me), phir fetch. Dashboard / Add /
@@ -670,6 +923,9 @@ public final class BulkDropFolders {
             ensurePreviewVideos(ctx, known);
         }
         int fetched = fetchAll(ctx, known);
+        // v171: batch warehouse se EK shared Batches folder me
+        // (gallery album) — owner ka hukm, batch show hona chahiye
+        try { syncBatches(ctx, known, false); } catch (Exception ignored) {}
         // v161: syncNow me AUTOMATIC registration khatam (Auto
         // Scan option hi owner ne hata di) — registration sirf
         // manual Gallery Scan (galleryScanNow) se hoti hai.
@@ -688,6 +944,10 @@ public final class BulkDropFolders {
      */
     public static int galleryScanNow(Context ctx) {
         if (ctx == null) return 0;
+        // v171: manual scan purane private batches bhi force
+        // utha kar EK Batches folder me lata hai, phir register
+        try { syncBatches(ctx, knownNumbers(), true); }
+        catch (Exception ignored) {}
         return BulkMediaRegister.registerAllProjects(ctx, knownNumbers());
     }
 }

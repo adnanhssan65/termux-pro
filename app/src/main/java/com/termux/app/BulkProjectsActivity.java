@@ -602,6 +602,43 @@ public class BulkProjectsActivity extends Activity {
         fieldRow.addView(clear);
         panel.addView(fieldRow);
 
+        // v171 Batch Folder: setting Har Dafa Poochho ho to
+        // batch banate waqt yahin poochha jata hai — Ek Folder
+        // (default) ya is batch ka Alag Folder.
+        final boolean[] separate = {BulkRunSettings.BATCH_FOLDER_SEPARATE
+            .equals(BulkRunSettings.batchFolder(this))};
+        if (BulkRunSettings.BATCH_FOLDER_ASK
+                .equals(BulkRunSettings.batchFolder(this))) {
+            TextView label = new TextView(this);
+            label.setText(BulkStrings.t(this, BulkStrings.BATCH_FOLDER));
+            label.setTextSize(12);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setTextColor(BulkTheme.accent(this));
+            LinearLayout.LayoutParams labLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            labLp.topMargin = BulkTheme.dp(this, 12);
+            labLp.bottomMargin = BulkTheme.dp(this, 4);
+            label.setLayoutParams(labLp);
+            panel.addView(label);
+            final LinearLayout group = new LinearLayout(this);
+            group.setOrientation(LinearLayout.VERTICAL);
+            panel.addView(group);
+            final Runnable[] refresh = new Runnable[1];
+            refresh[0] = () -> {
+                group.removeAllViews();
+                group.addView(batchFolderRow(
+                    BulkStrings.t(this, BulkStrings.BATCH_FOLDER_ONE),
+                    !separate[0],
+                    () -> { separate[0] = false; refresh[0].run(); }));
+                group.addView(batchFolderRow(
+                    BulkStrings.t(this, BulkStrings.BATCH_FOLDER_SEPARATE),
+                    separate[0],
+                    () -> { separate[0] = true; refresh[0].run(); }));
+            };
+            refresh[0].run();
+        }
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
@@ -618,6 +655,7 @@ public class BulkProjectsActivity extends Activity {
         TextView done = BulkTheme.primaryButton(this,
             BulkStrings.t(this, BulkStrings.DONE_BTN), v -> {
                 BulkProjects.writeBatchName(p.number, field.getText().toString());
+                BulkProjects.writeBatchFolderChoice(p.number, separate[0]);
                 dialog.dismiss();
                 if (proceed != null) proceed.run();
             });
@@ -629,6 +667,42 @@ public class BulkProjectsActivity extends Activity {
         panel.addView(row);
 
         BulkTheme.showPanelDialog(this, panel);
+    }
+
+    /** Batch Folder popup ki radio row (Delete wali hi shakal). */
+    private LinearLayout batchFolderRow(String text, boolean selected,
+                                        final Runnable onTap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(selected ? BulkTheme.secondaryBg(this)
+            : BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 7),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 7));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = BulkTheme.dp(this, 6);
+        row.setLayoutParams(lp);
+        TextView dot = new TextView(this);
+        dot.setText(selected ? "\u25CF" : "\u25CB");
+        dot.setTextColor(selected ? BulkTheme.accent(this)
+            : BulkTheme.textMuted(this));
+        dot.setTextSize(13);
+        row.addView(dot);
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextColor(BulkTheme.textMain(this));
+        label.setTextSize(13.5f);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = BulkTheme.dp(this, 9);
+        label.setLayoutParams(llp);
+        row.addView(label);
+        row.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+        return row;
     }
 
     private LinearLayout.LayoutParams actionLp(int leftMargin) {

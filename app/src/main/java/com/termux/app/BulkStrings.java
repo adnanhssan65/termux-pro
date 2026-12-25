@@ -301,6 +301,10 @@ public final class BulkStrings {
     public static final String SOUND = "sound";
     public static final String SOUND_ON_OPTION = "sound_on_option";
     public static final String SOUND_OFF_OPTION = "sound_off_option";
+    public static final String BATCH_FOLDER = "batch_folder";
+    public static final String BATCH_FOLDER_ONE = "batch_folder_one";
+    public static final String BATCH_FOLDER_SEPARATE = "batch_folder_separate";
+    public static final String BATCH_FOLDER_ASK = "batch_folder_ask";
     public static final String LIVE_WALLPAPER_SECTION = "live_wallpaper_section";
     public static final String PROCESSING = "processing";
     public static final String RUN_DONE = "run_done";
@@ -861,6 +865,10 @@ public final class BulkStrings {
         put(SOUND, "Sound", "Sound");
         put(SOUND_ON_OPTION, "Sound On", "Sound On");
         put(SOUND_OFF_OPTION, "Sound Off", "Sound Off");
+        put(BATCH_FOLDER, "Batch Folder", "Batch Folder");
+        put(BATCH_FOLDER_ONE, "Ek Folder — Sab Batch Ek Sath", "Ek Folder — Sab Batch Ek Sath");
+        put(BATCH_FOLDER_SEPARATE, "Alag Folder — Har Batch Alag", "Alag Folder — Har Batch Alag");
+        put(BATCH_FOLDER_ASK, "Har Dafa Poochho", "Har Dafa Poochho");
         put(LIVE_WALLPAPER_SECTION, "LIVE WALLPAPER", "LIVE WALLPAPER");
         put(PROCESSING, "Processing…", "Process Ho Raha Hai…");
         put(RUN_DONE, "Finished ✔", "Ho Gaya ✔");

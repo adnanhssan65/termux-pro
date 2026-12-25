@@ -1459,10 +1459,15 @@ public class BulkDashboardActivity extends Activity {
         topRow.addView(gear);
         panel.addView(topRow);
 
-        // Wallpaper / Live Wallpaper pill — Add screen jaisa hi
+        // v171: Wallpaper / Live Wallpaper pill Run me shuru me
+        // NAHI — sirf tab show ho jab kisi design me video add
+        // ho (neeche scan ke baad faisla hota hai). Video na ho
+        // to pill hidden or list seedhi image designs ki;
+        // LIVE choice Settings me waisi hi rehti hai.
         LinearLayout pillRow = BulkRunHelper.livePillRow(this, () -> {
             dialog.dismiss(); showQuickRun();
         });
+        pillRow.setVisibility(View.GONE);
         LinearLayout.LayoutParams prp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1482,13 +1487,27 @@ public class BulkDashboardActivity extends Activity {
         final java.util.List<BulkProjects.ProjectInfo> allProjects = new java.util.ArrayList<>();
         final java.util.List<BulkProjects.ProjectInfo> runnable = new java.util.ArrayList<>();
         final java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        final java.util.Set<Integer> liveVideo = new java.util.TreeSet<>();
         try {
             allProjects.addAll(BulkProjects.mergeProjects(
                 ProjectsLauncher.readProjectsList(), BulkProjects.scanDiskProjects()));
-            for (BulkProjects.ProjectInfo p : allProjects) {
-                if (p.number > 0) {
-                    counts.put(p.number, BulkProjects.inputCount(p.number));
+            // v171: video add hai to pill show, warna hidden or
+            // counts sirf images par — persisted LIVE mode
+            // (Settings wali choice) ko hath nahi lagta, sirf
+            // is list ke hisaab ke liye mode waqti 0 hota hai.
+            boolean anyVideo = BulkProjects.anyCountableVideoInput(allProjects);
+            if (anyVideo) pillRow.setVisibility(View.VISIBLE);
+            int savedMode = BulkRunSettings.liveMode(this);
+            if (!anyVideo) BulkProjects.sLiveMode = 0;
+            try {
+                for (BulkProjects.ProjectInfo p : allProjects) {
+                    if (p.number > 0) {
+                        counts.put(p.number, BulkProjects.inputCount(p.number));
+                    }
                 }
+                liveVideo.addAll(BulkProjects.liveVideoNumbers(allProjects));
+            } finally {
+                BulkProjects.sLiveMode = savedMode;
             }
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Quick Run list nahi bani: " + e.getMessage());
@@ -1496,8 +1515,6 @@ public class BulkDashboardActivity extends Activity {
         // v165: chhupaye hue projects (gear wali sheet se OFF kiye
         // hue) picker se bahar; ginti 2+ ho jaye to OFF khud saaf
         // (auto-enable) or persisted set bhi durust ho jata hai
-        final java.util.Set<Integer> liveVideo =
-            BulkProjects.liveVideoNumbers(allProjects);
         final Runnable rebuildRunnable = () -> {
             // v168: live-video design hidden/toggle se bahar —
             // show sirf video count se; purana OFF bhi saaf

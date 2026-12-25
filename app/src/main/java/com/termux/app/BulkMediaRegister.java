@@ -87,8 +87,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *  ka drain (zyada se zyada 20s) bhi isi liye hai ke query
  *  aadhi-lagi tartib na parhe.
  *
- * Scope SIRF TermuxMod/Project N ke "Mockups" aur
- * "Ready Wallpapers" subfolders hain — Batches kabhi nahi,
+ * Scope TermuxMod/Project N ke "Pairs" (folder-system par
+ * nahi) aur v171 se "Batches" (sab projects) hai —
  * $HOME ke engine folders kabhi nahi.
  *
  * v154 — ORDER/SEQUENCE family KHATAM (owner ka faisla):
@@ -690,61 +690,93 @@ public final class BulkMediaRegister {
      */
     public static int registerProject(Context ctx, int n) {
         if (ctx == null || n <= 0) return 0;
-        // v158: folder-system project ke outputs app kabhi
-        // register NAHI karta — un ki media tartib runner ki
-        // apni pair-order scans se banti hai; ye pass sirf
-        // Pairs wale projects ke liye hai. (Folder-system ki
-        // N_Mockups/N_Ready_Wallpapers ko ye pass wese bhi
-        // kabhi parhta nahi tha — ab skip wazeh or pakka hai,
-        // manual Gallery Scan par bhi.)
-        if (BulkProjects.isFolderSystem(n)) return 0;
         try {
-            // v155 Auto Recreate: scan se pehle is project ka
-            // drop set ensure karo — folder ghayab ho to khud
-            // ban jata hai, warna pass khamoshi se 0 de kar
-            // guzar jata tha (v154 wala phone masla: folders
-            // hi nahi thay, Gallery Scan "0 files" kehta raha)
             BulkDropFolders.ensureProjectFolders(n);
             File dropDir = new File(BulkDropFolders.rootDir(),
                 BulkDropFolders.dropFolderName(n));
             if (!dropDir.isDirectory()) return 0;
-            File pairsDir = new File(dropDir, BulkMirror.PAIRS_SUB);
-
-            Map<String, String> sigs = new LinkedHashMap<>();
-            collectMedia(pairsDir, sigs);
-            List<String> ordered = orderByProduction(new ArrayList<>(sigs.keySet()));
-            Set<String> registered = loadRegistered(ctx, n);
-            Plan plan = plan(ordered, sigs, registered);
-            Set<String> finalKeys = new HashSet<>(plan.stillRegistered);
-            int done = 0;
-            int consecutiveTimeouts = 0;
-            for (String path : plan.toRegister) {
-                int outcome = scanOne(ctx, path);
-                if (outcome == SCAN_OK) {
-                    finalKeys.add(entryKey(path, sigs.get(path)));
-                    done++;
-                    consecutiveTimeouts = 0;
-                } else if (outcome == SCAN_TIMEOUT) {
-                    consecutiveTimeouts++;
-                    if (consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
-                        Logger.logError(LOG_TAG,
-                            "Scanner jawab nahi de raha — Project " + n + " pass roka");
-                        break;
-                    }
-                }
-                // SCAN_FAILED: entry save nahi hoti — agli pass me retry
+            java.util.List<File> dirs = new ArrayList<>();
+            // v158: folder-system ke Pairs/outputs app register
+            // NAHI karta (runner ki apni scans) — lekin v171:
+            // Batches SAB projects ke liye hai, folder-system
+            // samet, warna batch gallery me kabhi nahi ata.
+            if (!BulkProjects.isFolderSystem(n)) {
+                dirs.add(new File(dropDir, BulkMirror.PAIRS_SUB));
             }
-            if (!finalKeys.equals(registered)) {
-                saveRegistered(ctx, n, finalKeys);
-            }
-            if (done > 0) {
-                BulkLog.add("Design " + n + " gallery scan ho gaya (" + done + " files)");
-            }
-            return done;
+            dirs.add(new File(dropDir, BulkMirror.BATCHES_SUB));
+            return registerDirs(ctx, n, dirs, KEY_PREFIX);
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Register fail Project " + n + ": " + e.getMessage());
             return 0;
         }
+    }
+
+    /**
+     * v171: sirf Batches folder ka registration pass — batch
+     * sync ke baad khud chalta hai taake batch post gallery
+     * album me show ho. Alag registry key hai taake Pairs ke
+     * records prune na hon. Caller background thread par ho.
+     */
+    public static int registerBatches(Context ctx, int n) {
+        if (ctx == null || n <= 0) return 0;
+        try {
+            File batchesDir = new File(new File(BulkDropFolders.rootDir(),
+                BulkDropFolders.dropFolderName(n)), BulkMirror.BATCHES_SUB);
+            java.util.List<File> dirs = new ArrayList<>();
+            dirs.add(batchesDir);
+            return registerDirs(ctx, n, dirs, "batches_registered_");
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Batch register fail Project " + n
+                + ": " + e.getMessage());
+            return 0;
+        }
+    }
+
+    private static int registerDirs(Context ctx, int n,
+                                    java.util.List<File> dirs,
+                                    String keyPrefix) {
+        Map<String, String> sigs = new LinkedHashMap<>();
+        for (File d : dirs) {
+            collectMedia(d, sigs);
+            // v171 Batch Folder Alag: Batches ke andar har batch
+            // ka apna subfolder bhi gallery album banta hai.
+            if (BulkMirror.BATCHES_SUB.equals(d.getName())) {
+                File[] kids = d.listFiles();
+                if (kids != null) {
+                    for (File k : kids) {
+                        if (k.isDirectory()) collectMedia(k, sigs);
+                    }
+                }
+            }
+        }
+        List<String> ordered = orderByProduction(new ArrayList<>(sigs.keySet()));
+        Set<String> registered = loadRegistered(ctx, n, keyPrefix);
+        Plan plan = plan(ordered, sigs, registered);
+        Set<String> finalKeys = new HashSet<>(plan.stillRegistered);
+        int done = 0;
+        int consecutiveTimeouts = 0;
+        for (String path : plan.toRegister) {
+            int outcome = scanOne(ctx, path);
+            if (outcome == SCAN_OK) {
+                finalKeys.add(entryKey(path, sigs.get(path)));
+                done++;
+                consecutiveTimeouts = 0;
+            } else if (outcome == SCAN_TIMEOUT) {
+                consecutiveTimeouts++;
+                if (consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
+                    Logger.logError(LOG_TAG,
+                        "Scanner jawab nahi de raha — Project " + n + " pass roka");
+                    break;
+                }
+            }
+        }
+        if (!finalKeys.equals(registered)) {
+            saveRegistered(ctx, n, finalKeys, keyPrefix);
+        }
+        if (done > 0) {
+            BulkLog.add("Design " + n + " gallery scan ho gaya (" + done + " files)");
+        }
+        return done;
     }
 
     /** Tamam projects ka ek pass (sirf manual Gallery Scan yahi bulata hai). */
@@ -819,10 +851,15 @@ public final class BulkMediaRegister {
     }
 
     private static Set<String> loadRegistered(Context ctx, int n) {
+        return loadRegistered(ctx, n, KEY_PREFIX);
+    }
+
+    private static Set<String> loadRegistered(Context ctx, int n,
+                                              String keyPrefix) {
         try {
             SharedPreferences prefs =
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            Set<String> stored = prefs.getStringSet(KEY_PREFIX + n, null);
+            Set<String> stored = prefs.getStringSet(keyPrefix + n, null);
             return stored != null ? new HashSet<>(stored) : new HashSet<>();
         } catch (Exception e) {
             return new HashSet<>();
@@ -830,9 +867,14 @@ public final class BulkMediaRegister {
     }
 
     private static void saveRegistered(Context ctx, int n, Set<String> keys) {
+        saveRegistered(ctx, n, keys, KEY_PREFIX);
+    }
+
+    private static void saveRegistered(Context ctx, int n, Set<String> keys,
+                                       String keyPrefix) {
         try {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putStringSet(KEY_PREFIX + n, new HashSet<>(keys)).apply();
+                .putStringSet(keyPrefix + n, new HashSet<>(keys)).apply();
         } catch (Exception ignored) {}
     }
 

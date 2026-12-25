@@ -47,6 +47,13 @@ public final class BulkRunSettings {
     private static final String KEY_MOCKUP_MODE = "run_mockup_mode";
     private static final String KEY_MOCKUP_SOUND = "run_mockup_sound";
     private static final String KEY_VIDEO_SWITCH = "run_video_switch";
+    private static final String KEY_BATCH_FOLDER = "batch_folder_mode";
+
+    /** v171 Batch Folder: ek hi Batches folder (default),
+     *  har batch ka alag folder, ya har dafa batch par poochho. */
+    public static final String BATCH_FOLDER_ONE = "ONE";
+    public static final String BATCH_FOLDER_SEPARATE = "SEPARATE";
+    public static final String BATCH_FOLDER_ASK = "ASK";
 
     /** Mockup Mode (live/video design): file me yahi value jati hai.
      *  v169: Static khatam — sirf TikTok/Threads. */
@@ -124,6 +131,10 @@ public final class BulkRunSettings {
         // (Mode + Size) aam w<N> rule se.
         if (s.equals("w26.py")) return PromptProfile.SINGLE;
         if (s.equals("w28.py")) return PromptProfile.NONE;
+        // P30 live automatic (NONE, w21/w28 jaisa) — setting files se.
+        if (s.equals("w30.py")) return PromptProfile.NONE;
+        // P31 static: Mode + Size sawal (ADNAN) aam w<N> rule se;
+        // sath app .p31_mode/.mockup_size files bhi parhta hai.
         if (s.equals("adnan_core.py") || s.equals("adnan_core_4.py")
             || s.equals("dual_core.py") || s.equals("project3_core.py")
             || s.matches("w\\d+\\.py")) {
@@ -294,6 +305,39 @@ public final class BulkRunSettings {
 
     public static boolean videoSwitch(Context c) {
         return liveMode(c) != LIVE_IMAGES;
+    }
+
+    /** Batch Folder faisla (pure): sirf SEPARATE/ASK apni jagah,
+     *  baqi sab default ONE (ek folder) par girta hai. */
+    public static String normalizeBatchFolder(String v) {
+        if (BATCH_FOLDER_SEPARATE.equals(v)) return BATCH_FOLDER_SEPARATE;
+        if (BATCH_FOLDER_ASK.equals(v)) return BATCH_FOLDER_ASK;
+        return BATCH_FOLDER_ONE;
+    }
+
+    /** Saved Batch Folder — default Ek Folder. */
+    public static String batchFolder(Context c) {
+        return normalizeBatchFolder(
+            prefs(c).getString(KEY_BATCH_FOLDER, BATCH_FOLDER_ONE));
+    }
+
+    public static void setBatchFolder(Context c, String mode) {
+        prefs(c).edit().putString(KEY_BATCH_FOLDER,
+            normalizeBatchFolder(mode)).apply();
+    }
+
+    /**
+     * Batch asal me alag folder me jaye? (pure) Setting
+     * SEPARATE ho to haan; ASK ho to batch popup par chuna
+     * hua jawab (storedChoice) chalega; warna ek folder.
+     */
+    public static boolean batchSeparate(String setting, String storedChoice) {
+        String s = normalizeBatchFolder(setting);
+        if (BATCH_FOLDER_SEPARATE.equals(s)) return true;
+        if (BATCH_FOLDER_ASK.equals(s)) {
+            return BATCH_FOLDER_SEPARATE.equals(storedChoice);
+        }
+        return false;
     }
 
     public static void setMockupSound(Context c, boolean on) {
