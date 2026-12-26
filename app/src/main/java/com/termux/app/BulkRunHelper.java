@@ -1660,9 +1660,23 @@ public final class BulkRunHelper {
             }
             BulkLog.setStatus(null);
             BulkLog.add(doneMsg);
-            // v161: run ke baad ki AUTOMATIC gallery registration
-            // khatam (Auto Scan option hi owner ne hata di) —
-            // registration sirf manual Gallery Scan se hoti hai.
+            // v172 GALLERY FIX: run khatam honay par is project
+            // ki sirf nayi files app khud register kar deta hai
+            // (signature plan — pehle se register shuda dobara
+            // scan nahi hoti, delete ki hui wapas nahi ati).
+            // Runner ki apni scan kisi phone par miss ho jaye
+            // to bhi folder gallery me show ho jata hai
+            // (Project 5 dost wala masla). Ye purani Auto Scan
+            // setting nahi hai — koi option nahi, koi poora
+            // rescan nahi; manual Gallery Scan bhi waisa hi hai.
+            if (p.number > 0 && !cancelled[0]) {
+                final int fNum = p.number;
+                final android.content.Context fCtx =
+                    a.getApplicationContext();
+                new Thread(() ->
+                    BulkMediaRegister.registerProject(fCtx, fNum))
+                    .start();
+            }
             final int fExit = exit;
             a.runOnUiThread(() -> {
                 if (!shown.isShowing()) return;

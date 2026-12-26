@@ -696,11 +696,26 @@ public final class BulkMediaRegister {
                 BulkDropFolders.dropFolderName(n));
             if (!dropDir.isDirectory()) return 0;
             java.util.List<File> dirs = new ArrayList<>();
-            // v158: folder-system ke Pairs/outputs app register
-            // NAHI karta (runner ki apni scans) — lekin v171:
-            // Batches SAB projects ke liye hai, folder-system
-            // samet, warna batch gallery me kabhi nahi ata.
-            if (!BulkProjects.isFolderSystem(n)) {
+            // v172 GALLERY FIX (Project 5 dost wala masla):
+            // folder-system outputs (N_Mockups /
+            // N_Ready_Wallpapers) pehle sirf runner ki apni
+            // termux-media-scan par thay — jis phone par wo
+            // scan miss ho jaye, wahan poora folder gallery
+            // me kabhi show nahi hota tha, or manual Gallery
+            // Scan bhi in folders ko skip kar deta tha. Ab
+            // app khud inhe bhi register karta hai — signature
+            // plan se sirf nayi/badli files scan hoti hain,
+            // pehle se register shuda dobara nahi, is liye
+            // gallery se delete ki hui image wapas nahi ati.
+            // Ye rule SAB folder-system projects par hai,
+            // sirf Project 5 par nahi. Batches v171 se pehle
+            // hi sab projects ke liye shamil hai.
+            if (BulkProjects.isFolderSystem(n)) {
+                dirs.add(new File(dropDir,
+                    BulkProjects.folderMockupsSub(n)));
+                dirs.add(new File(dropDir,
+                    BulkProjects.folderReadySub(n)));
+            } else {
                 dirs.add(new File(dropDir, BulkMirror.PAIRS_SUB));
             }
             dirs.add(new File(dropDir, BulkMirror.BATCHES_SUB));
