@@ -729,8 +729,9 @@ public final class BulkMediaRegister {
     /**
      * v171: sirf Batches folder ka registration pass — batch
      * sync ke baad khud chalta hai taake batch post gallery
-     * album me show ho. Alag registry key hai taake Pairs ke
-     * records prune na hon. Caller background thread par ho.
+     * album me show ho. v172: registry key registerProject
+     * wali EK hi hai, or partial pass baqi folders ke
+     * records mehfooz rakhta hai. Caller background par ho.
      */
     public static int registerBatches(Context ctx, int n) {
         if (ctx == null || n <= 0) return 0;
@@ -739,7 +740,10 @@ public final class BulkMediaRegister {
                 BulkDropFolders.dropFolderName(n)), BulkMirror.BATCHES_SUB);
             java.util.List<File> dirs = new ArrayList<>();
             dirs.add(batchesDir);
-            return registerDirs(ctx, n, dirs, "batches_registered_");
+            // v172: EK hi registry key — alag key ho to dusra
+            // rasta gallery se delete ki hui batch image ko
+            // dobara scan karke wapas le ata tha.
+            return registerDirs(ctx, n, dirs, KEY_PREFIX);
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "Batch register fail Project " + n
                 + ": " + e.getMessage());
@@ -747,9 +751,22 @@ public final class BulkMediaRegister {
         }
     }
 
+    private static final Object REGISTER_LOCK = new Object();
+
     private static int registerDirs(Context ctx, int n,
                                     java.util.List<File> dirs,
                                     String keyPrefix) {
+        // v172: ek waqt me ek hi pass — Gallery Scan, batch
+        // sync or run-end ek sath chalein to registry race
+        // se entries kho sakti theen (delete wapas ata tha).
+        synchronized (REGISTER_LOCK) {
+            return registerDirsLocked(ctx, n, dirs, keyPrefix);
+        }
+    }
+
+    private static int registerDirsLocked(Context ctx, int n,
+                                          java.util.List<File> dirs,
+                                          String keyPrefix) {
         Map<String, String> sigs = new LinkedHashMap<>();
         for (File d : dirs) {
             collectMedia(d, sigs);
@@ -766,8 +783,29 @@ public final class BulkMediaRegister {
         }
         List<String> ordered = orderByProduction(new ArrayList<>(sigs.keySet()));
         Set<String> registered = loadRegistered(ctx, n, keyPrefix);
+        // v172: purani alag Batches key ke records bhi isi
+        // ek registry me shamil — warna wo files dobara
+        // scan hoti theen.
+        registered.addAll(loadRegistered(ctx, n, "batches_registered_"));
         Plan plan = plan(ordered, sigs, registered);
         Set<String> finalKeys = new HashSet<>(plan.stillRegistered);
+        // Partial pass (sirf Batches) baqi folders ke records
+        // mehfooz rakhe; sirf scan hue roots ke ghayab/badle
+        // records prune hon.
+        for (String key : registered) {
+            int bar = key.lastIndexOf('|');
+            String path = bar > 0 ? key.substring(0, bar) : key;
+            boolean underScanned = false;
+            for (File d : dirs) {
+                String root = d.getAbsolutePath();
+                if (path.equals(root)
+                        || path.startsWith(root + "/")) {
+                    underScanned = true;
+                    break;
+                }
+            }
+            if (!underScanned) finalKeys.add(key);
+        }
         int done = 0;
         int consecutiveTimeouts = 0;
         for (String path : plan.toRegister) {

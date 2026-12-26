@@ -108,9 +108,11 @@ public class BulkV171Test {
         int rp = reg.indexOf("public static int registerProject");
         String body = reg.substring(rp,
             reg.indexOf("public static int registerBatches", rp));
-        // Batches sab ke liye, Pairs folder-system par nahi
+        // Batches sab ke liye; v172 se folder-system ke
+        // Mockups/Ready bhi, Pairs sirf purane projects par
         assertTrue(body.contains("BulkMirror.BATCHES_SUB"));
-        assertTrue(body.contains("!BulkProjects.isFolderSystem(n)"));
+        assertTrue(body.contains("BulkProjects.folderMockupsSub(n)"));
+        assertTrue(body.contains("BulkProjects.folderReadySub(n)"));
         assertTrue(!body.contains("if (BulkProjects.isFolderSystem(n)) return 0;"));
     }
 

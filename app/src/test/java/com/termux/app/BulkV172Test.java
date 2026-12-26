@@ -45,6 +45,18 @@ public class BulkV172Test {
     }
 
     @Test
+    public void batchSyncSharedWarehouseAndOneRegistry() throws Exception {
+        String drop = read(BASE + "BulkDropFolders.java");
+        assertTrue(drop.contains("syncBatchWarehouse"));
+        assertTrue(drop.contains("\"Ready_Upload_Batches\""));
+        String reg = read(BASE + "BulkMediaRegister.java");
+        assertTrue(reg.contains("REGISTER_LOCK"));
+        assertTrue(reg.contains("registerDirs(ctx, n, dirs, KEY_PREFIX)"));
+        assertTrue(!reg.contains(
+            "registerDirs(ctx, n, dirs, \"batches_registered_\")"));
+    }
+
+    @Test
     public void runEndRegistersNewFiles() throws Exception {
         String src = read(BASE + "BulkRunHelper.java");
         assertTrue(src.contains(

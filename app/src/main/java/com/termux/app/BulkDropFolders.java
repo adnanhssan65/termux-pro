@@ -730,12 +730,31 @@ public final class BulkDropFolders {
 
     private static int syncProjectBatches(int n, boolean force,
                                           boolean separate) {
-        File warehouse = BulkProjects.warehouseDir(n);
-        if (!warehouse.isDirectory()) return 0;
         File batchesDir = new File(new File(rootDir(), dropFolderName(n)),
             BulkMirror.BATCHES_SUB);
         if (!batchesDir.exists()) batchesDir.mkdirs();
         if (!batchesDir.isDirectory()) return 0;
+        // v172 TESTING FIX: batch do jagah banta hai — kuch
+        // runners engine warehouse me, zyada tar shared
+        // TermuxMod/Project N/Ready_Upload_Batches me. Dono
+        // source sync hon, warna Ek/Alag/Poochho ka asar hi
+        // nahi hota or batch gallery me nahi ata.
+        int total = 0;
+        total += syncBatchWarehouse(n, BulkProjects.warehouseDir(n),
+            batchesDir, force, separate);
+        File sharedWarehouse = new File(
+            new File(rootDir(), dropFolderName(n)),
+            "Ready_Upload_Batches");
+        total += syncBatchWarehouse(n, sharedWarehouse,
+            batchesDir, force, separate);
+        return total;
+    }
+
+    private static int syncBatchWarehouse(int n, File warehouse,
+                                          File batchesDir,
+                                          boolean force,
+                                          boolean separate) {
+        if (warehouse == null || !warehouse.isDirectory()) return 0;
 
         // Units: har batch subfolder (purana pehle) + warehouse
         // ki loose media ek unit. Naam wala folder gallery me

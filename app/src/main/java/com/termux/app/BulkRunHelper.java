@@ -1673,9 +1673,18 @@ public final class BulkRunHelper {
                 final int fNum = p.number;
                 final android.content.Context fCtx =
                     a.getApplicationContext();
-                new Thread(() ->
-                    BulkMediaRegister.registerProject(fCtx, fNum))
-                    .start();
+                new Thread(() -> {
+                    // v172: naya batch pehle Batches album me
+                    // sync, phir register — Ek/Alag/Poochho
+                    // setting isi par lagti hai.
+                    try {
+                        java.util.Set<Integer> one =
+                            new java.util.HashSet<>();
+                        one.add(fNum);
+                        BulkDropFolders.syncBatches(fCtx, one, false);
+                    } catch (Exception ignored) {}
+                    BulkMediaRegister.registerProject(fCtx, fNum);
+                }).start();
             }
             final int fExit = exit;
             a.runOnUiThread(() -> {
