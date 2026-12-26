@@ -87,7 +87,7 @@ public class BulkV168Test {
         assertTrue(dash.contains("BulkProjects.liveVideoNumbers(allProjects)"));
         assertTrue(dash.contains(
             "filterRunPickerToggleable(allProjects, counts, liveVideo)"));
-        assertTrue(gradle.contains("versionCode 172"));
+        assertTrue(gradle.contains("versionCode 173"));
     }
 
     @Test
@@ -412,12 +412,12 @@ public class BulkV168Test {
 
     @Test
     public void bundledRangeNowOneToTwentyEight() {
-        assertEquals(31, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        assertEquals(32, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 31; n++) {
             assertTrue("bundled p" + n, BulkPreviewSource.isBundledProject(n));
             assertTrue("range p" + n, BulkPreviewSource.hasBundledRange(n));
         }
-        assertFalse(BulkPreviewSource.isBundledProject(32));
+        assertFalse(BulkPreviewSource.isBundledProject(33));
         assertFalse(BulkPreviewSource.hasBundledRange(0));
     }
 

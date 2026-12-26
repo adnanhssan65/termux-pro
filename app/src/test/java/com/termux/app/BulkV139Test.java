@@ -28,7 +28,7 @@ public class BulkV139Test {
 
     @Test
     public void bundledPreviewRangeCovers15To18() {
-        assertEquals(31, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 sab bundled (v147 me 21 tha)
+        assertEquals(32, BulkPreviewSource.LAST_BUNDLED_PROJECT); // v159: 1..24 sab bundled (v147 me 21 tha)
         for (int n = 15; n <= 18; n++) {
             assertTrue("p" + n, BulkPreviewSource.hasBundledRange(n));
             assertEquals("bulk/previews/p" + n + ".jpg",

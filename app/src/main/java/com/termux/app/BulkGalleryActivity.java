@@ -235,6 +235,13 @@ public class BulkGalleryActivity extends Activity {
     // (tap/drag/Select-All sab par); Clear hi wahid unselect rasta
     // hai. Screen ki had tak — persist nahi hota, default OFF.
     private boolean mLocked = false;
+    // v173: hold-preview — ungli 2 second ruki rahe to full screen
+    // preview; hile to purana drag/range-select hi chalta hai.
+    private final Handler mHoldHandler = new Handler(Looper.getMainLooper());
+    private Runnable mHoldRunnable;
+    private boolean mHoldPendingRange = false;
+    private boolean mHoldPreviewShown = false;
+    static final long HOLD_PREVIEW_MS = 2000L;
 
     private final LruCache<Long, Bitmap> mThumbCache = new LruCache<>(240);
     // v166: video ids image ids se takra sakti hain — alag cache
@@ -314,6 +321,11 @@ public class BulkGalleryActivity extends Activity {
 
     /** Har drag/paint state ko saaf karo — stuck "painting" mumkin hi nahi rehta. */
     private void resetDrag() {
+        if (mHoldRunnable != null) {
+            mHoldHandler.removeCallbacks(mHoldRunnable);
+            mHoldRunnable = null;
+        }
+        mHoldPendingRange = false;
         mDragging = false;
         mDragPaint = false;
         mDragAnchor = -1;
@@ -944,14 +956,15 @@ public class BulkGalleryActivity extends Activity {
             toggle(position);
         });
         mGrid.setOnItemLongClickListener((parent, view, position, id) -> {
-            // Long-press wala range drag — hamesha SELECT karta hai
-            // (v129 wala proven rawaiya, barqarar)
-            mDragging = true;
+            // Long-press: range drag tayyar, lekin selection abhi
+            // nahi badalti — ungli hile to purana range-select,
+            // 2 second ruki rahe to full screen preview (v173).
+            // Chhor dein to purana anchor-select lag jata hai.
+            mHoldPendingRange = true;
             mDragPaint = false;
             mDragAnchor = position;
             mDragCurrent = position;
             mDragBase = selectedPositions();
-            applyDrag();
             return true;
         });
         mGrid.setOnTouchListener((v, e) -> {
@@ -965,9 +978,42 @@ public class BulkGalleryActivity extends Activity {
                 mDownPos = mGrid.pointToPosition((int) e.getX(), (int) e.getY());
                 mDownX = e.getX();
                 mDownY = e.getY();
+                mHoldPreviewShown = false;
+                if (mDownPos >= 0) {
+                    final int holdPos = mDownPos;
+                    mHoldRunnable = () -> {
+                        mHoldRunnable = null;
+                        if (mGestureScroll || mDragging) return;
+                        mHoldPreviewShown = true;
+                        mHoldPendingRange = false;
+                        showPreview(holdPos);
+                    };
+                    mHoldHandler.postDelayed(mHoldRunnable, HOLD_PREVIEW_MS);
+                }
                 return false;
             }
             if (action == MotionEvent.ACTION_MOVE) {
+                if (mHoldPreviewShown) return true;
+                if (mHoldPendingRange && !mDragging) {
+                    float pdx = Math.abs(e.getX() - mDownX);
+                    float pdy = Math.abs(e.getY() - mDownY);
+                    int pslop = BulkTheme.dp(this, 10);
+                    if (pdx * pdx + pdy * pdy >= pslop * pslop) {
+                        // Ungli hil gayi — preview cancel, purana
+                        // range-select shuru (hamesha SELECT).
+                        if (mHoldRunnable != null) {
+                            mHoldHandler.removeCallbacks(mHoldRunnable);
+                            mHoldRunnable = null;
+                        }
+                        mHoldPendingRange = false;
+                        mDragging = true;
+                        int pos = mGrid.pointToPosition((int) e.getX(), (int) e.getY());
+                        if (pos >= 0) mDragCurrent = pos;
+                        applyDrag();
+                        return true;
+                    }
+                    return true;
+                }
                 if (!mDragging) {
                     // PAINT SELECT (v129 rawaiya, v132 me pakka):
                     // baghair long-press ke, ungli ghaseette hi
@@ -981,6 +1027,10 @@ public class BulkGalleryActivity extends Activity {
                     float dy = Math.abs(e.getY() - mDownY);
                     int slop = BulkTheme.dp(this, 10);
                     if (dx * dx + dy * dy < slop * slop) return false;
+                    if (mHoldRunnable != null) {
+                        mHoldHandler.removeCallbacks(mHoldRunnable);
+                        mHoldRunnable = null;
+                    }
                     if (dx < dy * 0.9f) {
                         // v132 FIX: vertical-dominant gesture ab
                         // SCROLL qarar paya — is poori gesture me
@@ -1021,9 +1071,25 @@ public class BulkGalleryActivity extends Activity {
             if (action == MotionEvent.ACTION_UP
                 || action == MotionEvent.ACTION_CANCEL) {
                 boolean wasDragging = mDragging;
+                boolean previewShown = mHoldPreviewShown;
+                boolean pendingRange = mHoldPendingRange
+                    && action == MotionEvent.ACTION_UP;
+                int anchor = mDragAnchor;
                 resetDrag();
-                // Drag ke baad click fire na ho; aam tap par false
-                // taake click listener apna kaam kare
+                mHoldPreviewShown = false;
+                if (previewShown) return true;
+                if (pendingRange && anchor >= 0) {
+                    // Hold preview se pehle chhoda — purana
+                    // long-press anchor-select barqarar.
+                    mDragAnchor = anchor;
+                    mDragCurrent = anchor;
+                    mDragBase = selectedPositions();
+                    mDragPaint = false;
+                    applyDrag();
+                    mDragAnchor = -1;
+                    mDragCurrent = -1;
+                    return true;
+                }
                 return wasDragging;
             }
             if (action == MotionEvent.ACTION_POINTER_DOWN) {
@@ -1407,6 +1473,18 @@ public class BulkGalleryActivity extends Activity {
         mSelectedIds.clear();
         mSelectedIds.addAll(next);
         refreshGridState();
+    }
+
+    /** v173: hold par full screen preview — selection nahi badalti. */
+    private void showPreview(int position) {
+        if (position < 0 || position >= mIds.size()) return;
+        long mediaId = mIds.get(position);
+        BulkMediaPreview.show(this,
+            mVideoMode
+                ? ContentUris.withAppendedId(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId)
+                : uriFor(mediaId),
+            mVideoMode);
     }
 
     private void toggle(int position) {

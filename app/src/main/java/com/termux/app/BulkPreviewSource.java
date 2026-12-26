@@ -16,7 +16,7 @@ import java.util.Locale;
  *   1) Project ke <N>_Mockups folder me koi image ho to SAB SE NAYI
  *      asal mockup file (lastModified sab se zyada; tie par naam ka
  *      bara harf wala — faisla hamesha tay shuda).
- *   2) Warna bundled projects (1–31 sab) ke liye app ke andar
+ *   2) Warna bundled projects (1–32 sab) ke liye app ke andar
  *      wala preview asset: assets/bulk/previews/p<N>.jpg (ye asal
  *      runner outputs se bane hain).
  *   3) Warna PLACEHOLDER — neutral tile project number ke sath.
@@ -43,8 +43,8 @@ public final class BulkPreviewSource {
     /** v149: app ke andar save shuda persistent preview. */
     public static final int KIND_SAVED = 3;
 
-    /** Sab se bara bundled project number (agla update: ab 1..31 SAB bundled hain). */
-    public static final int LAST_BUNDLED_PROJECT = 31;
+    /** Sab se bara bundled project number (agla update: ab 1..32 SAB bundled hain). */
+    public static final int LAST_BUNDLED_PROJECT = 32;
 
     private BulkPreviewSource() {}
 
@@ -76,7 +76,7 @@ public final class BulkPreviewSource {
     }
 
     /**
-     * Ye number bundled project hai? v168: bundled set = 1..31 —
+     * Ye number bundled project hai? v168: bundled set = 1..32 —
      * saare projects (25, 26, 27, 28 bhi pehli dafa) app ke andar
      * hain, is liye saada range hi asal set hai.
      */

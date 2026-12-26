@@ -7,6 +7,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -21,6 +22,8 @@ import android.widget.ScrollView;
  * KHUD uper/neeche chalti hai (top par list = handle uper, bottom
  * par = handle neeche). Ungli se ghaseetna = fast-scroll (scrub);
  * up-chevron tap = bilkul top, down-chevron tap = bilkul bottom.
+ * Chevron ko DABAYE RAKHNA (hold) = usi simt musalsal scroll
+ * (v173) — ungli uthate hi ruk jata hai, jump nahi lagta.
  * Sirf pill ki apni jagah touchable hai — neeche wali grid/list ke
  * taps bilkul wese hi chalte hain. Idle par ~2.5s me halki (fade)
  * ho jati hai; scroll/drag par wapas jaag jati hai.
@@ -46,6 +49,17 @@ public final class BulkScrollHandle extends View {
     private static final int EDGE_MARGIN_DP = 0;
     private static final int TRACK_INSET_DP = 10;
 
+    /** Itni dair dabaye rakho to hold-scroll shuru (tap is se pehle chhoot jata hai). */
+    public static final long HOLD_DELAY_MS = 350L;
+    /** Hold-scroll ke har step ka waqfa (~60fps). */
+    public static final long HOLD_TICK_MS = 16L;
+    /** Hold ki shuruaati raftaar (dp/sec) — bareek position ke liye ahista. */
+    public static final float HOLD_SPEED_START_DP_PER_SEC = 500f;
+    /** Hold ki zyada se zyada raftaar (dp/sec) — lambi gallery ke liye tez. */
+    public static final float HOLD_SPEED_MAX_DP_PER_SEC = 2200f;
+    /** Shuruaati se zyada raftaar tak pohanchne ka waqt. */
+    public static final long HOLD_RAMP_MS = 1600L;
+
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mChevron = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -56,11 +70,20 @@ public final class BulkScrollHandle extends View {
     private boolean mGateOpen = true;
     private boolean mDragging = false;
     private final Runnable mFade = () -> {
-        if (getVisibility() == VISIBLE && !mDragging) setAlpha(0.45f);
+        if (getVisibility() == VISIBLE && !mDragging && !mHoldActive) setAlpha(0.45f);
     };
     private float mDownRawY;
     private float mStartFraction;
     private int mTrackPx = 0;
+
+    // Hold-scroll (v173): chevron dabaye rakho = musalsal scroll.
+    private boolean mTouchDown = false;
+    private boolean mHoldActive = false;
+    /** -1 = uper (up-chevron), +1 = neeche (down-chevron); DOWN par tay hota hai. */
+    private int mHoldDirection = 1;
+    private long mHoldStartUptimeMs = 0L;
+    private final Runnable mHoldStart = this::beginHoldScroll;
+    private final Runnable mHoldScrollTick = this::holdScrollTick;
 
     // Binding targets (do me se ek hi set hota hai)
     private AbsListView mList;
@@ -117,6 +140,41 @@ public final class BulkScrollHandle extends View {
         if (totalCount <= 0) return 0;
         int pos = Math.round(fraction * (totalCount - 1));
         return Math.max(0, Math.min(totalCount - 1, pos));
+    }
+
+    /** Dabai hui jagah se simt: uper wala aadha hissa = -1 (uper), neeche wala = +1. */
+    public static int holdDirectionForY(float y, float height) {
+        return y < height / 2f ? -1 : 1;
+    }
+
+    /** Itni dair dabaye rakha ke ye tap nahi, hold hai. */
+    public static boolean isHoldElapsed(long downDurationMs) {
+        return downDurationMs >= HOLD_DELAY_MS;
+    }
+
+    /**
+     * Hold ki raftaar (dp/sec): shuru me ahista, phir smooth ramp se
+     * zyada se zyada tak — HOLD_RAMP_MS ke baad wahin rukti hai.
+     */
+    public static float holdSpeedDpPerSec(long holdElapsedMs) {
+        if (holdElapsedMs <= 0) return HOLD_SPEED_START_DP_PER_SEC;
+        float t = Math.min(1f, (float) holdElapsedMs / (float) HOLD_RAMP_MS);
+        float smooth = t * t * (3f - 2f * t);
+        return HOLD_SPEED_START_DP_PER_SEC
+            + (HOLD_SPEED_MAX_DP_PER_SEC - HOLD_SPEED_START_DP_PER_SEC) * smooth;
+    }
+
+    /** Ek tick me kitne px scroll ho (simt ke sign ke sath); kam az kam 1px. */
+    public static int holdStepPx(int direction, long holdElapsedMs, long tickMs, float density) {
+        if (direction == 0 || tickMs <= 0 || density <= 0) return 0;
+        float px = holdSpeedDpPerSec(holdElapsedMs) * density * tickMs / 1000f;
+        int step = Math.max(1, Math.round(px));
+        return direction < 0 ? -step : step;
+    }
+
+    /** Ungli uthne par jump sirf tab, jab na drag hua ho na hold chala ho. */
+    public static boolean shouldJumpOnRelease(boolean dragging, boolean holdActive) {
+        return !dragging && !holdActive;
     }
 
     // ------------------------------------------------------------ factories
@@ -215,7 +273,19 @@ public final class BulkScrollHandle extends View {
 
     private void updateVisibility() {
         boolean show = BulkScrollSettings.isShown(getContext()) && mGateOpen && mScrollable;
+        // Chhup jaye (gate band / content khatam) to hold wahin ruk jaye —
+        // ghayab handle ke peeche scroll chalta na rahe.
+        if (!show) stopHoldScroll();
         setVisibility(show ? VISIBLE : GONE);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopHoldScroll();
+        mHandler.removeCallbacks(mFade);
+        mTouchDown = false;
+        mDragging = false;
+        super.onDetachedFromWindow();
     }
 
     private void wake() {
@@ -246,6 +316,52 @@ public final class BulkScrollHandle extends View {
         } else if (mScrollView != null) {
             mScrollView.scrollTo(0, Math.round(fraction * maxScroll()));
         }
+    }
+
+    // ------------------------------------------------------------ hold-scroll (v173)
+
+    /**
+     * Chevron HOLD: HOLD_DELAY_MS tak ungli wahin rahe (drag na ho) to
+     * yahan se musalsal scroll shuru. Pehle ye tha hi nahi — hold par
+     * kuch nahi hota tha aur ungli uthne par tap wala jump lag jata
+     * tha, is liye hold kabhi kaam nahi karta tha.
+     */
+    private void beginHoldScroll() {
+        if (!mTouchDown || mDragging || mHoldActive) return;
+        mHoldActive = true;
+        mHoldStartUptimeMs = SystemClock.uptimeMillis();
+        wake();
+        holdScrollTick(); // pehla step foran — dabane ka asar nazar aye
+    }
+
+    private void holdScrollTick() {
+        if (!mHoldActive) return;
+        holdScrollStep();
+        // Step ke doran chhup gaya ho to updateVisibility ne hold band
+        // kar diya hoga — tab agla tick mat lagao.
+        if (mHoldActive) mHandler.postDelayed(mHoldScrollTick, HOLD_TICK_MS);
+    }
+
+    private void holdScrollStep() {
+        long elapsed = SystemClock.uptimeMillis() - mHoldStartUptimeMs;
+        float density = getResources().getDisplayMetrics().density;
+        int step = holdStepPx(mHoldDirection, elapsed, HOLD_TICK_MS, density);
+        if (step == 0) return;
+        // Foran wala pixel scroll (smoothScrollBy har tick par animation
+        // dobara shuru kar deta) — kinare par khud clamp ho jata hai,
+        // ungli uthte hi wahin rukta hai, koi momentum nahi.
+        if (mList != null) {
+            mList.scrollListBy(step);
+        } else if (mScrollView != null) {
+            mScrollView.scrollBy(0, step);
+        }
+    }
+
+    /** Hold band: pending shuruaat bhi, chalta hua repeat bhi. */
+    private void stopHoldScroll() {
+        mHandler.removeCallbacks(mHoldStart);
+        mHandler.removeCallbacks(mHoldScrollTick);
+        mHoldActive = false;
     }
 
     // ------------------------------------------------------------ drawing (v134 pill wali hi shakal)
@@ -283,23 +399,47 @@ public final class BulkScrollHandle extends View {
         canvas.drawPath(down, mChevron);
     }
 
-    // ------------------------------------------------------------ touch: drag = scrub, tap = jump
+    // ------------------------------------------------------------ touch: drag = scrub, tap = jump, hold = musalsal scroll
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            stopHoldScroll();
+            mTouchDown = true;
             mDragging = false;
             mDownRawY = e.getRawY();
             mStartFraction = mFraction;
+            // Simt DOWN par tay: hold ke doran handle khud chal kar
+            // ungli se door ho jata hai, is liye UP wali jagah par
+            // bharosa nahi — dabai hui chevron hi simt hai.
+            mHoldDirection = holdDirectionForY(e.getY(), getHeight());
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
             wake();
+            // Hold ka timer: waqt se pehle ungli uthi (tap) ya drag
+            // shuru hua to ye cancel ho jata hai, scroll nahi chalta.
+            mHandler.postDelayed(mHoldStart, HOLD_DELAY_MS);
             return true;
         }
         if (action == MotionEvent.ACTION_MOVE) {
             float dy = e.getRawY() - mDownRawY;
             int slop = BulkTheme.dp(getContext(), 6);
-            if (!mDragging && Math.abs(dy) > slop) mDragging = true;
+            if (!mDragging && Math.abs(dy) > slop) {
+                mDragging = true;
+                if (mHoldActive) {
+                    // Hold ke beech ghaseetna = scrub par tabdeeli.
+                    // Bunyad yahin se dobara rakho, warna scrub purani
+                    // jagah par wapas kheench le jata (handle hold me
+                    // aage nikal chuka hota hai).
+                    stopHoldScroll();
+                    mDownRawY = e.getRawY();
+                    mStartFraction = mFraction;
+                    dy = 0f;
+                } else {
+                    // Drag jeet gaya — pending hold shuru nahi hoga.
+                    mHandler.removeCallbacks(mHoldStart);
+                }
+            }
             if (mDragging) {
                 float f = scrubFraction(mStartFraction, dy, mTrackPx);
                 mFraction = f;
@@ -310,15 +450,22 @@ public final class BulkScrollHandle extends View {
             return true;
         }
         if (action == MotionEvent.ACTION_UP) {
-            if (!mDragging) {
-                jump(e.getY() < getHeight() / 2f);
-            }
+            boolean jumpOnRelease = shouldJumpOnRelease(mDragging, mHoldActive);
+            stopHoldScroll();
+            mTouchDown = false;
             mDragging = false;
+            // Quick tap = pehle jaisa jump (dabai hui chevron ki simt);
+            // hold ke baad sirf rukna hai, jump nahi.
+            if (jumpOnRelease) jump(mHoldDirection < 0);
+            wake();
             performClick();
             return true;
         }
         if (action == MotionEvent.ACTION_CANCEL) {
+            stopHoldScroll();
+            mTouchDown = false;
             mDragging = false;
+            wake();
             return true;
         }
         return super.onTouchEvent(e);

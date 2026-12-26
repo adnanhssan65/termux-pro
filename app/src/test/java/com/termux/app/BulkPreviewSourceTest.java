@@ -108,7 +108,7 @@ public class BulkPreviewSourceTest {
         assertTrue(BulkPreviewSource.hasBundledRange(18));
         assertTrue(BulkPreviewSource.hasBundledRange(19)); // v159: 19 bhi bundled
         assertTrue(BulkPreviewSource.hasBundledRange(24)); // v159: 1..24 sab bundled
-        assertTrue(BulkPreviewSource.hasBundledRange(31)); // v171: 1..31 sab bundled
+        assertTrue(BulkPreviewSource.hasBundledRange(32)); // v171: 1..31 sab bundled
         assertFalse(BulkPreviewSource.hasBundledRange(32));
         assertFalse(BulkPreviewSource.hasBundledRange(0));
     }

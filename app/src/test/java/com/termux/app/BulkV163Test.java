@@ -437,7 +437,7 @@ public class BulkV163Test {
      */
     @Test
     public void everyBundledProjectHasDecodablePreviewAsset() throws Exception {
-        assertEquals(31, BulkPreviewSource.LAST_BUNDLED_PROJECT);
+        assertEquals(32, BulkPreviewSource.LAST_BUNDLED_PROJECT);
         for (int n = 1; n <= 24; n++) {
             assertTrue("bundled range me nahi: " + n,
                 BulkPreviewSource.hasBundledRange(n));
