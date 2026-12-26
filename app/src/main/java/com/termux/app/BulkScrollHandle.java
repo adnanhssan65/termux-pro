@@ -69,6 +69,7 @@ public final class BulkScrollHandle extends View {
     private boolean mScrollable = false;
     private boolean mGateOpen = true;
     private boolean mDragging = false;
+    private boolean mHoldActive = false;
     private final Runnable mFade = () -> {
         if (getVisibility() == VISIBLE && !mDragging && !mHoldActive) setAlpha(0.45f);
     };
@@ -78,7 +79,6 @@ public final class BulkScrollHandle extends View {
 
     // Hold-scroll (v173): chevron dabaye rakho = musalsal scroll.
     private boolean mTouchDown = false;
-    private boolean mHoldActive = false;
     /** -1 = uper (up-chevron), +1 = neeche (down-chevron); DOWN par tay hota hai. */
     private int mHoldDirection = 1;
     private long mHoldStartUptimeMs = 0L;
