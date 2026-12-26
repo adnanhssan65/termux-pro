@@ -71,9 +71,9 @@ public class BulkPreviewSourceTest {
         assertEquals(BulkPreviewSource.KIND_BUNDLED,
             BulkPreviewSource.choose(new ArrayList<>(), 19, true).kind);
         assertEquals(BulkPreviewSource.KIND_BUNDLED,
-            BulkPreviewSource.choose(new ArrayList<>(), 31, true).kind);
-        assertEquals(BulkPreviewSource.KIND_PLACEHOLDER,
             BulkPreviewSource.choose(new ArrayList<>(), 32, true).kind);
+        assertEquals(BulkPreviewSource.KIND_PLACEHOLDER,
+            BulkPreviewSource.choose(new ArrayList<>(), 33, true).kind);
     }
 
     @Test
@@ -108,8 +108,8 @@ public class BulkPreviewSourceTest {
         assertTrue(BulkPreviewSource.hasBundledRange(18));
         assertTrue(BulkPreviewSource.hasBundledRange(19)); // v159: 19 bhi bundled
         assertTrue(BulkPreviewSource.hasBundledRange(24)); // v159: 1..24 sab bundled
-        assertTrue(BulkPreviewSource.hasBundledRange(32)); // v171: 1..31 sab bundled
-        assertFalse(BulkPreviewSource.hasBundledRange(32));
+        assertTrue(BulkPreviewSource.hasBundledRange(32)); // v173: 1..32 sab bundled
+        assertFalse(BulkPreviewSource.hasBundledRange(33));
         assertFalse(BulkPreviewSource.hasBundledRange(0));
     }
 
