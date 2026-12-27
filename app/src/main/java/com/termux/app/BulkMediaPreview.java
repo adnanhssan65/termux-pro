@@ -171,6 +171,30 @@ public final class BulkMediaPreview {
 
     private static void buildVideo(final Activity a, final Dialog dialog,
                                    FrameLayout root, FrameLayout mediaBox, Uri uri) {
+        // v174: poster frame foran — VideoView prepare honay tak
+        // kaali screen ki jagah video ki pehli jhalak dikhti hai,
+        // is liye hold preview sust mehsoos nahi hota.
+        final ImageView poster = new ImageView(a);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mediaBox.addView(poster, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        new Thread(() -> {
+            Bitmap frame = null;
+            try {
+                android.media.MediaMetadataRetriever mmr =
+                    new android.media.MediaMetadataRetriever();
+                mmr.setDataSource(a, uri);
+                frame = mmr.getFrameAtTime(0);
+                mmr.release();
+            } catch (Exception ignored) {}
+            final Bitmap result = frame;
+            if (result != null) {
+                a.runOnUiThread(() -> {
+                    if (dialog.isShowing()) poster.setImageBitmap(result);
+                });
+            }
+        }).start();
+
         final VideoView videoView = new VideoView(a);
         videoView.setContentDescription("Video preview");
         FrameLayout.LayoutParams videoLp = new FrameLayout.LayoutParams(
@@ -294,6 +318,7 @@ public final class BulkMediaPreview {
                 seek.setEnabled(true);
                 time.setText("0:00 / " + formatTime(duration));
             }
+            poster.setVisibility(View.GONE);
             videoView.start(); // autoplay
             setPlayIcon(a, playBtn, false);
             playBtn.setContentDescription("Pause");

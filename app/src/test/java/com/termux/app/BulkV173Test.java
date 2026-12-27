@@ -26,7 +26,7 @@ public class BulkV173Test {
     public void galleryWiresHoldPreviewAndSelectionSurvives() throws Exception {
         String src = read(BASE + "BulkGalleryActivity.java");
         assertTrue(src.contains("BulkMediaPreview.show"));
-        assertTrue(src.contains("HOLD_PREVIEW_MS = 2000L"));
+        assertTrue(src.contains("HOLD_PREVIEW_MS = 600L"));
         assertTrue(src.contains("mHoldPendingRange"));
         // Eye/play click wala tareeqa khatam
         assertFalse(src.contains("isPreviewTap"));

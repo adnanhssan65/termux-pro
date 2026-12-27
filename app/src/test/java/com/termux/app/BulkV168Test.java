@@ -87,7 +87,7 @@ public class BulkV168Test {
         assertTrue(dash.contains("BulkProjects.liveVideoNumbers(allProjects)"));
         assertTrue(dash.contains(
             "filterRunPickerToggleable(allProjects, counts, liveVideo)"));
-        assertTrue(gradle.contains("versionCode 173"));
+        assertTrue(gradle.contains("versionCode 174"));
     }
 
     @Test
