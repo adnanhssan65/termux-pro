@@ -278,6 +278,23 @@ public class BulkStageActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        // v175: screen ruk jaye to pending design-drag hold cancel —
+        // wapas ane par purana callback row na uthaye
+        if (mDragArmRunnable != null) {
+            mDragHandler.removeCallbacks(mDragArmRunnable);
+            mDragArmRunnable = null;
+        }
+        mDragActive = false;
+        if (mDragPanel != null) {
+            mDragPanel.setAlpha(1f);
+            mDragPanel.setElevation(0);
+            mDragPanel.setTranslationY(0f);
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         // v132: picker khula ho to back sirf picker band karta hai
         if (mInPicker) {

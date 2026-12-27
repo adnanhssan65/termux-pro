@@ -147,7 +147,7 @@ public final class BulkMediaPreview {
                         if (in != null) bmp = BitmapFactory.decodeStream(in, null, opts);
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
             final Bitmap result = bmp;
             a.runOnUiThread(() -> {
                 if (!dialog.isShowing() || a.isFinishing() || a.isDestroyed()) return;
@@ -155,7 +155,7 @@ public final class BulkMediaPreview {
                     iv.setImageBitmap(result);
                 } else {
                     // Decode fail (maslan animated format) — system loader try karo.
-                    try { iv.setImageURI(uri); } catch (Exception ignored) {}
+                    try { iv.setImageURI(uri); } catch (Throwable ignored) {}
                 }
             });
         }).start();
@@ -186,7 +186,7 @@ public final class BulkMediaPreview {
                 mmr.setDataSource(a, uri);
                 frame = mmr.getFrameAtTime(0);
                 mmr.release();
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
             final Bitmap result = frame;
             if (result != null) {
                 a.runOnUiThread(() -> {
@@ -268,7 +268,7 @@ public final class BulkMediaPreview {
                         time.setText(formatTime(pos) + " / "
                             + formatTime(videoView.getDuration()));
                     }
-                } catch (Exception ignored) {}
+                } catch (Throwable ignored) {}
                 handler.postDelayed(this, 250);
             }
         };
@@ -289,7 +289,7 @@ public final class BulkMediaPreview {
                     setPlayIcon(a, playBtn, false);
                     playBtn.setContentDescription("Pause");
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
         };
         playBtn.setOnClickListener(v -> toggle.run());
         videoView.setOnClickListener(v -> toggle.run());
@@ -307,7 +307,7 @@ public final class BulkMediaPreview {
             @Override public void onStopTrackingTouch(SeekBar sb) {
                 scrubbing[0] = false;
                 completed[0] = false;
-                try { videoView.seekTo(sb.getProgress()); } catch (Exception ignored) {}
+                try { videoView.seekTo(sb.getProgress()); } catch (Throwable ignored) {}
             }
         });
 
@@ -345,7 +345,7 @@ public final class BulkMediaPreview {
         // Close (X) par: ticker band, playback stop + player release.
         dialog.setOnDismissListener(d -> {
             handler.removeCallbacks(ticker);
-            try { videoView.stopPlayback(); } catch (Exception ignored) {}
+            try { videoView.stopPlayback(); } catch (Throwable ignored) {}
         });
 
         try {

@@ -38,9 +38,6 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -249,13 +246,9 @@ public class BulkGalleryActivity extends Activity {
     private final LruCache<Long, Bitmap> mThumbCache = new LruCache<>(240);
     // v166: video ids image ids se takra sakti hain — alag cache
     private final LruCache<Long, Bitmap> mVideoThumbCache = new LruCache<>(240);
-    // v174 THUMB FIX: har cell par naya Thread banta tha — 3725
-    // items par scroll karte hi sainkadon decode ek sath chal
-    // parte thay, fail ho kar khaali green box reh jata tha aur
-    // dobara try bhi nahi hota tha. Ab sirf 4 worker, ek id ek
-    // dafa, fail par ek retry.
-    private final ExecutorService mThumbPool = Executors.newFixedThreadPool(4);
-    private final Set<String> mThumbInFlight = ConcurrentHashMap.newKeySet();
+    // v175 CRASH FIX: v174 thumbnail pool/loadThumbnail wapas hata diya —
+    // Add par gallery khulte hi app band ho raha tha. Thumbnail purana
+    // proven sampled-decode rasta hi chalega.
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -1923,27 +1916,22 @@ public class BulkGalleryActivity extends Activity {
         }
         target.setImageBitmap(null);
         target.setTag(id);
-        final String flightKey = (video ? "v" : "i") + id;
-        if (!mThumbInFlight.add(flightKey)) return;
-        mThumbPool.execute(() -> {
+        new Thread(() -> {
+            Bitmap bmp = null;
             try {
-                Bitmap bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
-                if (bmp == null) { // ek retry — scanner busy ho to pehli dafa fail hota hai
-                    try { Thread.sleep(350); } catch (InterruptedException ignored) {}
-                    bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
-                }
-                if (bmp != null) {
-                    cache.put(id, bmp);
-                    final Bitmap done = bmp;
-                    runOnUiThread(() -> {
-                        Object tag = target.getTag();
-                        if (tag instanceof Long && (Long) tag == id) target.setImageBitmap(done);
-                    });
-                }
-            } finally {
-                mThumbInFlight.remove(flightKey);
+                bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
+            } catch (Throwable ignored) {
+                // Thumbnail na bane to khaali box — app kabhi band nahi hoga
             }
-        });
+            if (bmp != null) {
+                cache.put(id, bmp);
+                final Bitmap done = bmp;
+                runOnUiThread(() -> {
+                    Object tag = target.getTag();
+                    if (tag instanceof Long && (Long) tag == id) target.setImageBitmap(done);
+                });
+            }
+        }).start();
     }
 
     /**
@@ -1985,14 +1973,7 @@ public class BulkGalleryActivity extends Activity {
     }
 
     private Bitmap decodeThumb(Uri uri, int reqSize) {
-        // v174: MediaStore ka cached thumbnail pehle (tez, halka);
-        // na mile to purana sampled decode.
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                Bitmap t = getContentResolver().loadThumbnail(uri, new Size(reqSize, reqSize), null);
-                if (t != null) return t;
-            }
-        } catch (Exception ignored) {}
+        // v175: sirf purana sampled decode (v174 loadThumbnail hata diya)
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -2007,7 +1988,7 @@ public class BulkGalleryActivity extends Activity {
             Bitmap bmp = BitmapFactory.decodeStream(in, null, opts);
             in.close();
             return bmp;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         }
     }

@@ -1525,6 +1525,10 @@ public class BulkDashboardActivity extends Activity {
             runnable.addAll(BulkProjects.filterRunPickerVisible(
                 BulkProjects.filterRunnable(allProjects, counts),
                 hidden, liveVideo));
+            // v175: sab inputs 0 hon to Run list khaali "No matching
+            // designs" na dikhaye — saare designs 0 count ke sath
+            // nazar ayen, taake pata chale pehle Add karna hai
+            if (runnable.isEmpty()) runnable.addAll(allProjects);
         };
         rebuildRunnable.run();
 

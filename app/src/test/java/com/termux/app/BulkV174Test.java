@@ -35,11 +35,12 @@ public class BulkV174Test {
     }
 
     @Test
-    public void thumbnailsUseBoundedPoolWithRetry() throws Exception {
+    public void thumbnailsRolledBackAfterCrash() throws Exception {
         String src = read(BASE + "BulkGalleryActivity.java");
-        assertTrue(src.contains("Executors.newFixedThreadPool(4)"));
-        assertTrue(src.contains("mThumbInFlight"));
-        assertTrue(src.contains("loadThumbnail(uri, new Size(reqSize, reqSize), null)"));
+        assertTrue(!src.contains("Executors.newFixedThreadPool"));
+        assertTrue(!src.contains("mThumbInFlight"));
+        assertTrue(!src.contains("loadThumbnail(uri, new Size(reqSize, reqSize), null)"));
+        assertTrue(src.contains("catch (Throwable ignored)"));
     }
 
     @Test
