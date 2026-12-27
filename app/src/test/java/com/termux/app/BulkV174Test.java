@@ -43,6 +43,14 @@ public class BulkV174Test {
     }
 
     @Test
+    public void designDragNeedsOneSecondHold() throws Exception {
+        String src = read(BASE + "BulkStageActivity.java");
+        assertTrue(src.contains("DRAG_HOLD_MS = 1000L"));
+        assertTrue(src.contains("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)"));
+        assertTrue(src.contains("boolean commit = mDragActive"));
+    }
+
+    @Test
     public void deleteStaysAsBefore() throws Exception {
         String reg = read(BASE + "BulkMediaRegister.java");
         assertTrue(!reg.contains("ghost purge"));

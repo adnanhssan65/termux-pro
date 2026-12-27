@@ -207,6 +207,14 @@ public class BulkStageActivity extends Activity {
     private int mDragFromIndex = -1;
     private int mDragTargetIndex = -1;
     private float mDragStep = 0f;
+    // v174: design drag sirf 1 second hold ke baad shuru hota hai —
+    // pehle ungli hil jaye to drag cancel, galti se tartib nahi badalti.
+    static final long DRAG_HOLD_MS = 1000L;
+    private boolean mDragActive = false;
+    private float mDragLastRawY;
+    private final android.os.Handler mDragHandler =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable mDragArmRunnable;
     private android.widget.EditText mPickerSearch;
     private LinearLayout mPickerSearchRow;
 
@@ -1225,7 +1233,9 @@ public class BulkStageActivity extends Activity {
             case android.view.MotionEvent.ACTION_DOWN: {
                 mDragPanel = panel;
                 mDragNumber = number;
+                mDragActive = false;
                 mDragStartRawY = e.getRawY();
+                mDragLastRawY = e.getRawY();
                 mDragLayoutTop = panel.getTop();
                 // v169: sirf apne section ke andar drag — section
                 // ki tartib or step yahin pakka kar lo
@@ -1242,16 +1252,46 @@ public class BulkStageActivity extends Activity {
                         mDragStep = Math.abs(other.getTop() - panel.getTop());
                     }
                 }
-                panel.bringToFront();
-                panel.setAlpha(0.97f);
-                panel.setElevation(BulkTheme.dp(this, 6));
-                if (mPickerScroll != null) {
-                    mPickerScroll.requestDisallowInterceptTouchEvent(true);
+                // 1 second hold: tab tak row nahi hilti. Hold pura
+                // honay par halki vibration + row uth jati hai, phir
+                // ungli ke sath upar/neeche jati hai.
+                if (mDragArmRunnable != null) {
+                    mDragHandler.removeCallbacks(mDragArmRunnable);
                 }
+                mDragArmRunnable = () -> {
+                    if (mDragPanel != panel) return;
+                    mDragActive = true;
+                    mDragStartRawY = mDragLastRawY;
+                    panel.bringToFront();
+                    panel.setAlpha(0.97f);
+                    panel.setElevation(BulkTheme.dp(this, 6));
+                    panel.performHapticFeedback(
+                        android.view.HapticFeedbackConstants.LONG_PRESS);
+                    if (mPickerScroll != null) {
+                        mPickerScroll.requestDisallowInterceptTouchEvent(true);
+                    }
+                };
+                mDragHandler.postDelayed(mDragArmRunnable, DRAG_HOLD_MS);
                 return true;
             }
             case android.view.MotionEvent.ACTION_MOVE: {
                 if (mDragPanel != panel || mDragStep <= 0) return false;
+                mDragLastRawY = e.getRawY();
+                if (!mDragActive) {
+                    // Hold pura honay se pehle ungli zyada hil jaye
+                    // to drag cancel — scroll/tap galti se drag na bane.
+                    if (Math.abs(e.getRawY() - mDragStartRawY)
+                            > BulkTheme.dp(this, 12)) {
+                        if (mDragArmRunnable != null) {
+                            mDragHandler.removeCallbacks(mDragArmRunnable);
+                            mDragArmRunnable = null;
+                        }
+                        mDragPanel = null;
+                        mDragFromIndex = -1;
+                        mDragTargetIndex = -1;
+                    }
+                    return true;
+                }
                 // Section ki had ke andar hi rakho — header ya
                 // doosre section par kabhi overlap nahi
                 float minTy = -mDragFromIndex * mDragStep;
@@ -1273,9 +1313,15 @@ public class BulkStageActivity extends Activity {
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL: {
                 if (mDragPanel != panel) return false;
-                boolean commit = e.getActionMasked()
+                if (mDragArmRunnable != null) {
+                    mDragHandler.removeCallbacks(mDragArmRunnable);
+                    mDragArmRunnable = null;
+                }
+                boolean commit = mDragActive
+                    && e.getActionMasked()
                     == android.view.MotionEvent.ACTION_UP
                     && mDragTargetIndex != mDragFromIndex;
+                mDragActive = false;
                 int from = mDragFromIndex;
                 int target = mDragTargetIndex;
                 List<Integer> section = new ArrayList<>(mDragSection);
