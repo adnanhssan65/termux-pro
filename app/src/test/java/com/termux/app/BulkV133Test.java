@@ -109,7 +109,7 @@ public class BulkV133Test {
         List<BulkDeleteMenu.Option> opts = BulkDeleteMenu.optionsFor("adnan_core.py");
         assertEquals(5, opts.size());
         assertEquals(1, opts.get(0).digit);
-        assertEquals("Tayaar Maal (Mockups + Ready Wallpapers)", opts.get(0).label);
+        assertEquals("Tayaar Maal + Batch (Gallery Saaf)", opts.get(0).label);
         assertEquals(2, opts.get(1).digit);
         assertEquals("Sirf Mockups", opts.get(1).label);
         assertEquals(3, opts.get(2).digit);
@@ -127,7 +127,7 @@ public class BulkV133Test {
         List<BulkDeleteMenu.Option> opts = BulkDeleteMenu.optionsFor("system_core.py");
         assertEquals(3, opts.size());
         assertEquals("Input (Images Only)", opts.get(0).label);
-        assertEquals("Tayaar Maal (Images Only)", opts.get(1).label);
+        assertEquals("Tayaar Maal + Batch (Gallery Saaf)", opts.get(1).label);
         assertEquals(3, opts.get(2).digit);
         assertTrue(opts.get(2).warehouse);
     }

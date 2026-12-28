@@ -249,7 +249,22 @@ public final class BulkRunHelper {
     public static void runCommandInPopup(final Activity a, final BulkProjects.ProjectInfo p,
                                          final String pipedCommand) {
         if (a == null || p == null || pipedCommand == null) return;
-        dispatchView(a, p, pipedCommand, null);
+        dispatchView(a, p, pipedCommand, null,
+            BulkDeleteCleanup.KIND_NONE);
+    }
+
+    /**
+     * v177: Delete popup ka rasta — syncNow ke BAAD, runner
+     * command se PEHLE batch/shared copies gallery samet saaf
+     * (BulkDeleteCleanup), phir runner ka purana delete.
+     * Restore par cleanup nahi hota.
+     */
+    public static void runDeleteCommand(final Activity a,
+                                        final BulkProjects.ProjectInfo p,
+                                        final String pipedCommand,
+                                        final int cleanupKind) {
+        if (a == null || p == null || pipedCommand == null) return;
+        dispatchView(a, p, pipedCommand, null, cleanupKind);
     }
 
     // ------------------------------------------------------------ v151: run ka rasta
@@ -276,7 +291,8 @@ public final class BulkRunHelper {
     private static void dispatchRun(final Activity a, final BulkProjects.ProjectInfo p,
                                     final String pipedCommand, final Runnable onLaunched) {
         BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.displayName()));
-        dispatchView(a, p, pipedCommand, onLaunched);
+        dispatchView(a, p, pipedCommand, onLaunched,
+            BulkDeleteCleanup.KIND_NONE);
     }
 
     /**
@@ -355,7 +371,8 @@ public final class BulkRunHelper {
         if (a == null || p == null) return;
         final String cmd = BulkProjects.effectiveCommand(p, "batch");
         if (cmd == null) return;
-        dispatchView(a, p, cmd, null);
+        dispatchView(a, p, cmd, null,
+            BulkDeleteCleanup.KIND_NONE);
     }
 
     /**
@@ -383,9 +400,19 @@ public final class BulkRunHelper {
      * bilkul wahi input jo staging/fetch bharta hai).
      */
     private static void dispatchView(final Activity a, final BulkProjects.ProjectInfo p,
-                                     final String pipedCommand, final Runnable onLaunched) {
+                                     final String pipedCommand, final Runnable onLaunched,
+                                     final int cleanupKind) {
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
+            // v177: Delete ho to sync ke baad batch/shared copies
+            // gallery samet saaf, phir runner ka purana delete.
+            // Sync pehle is liye ke warehouse ki bachi copies
+            // Batches me aa kar yahin saaf hon, baad me gallery
+            // me wapas na ayen.
+            try {
+                BulkDeleteCleanup.cleanupBeforeRunner(
+                    a, p.number, cleanupKind);
+            } catch (Throwable ignored) {}
             // v155 Auto Recreate: is project ka drop set bhi
             // pakka karo (syncNow tamam known ka karti hai —
             // ye usi project par doosri, seedhi pakar hai)

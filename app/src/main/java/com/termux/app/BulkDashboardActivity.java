@@ -1459,11 +1459,11 @@ public class BulkDashboardActivity extends Activity {
         topRow.addView(gear);
         panel.addView(topRow);
 
-        // v171: Wallpaper / Live Wallpaper pill Run me shuru me
-        // NAHI — sirf tab show ho jab kisi design me video add
-        // ho (neeche scan ke baad faisla hota hai). Video na ho
-        // to pill hidden or list seedhi image designs ki;
-        // LIVE choice Settings me waisi hi rehti hai.
+        // v177: Wallpaper / Live Wallpaper pill sirf tab jab
+        // samne dikhai dene walay designs me live/video wala
+        // design ho (refreshList me faisla hota hai). Sirf
+        // image designs samne hon to pill hidden; LIVE choice
+        // Settings me waisi hi rehti hai.
         LinearLayout pillRow = BulkRunHelper.livePillRow(this, () -> {
             dialog.dismiss(); showQuickRun();
         });
@@ -1475,19 +1475,32 @@ public class BulkDashboardActivity extends Activity {
         pillRow.setLayoutParams(prp);
         panel.addView(pillRow);
 
+        // v177: Run list ScrollView ke andar — pehle list seedhi
+        // panel me thi, zyada designs screen se bahar chale jate
+        // thay aur scroll hota hi nahi tha. Unchai refreshList
+        // me rows ke hisaab se mehdood rehti hai (kam rows par
+        // khaali jagah nahi, zyada rows par andar scroll).
+        final android.widget.ScrollView listScroll =
+            new android.widget.ScrollView(this);
+        listScroll.setVerticalScrollBarEnabled(true);
+        listScroll.setScrollbarFadingEnabled(false);
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
+        listScroll.addView(listBox, new android.widget.ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lbp.topMargin = BulkTheme.dp(this, 10);
-        listBox.setLayoutParams(lbp);
-        panel.addView(listBox);
+        listScroll.setLayoutParams(lbp);
+        panel.addView(listScroll);
 
         // Runnable projects + counts (ek dafa hisaab)
         final java.util.List<BulkProjects.ProjectInfo> allProjects = new java.util.ArrayList<>();
         final java.util.List<BulkProjects.ProjectInfo> runnable = new java.util.ArrayList<>();
         final java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
         final java.util.Set<Integer> liveVideo = new java.util.TreeSet<>();
+        // v177: jin designs me asal countable video hai (pill gate)
+        final java.util.Set<Integer> videoDesigns = new java.util.TreeSet<>();
         try {
             allProjects.addAll(BulkProjects.mergeProjects(
                 ProjectsLauncher.readProjectsList(), BulkProjects.scanDiskProjects()));
@@ -1495,8 +1508,13 @@ public class BulkDashboardActivity extends Activity {
             // counts sirf images par — persisted LIVE mode
             // (Settings wali choice) ko hath nahi lagta, sirf
             // is list ke hisaab ke liye mode waqti 0 hota hai.
-            boolean anyVideo = BulkProjects.anyCountableVideoInput(allProjects);
-            if (anyVideo) pillRow.setVisibility(View.VISIBLE);
+            for (BulkProjects.ProjectInfo p : allProjects) {
+                if (p.number > 0
+                        && BulkProjects.hasCountableVideoInput(p.number)) {
+                    videoDesigns.add(p.number);
+                }
+            }
+            boolean anyVideo = !videoDesigns.isEmpty();
             int savedMode = BulkRunSettings.liveMode(this);
             if (!anyVideo) BulkProjects.sLiveMode = 0;
             try {
@@ -1525,10 +1543,10 @@ public class BulkDashboardActivity extends Activity {
             runnable.addAll(BulkProjects.filterRunPickerVisible(
                 BulkProjects.filterRunnable(allProjects, counts),
                 hidden, liveVideo));
-            // v175: sab inputs 0 hon to Run list khaali "No matching
-            // designs" na dikhaye — saare designs 0 count ke sath
-            // nazar ayen, taake pata chale pehle Add karna hai
-            if (runnable.isEmpty()) runnable.addAll(allProjects);
+            // v177: Home Run list pehle jaisi — sirf input/ready
+            // wale designs. Sab 0 hon to list khaali rahegi aur
+            // "No matching designs" ayega; 0 wale sab designs
+            // zabardasti nahi dalne.
         };
         rebuildRunnable.run();
 
@@ -1536,9 +1554,12 @@ public class BulkDashboardActivity extends Activity {
             listBox.removeAllViews();
             String q = search.getText() == null ? "" : search.getText().toString().trim().toLowerCase();
             int shown = 0;
+            final java.util.List<BulkProjects.ProjectInfo> shownProjects =
+                new java.util.ArrayList<>();
             for (final BulkProjects.ProjectInfo p : runnable) {
                 if (!BulkPreviewSource.matchesQuery(p.displayName(), p.number, q)) continue;
                 shown++;
+                shownProjects.add(p);
                 listBox.addView(quickRunRow(p, counts.get(p.number), () -> {
                     dialog.dismiss();
                     BulkRunHelper.startRun(this, p);
@@ -1551,6 +1572,20 @@ public class BulkDashboardActivity extends Activity {
                 none.setTextSize(12);
                 none.setPadding(0, BulkTheme.dp(this, 8), 0, BulkTheme.dp(this, 4));
                 listBox.addView(none);
+            }
+            // v177: Live pill sirf live design samne honay par
+            pillRow.setVisibility(BulkProjects.livePillVisibleForShown(
+                shownProjects, videoDesigns) ? View.VISIBLE : View.GONE);
+            // v177: scroll wali unchai — har row takreeban 54dp,
+            // zyada se zyada screen ka 58% taake popup screen par
+            // fit rahe aur baqi rows scroll se ayen.
+            ViewGroup.LayoutParams sp = listScroll.getLayoutParams();
+            int cap = (int) (getResources().getDisplayMetrics().heightPixels * 0.58);
+            int wanted = shown == 0 ? ViewGroup.LayoutParams.WRAP_CONTENT
+                : Math.min(cap, BulkTheme.dp(this, 54) * shown);
+            if (sp.height != wanted) {
+                sp.height = wanted;
+                listScroll.setLayoutParams(sp);
             }
             BulkFonts.applyToTree(this, listBox);
         };

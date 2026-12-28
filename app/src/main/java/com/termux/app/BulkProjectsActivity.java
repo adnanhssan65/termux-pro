@@ -859,15 +859,35 @@ public class BulkProjectsActivity extends Activity {
         TextView done = BulkTheme.primaryButton(this,
             BulkStrings.t(this, BulkStrings.DONE_BTN), v -> {
                 dialog.dismiss();
-                // v138: dono raston (terminal Warehouse + popup pipe)
-                // par asal command — snapshot ki bare alias kabhi nahi
-                final String delCmd = BulkProjects.effectiveCommand(p, "del");
+                final int kind = BulkDeleteMenu.cleanupKind(
+                    script, selected[0]);
                 if (BulkDeleteMenu.isWarehouse(script, selected[0])) {
-                    runInTerminal(delCmd);
+                    // v177: Warehouse/Batch app khud saaf karti hai
+                    // — Batches copies bhi, gallery samet, backup
+                    // me. Runner terminal wala rasta Batches ko
+                    // chhoota hi nahi tha, is liye gallery bhari
+                    // rehti thi.
+                    new Thread(() -> {
+                        int moved = BulkDeleteCleanup.warehouseDelete(
+                            this, p.number);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, moved > 0
+                                ? "Warehouse/Batch gallery saaf ho gaya ("
+                                    + moved + " files backup me)."
+                                : "Warehouse/Batch khali hai.",
+                                Toast.LENGTH_SHORT).show();
+                            refreshList();
+                        });
+                    }).start();
                 } else {
+                    // v138: asal command — snapshot ki bare alias
+                    // kabhi nahi. v177: batch/shared copies pehle
+                    // saaf, phir runner ka purana delete.
+                    final String delCmd =
+                        BulkProjects.effectiveCommand(p, "del");
                     String piped = BulkRunSettings.buildPipedCommand(delCmd,
                         java.util.Collections.singletonList(String.valueOf(selected[0])));
-                    BulkRunHelper.runCommandInPopup(this, p, piped);
+                    BulkRunHelper.runDeleteCommand(this, p, piped, kind);
                 }
             });
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(

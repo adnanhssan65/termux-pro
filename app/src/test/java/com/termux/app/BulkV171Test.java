@@ -68,7 +68,8 @@ public class BulkV171Test {
             dash.indexOf("private void showRunPickerSheet", run));
         // Pill default hidden, video ho to hi visible
         assertTrue(body.contains("pillRow.setVisibility(View.GONE)"));
-        assertTrue(body.contains("anyCountableVideoInput(allProjects)"));
+        assertTrue(body.contains("livePillVisibleForShown("));
+        assertTrue(body.contains("shownProjects, videoDesigns"));
         assertTrue(body.contains("pillRow.setVisibility(View.VISIBLE)"));
         // Video na ho to counts images par, Settings choice mehfooz
         assertTrue(body.contains("BulkProjects.sLiveMode = 0"));
@@ -91,7 +92,7 @@ public class BulkV171Test {
     @Test
     public void batchSyncsToOneSharedFolder() throws Exception {
         String drop = read(BASE + "BulkDropFolders.java");
-        assertTrue(drop.contains("public static int syncBatches"));
+        assertTrue(drop.contains("public static synchronized int syncBatches"));
         assertTrue(drop.contains("BulkMirror.BATCHES_SUB"));
         assertTrue(drop.contains("batchBaseNumber(existingMax, unitMin)"));
         // syncNow + manual Gallery Scan dono se chalta hai

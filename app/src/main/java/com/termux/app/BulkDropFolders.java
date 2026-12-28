@@ -699,7 +699,11 @@ public final class BulkDropFolders {
      * pass se recover ho jate hain. Caller background thread par ho.
      * @return move hui kul files
      */
-    public static int syncBatches(Context ctx, Set<Integer> knownNumbers,
+    // v177: synchronized — delete cleanup isi lock me batch
+    // copies saaf karta hai, sync beech me copies wapas
+    // Batches/gallery me nahi la sakta.
+    public static synchronized int syncBatches(Context ctx,
+                                  Set<Integer> knownNumbers,
                                   boolean force) {
         if (ctx == null || knownNumbers == null || knownNumbers.isEmpty()) {
             return 0;

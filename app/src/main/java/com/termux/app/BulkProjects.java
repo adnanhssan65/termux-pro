@@ -182,7 +182,10 @@ public final class BulkProjects {
     }
 
     public static boolean isVideoProject(int n) {
-        return n == 21 || n == 28 || hasLiveVideoMarker(projectDir(n));
+        // v177: marker engine ya shared folder, dono jagah se —
+        // live design select ho to hi Live pill samne aye.
+        return n == 21 || n == 28 || hasLiveVideoMarker(projectDir(n))
+            || hasLiveVideoMarker(sharedProjectDir(n));
     }
 
     /**
@@ -222,6 +225,24 @@ public final class BulkProjects {
         if (projects == null) return false;
         for (ProjectInfo p : projects) {
             if (p != null && p.number > 0 && hasCountableVideoInput(p.number)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * v177: Live pill sirf tab jab samne (Run list me dikhai
+     * dene walay) designs me koi live/video wala design ho.
+     * Sirf image designs samne hon, ya live design list/search
+     * se bahar ho, to pill nahi ayega (pure).
+     */
+    public static boolean livePillVisibleForShown(
+            List<ProjectInfo> shown,
+            java.util.Set<Integer> videoDesignNumbers) {
+        if (shown == null || videoDesignNumbers == null) return false;
+        for (ProjectInfo p : shown) {
+            if (p != null && videoDesignNumbers.contains(p.number)) {
                 return true;
             }
         }

@@ -935,4 +935,46 @@ public final class BulkMediaRegister {
     static Set<String> registeredKeysForTest(Context ctx, int n) {
         return loadRegistered(ctx, n);
     }
+
+    /**
+     * v177: is project ke tamam registered entryKeys (EK hi
+     * registry + purani alag Batches key) — delete cleanup
+     * ghayab paths ko purane scan-gone tareeke se saaf karta hai.
+     */
+    public static Set<String> registeredKeys(Context ctx, int n) {
+        Set<String> out = loadRegistered(ctx, n, KEY_PREFIX);
+        out.addAll(loadRegistered(ctx, n, "batches_registered_"));
+        return out;
+    }
+
+    /**
+     * v177: delete hue paths ke registry record prune karo,
+     * taake wohi file dobara register ho kar gallery me wapas
+     * na aye. Register pass wale hi lock ke andar hai.
+     */
+    public static void pruneRegistered(Context ctx, int n,
+                                       java.util.Collection<String> paths) {
+        if (ctx == null || n <= 0 || paths == null || paths.isEmpty()) {
+            return;
+        }
+        synchronized (REGISTER_LOCK) {
+            try {
+                Set<String> gone = new HashSet<>(paths);
+                for (String prefix : new String[]{
+                        KEY_PREFIX, "batches_registered_"}) {
+                    Set<String> keys = loadRegistered(ctx, n, prefix);
+                    if (keys.isEmpty()) continue;
+                    Set<String> kept = new HashSet<>();
+                    for (String key : keys) {
+                        int bar = key.lastIndexOf('|');
+                        String path = bar > 0 ? key.substring(0, bar) : key;
+                        if (!gone.contains(path)) kept.add(key);
+                    }
+                    if (!kept.equals(keys)) {
+                        saveRegistered(ctx, n, kept, prefix);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
 }

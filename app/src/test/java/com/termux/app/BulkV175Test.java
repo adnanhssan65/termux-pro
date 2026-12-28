@@ -8,7 +8,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/** v175: v174 Add crash fix + Run list khaali na rahe. */
+/** v175: v174 Add crash fix. Run list v177 me pehle jaisi. */
 public class BulkV175Test {
     private static String read(String rel) throws Exception {
         File dir = new File(System.getProperty("user.dir"));
@@ -25,9 +25,9 @@ public class BulkV175Test {
         assertTrue(src.contains("v176 CRASH FIX"));
         assertTrue(src.contains("newFixedThreadPool(3)"));
     }
-    @Test public void runListShowsDesignsWhenAllZero() throws Exception {
+    @Test public void runListAllZeroFallbackRemovedInV177() throws Exception {
         String src = read(BASE + "BulkDashboardActivity.java");
-        assertTrue(src.contains("if (runnable.isEmpty()) runnable.addAll(allProjects);"));
+        assertTrue(!src.contains("if (runnable.isEmpty()) runnable.addAll(allProjects);"));
     }
     @Test public void dragHoldCancelledOnPause() throws Exception {
         String src = read(BASE + "BulkStageActivity.java");

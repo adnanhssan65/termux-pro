@@ -18,8 +18,11 @@ import java.util.List;
  *     1 Tayaar Maal (Mockups + Ready) · 2 Sirf Mockups ·
  *     3 Input Wallpapers · 4 Warehouse · 5 Backup Restore
  *
- * Warehouse wala choice script se batch ka sawal poochta hai —
- * is liye wo piped nahi jata; terminal par interactive chalega.
+ * v177: Warehouse wala choice ab app khud karti hai
+ * (BulkDeleteCleanup) — Batches folder wali copies bhi
+ * gallery samet saaf hoti hain, backup me jati hain.
+ * Tayaar Maal ke sath batch copies bhi saaf hoti hain,
+ * warna designs empty aur gallery bhari rehti thi.
  */
 public final class BulkDeleteMenu {
 
@@ -47,13 +50,13 @@ public final class BulkDeleteMenu {
         List<Option> out = new ArrayList<>();
         if (isSystemCore(script)) {
             out.add(new Option(1, "Input (Images Only)", false));
-            out.add(new Option(2, "Tayaar Maal (Images Only)", false));
-            out.add(new Option(3, "Warehouse (Ready_Upload_Batches)", true));
+            out.add(new Option(2, "Tayaar Maal + Batch (Gallery Saaf)", false));
+            out.add(new Option(3, "Warehouse / Batch (Gallery Saaf)", true));
         } else {
-            out.add(new Option(1, "Tayaar Maal (Mockups + Ready Wallpapers)", false));
+            out.add(new Option(1, "Tayaar Maal + Batch (Gallery Saaf)", false));
             out.add(new Option(2, "Sirf Mockups", false));
             out.add(new Option(3, "Input Wallpapers", false));
-            out.add(new Option(4, "Warehouse (Ready_Upload_Batches)", true));
+            out.add(new Option(4, "Warehouse / Batch (Gallery Saaf)", true));
             out.add(new Option(5, "Backup se Wapas Lao (Restore)", false));
         }
         return out;
@@ -67,9 +70,29 @@ public final class BulkDeleteMenu {
         return null;
     }
 
-    /** Ye choice Warehouse hai? (terminal interactive rasta lagega) */
+    /** Ye choice Warehouse hai? (app khud gallery samet saaf karti hai) */
     public static boolean isWarehouse(String script, int digit) {
         Option o = optionFor(script, digit);
         return o != null && o.warehouse;
+    }
+
+    /**
+     * v177: is choice ki cleanup qisam (pure) —
+     * BulkDeleteCleanup ke KIND_* me se ek. Script ke menu
+     * digit ka matlab script ke hisab se hai.
+     */
+    public static int cleanupKind(String script, int digit) {
+        if (isSystemCore(script)) {
+            if (digit == 1) return BulkDeleteCleanup.KIND_INPUT;
+            if (digit == 2) return BulkDeleteCleanup.KIND_TAYAAR;
+            if (digit == 3) return BulkDeleteCleanup.KIND_WAREHOUSE;
+            return BulkDeleteCleanup.KIND_NONE;
+        }
+        if (digit == 1) return BulkDeleteCleanup.KIND_TAYAAR;
+        if (digit == 2) return BulkDeleteCleanup.KIND_MOCKUPS;
+        if (digit == 3) return BulkDeleteCleanup.KIND_INPUT;
+        if (digit == 4) return BulkDeleteCleanup.KIND_WAREHOUSE;
+        if (digit == 5) return BulkDeleteCleanup.KIND_RESTORE;
+        return BulkDeleteCleanup.KIND_NONE;
     }
 }
