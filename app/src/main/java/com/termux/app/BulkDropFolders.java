@@ -717,8 +717,11 @@ public final class BulkDropFolders {
                 if (moved > 0) {
                     totalMoved += moved;
                     final int fn = n;
-                    new Thread(() ->
-                        BulkMediaRegister.registerBatches(ctx, fn)).start();
+                    new Thread(() -> {
+                        try {
+                            BulkMediaRegister.registerBatches(ctx, fn);
+                        } catch (Throwable ignored) {}
+                    }).start();
                 }
             } catch (Exception e) {
                 Logger.logError(LOG_TAG, "Batch sync fail Project " + n
@@ -929,6 +932,11 @@ public final class BulkDropFolders {
      * @return project me move hui kul files
      */
     public static int syncNow(Context ctx) {
+        // v176 CRASH GUARD: ye pass Dashboard/Projects/Add ke
+        // background thread se chalta hai — yahan koi bhi
+        // ghalti poori app band kar deti thi (crash report).
+        // Ab fail ho to sirf ye pass rukega, app nahi.
+        try {
         Set<Integer> known = knownNumbers();
         if (known.isEmpty()) return 0;
         // v155: Auto Recreate — ghayab drop folders khud bante
@@ -949,6 +957,10 @@ public final class BulkDropFolders {
         // Scan option hi owner ne hata di) — registration sirf
         // manual Gallery Scan (galleryScanNow) se hoti hai.
         return fetched;
+        } catch (Throwable t) {
+            Logger.logError(LOG_TAG, "syncNow fail (app mehfooz): " + t);
+            return 0;
+        }
     }
 
     // ------------------------------------------------------------ v154: manual gallery scan

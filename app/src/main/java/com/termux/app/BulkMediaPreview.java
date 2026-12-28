@@ -114,7 +114,12 @@ public final class BulkMediaPreview {
             int sh = a.getResources().getDisplayMetrics().heightPixels;
             w.setLayout(sw, sh); // full screen
         }
-        dialog.show();
+        // v176 CRASH GUARD: screen beech me band ho gayi ho to
+        // dialog show fail ho sakta hai — preview na khule,
+        // app band na ho.
+        try {
+            if (!a.isFinishing() && !a.isDestroyed()) dialog.show();
+        } catch (Throwable ignored) {}
     }
 
     // ------------------------------------------------------------ image
@@ -151,12 +156,10 @@ public final class BulkMediaPreview {
             final Bitmap result = bmp;
             a.runOnUiThread(() -> {
                 if (!dialog.isShowing() || a.isFinishing() || a.isDestroyed()) return;
-                if (result != null) {
-                    iv.setImageBitmap(result);
-                } else {
-                    // Decode fail (maslan animated format) — system loader try karo.
-                    try { iv.setImageURI(uri); } catch (Throwable ignored) {}
-                }
+                if (result != null) iv.setImageBitmap(result);
+                // Decode fail ho to kaali screen hi rahegi —
+                // poori bari tasveer dobara kholna app band
+                // kar sakta tha.
             });
         }).start();
     }
@@ -180,17 +183,32 @@ public final class BulkMediaPreview {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         new Thread(() -> {
             Bitmap frame = null;
+            android.media.MediaMetadataRetriever mmr = null;
             try {
-                android.media.MediaMetadataRetriever mmr =
-                    new android.media.MediaMetadataRetriever();
+                mmr = new android.media.MediaMetadataRetriever();
                 mmr.setDataSource(a, uri);
-                frame = mmr.getFrameAtTime(0);
-                mmr.release();
-            } catch (Throwable ignored) {}
+                // Chhota poster hi chahiye — poora 4K frame
+                // memory bhar sakta tha.
+                if (android.os.Build.VERSION.SDK_INT >= 27) {
+                    frame = mmr.getScaledFrameAtTime(0,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        720, 720);
+                } else {
+                    frame = mmr.getFrameAtTime(0);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (mmr != null) {
+                    try { mmr.release(); } catch (Throwable ignored) {}
+                }
+            }
             final Bitmap result = frame;
             if (result != null) {
                 a.runOnUiThread(() -> {
-                    if (dialog.isShowing()) poster.setImageBitmap(result);
+                    if (dialog.isShowing() && !a.isFinishing()
+                            && !a.isDestroyed()) {
+                        poster.setImageBitmap(result);
+                    }
                 });
             }
         }).start();
@@ -258,6 +276,7 @@ public final class BulkMediaPreview {
         final Handler handler = new Handler(Looper.getMainLooper());
         final boolean[] scrubbing = {false};
         final boolean[] completed = {false};
+        final boolean[] dismissed = {false};
 
         final Runnable ticker = new Runnable() {
             @Override public void run() {
@@ -312,6 +331,10 @@ public final class BulkMediaPreview {
         });
 
         videoView.setOnPreparedListener(mp -> {
+            if (dismissed[0] || !dialog.isShowing()) {
+                try { videoView.stopPlayback(); } catch (Throwable ignored) {}
+                return;
+            }
             int duration = videoView.getDuration();
             if (duration > 0) {
                 seek.setMax(duration);
@@ -344,6 +367,7 @@ public final class BulkMediaPreview {
 
         // Close (X) par: ticker band, playback stop + player release.
         dialog.setOnDismissListener(d -> {
+            dismissed[0] = true;
             handler.removeCallbacks(ticker);
             try { videoView.stopPlayback(); } catch (Throwable ignored) {}
         });

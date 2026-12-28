@@ -775,7 +775,13 @@ public final class BulkTheme {
             w.setLayout((int) (a.getResources().getDisplayMetrics().widthPixels * 0.88),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         }
-        dialog.show();
+        // v176 CRASH GUARD: screen band ho chuki ho to popup
+        // na khule, app band na ho.
+        try {
+            if (a != null && !a.isFinishing() && !a.isDestroyed()) {
+                dialog.show();
+            }
+        } catch (Throwable ignored) {}
         return dialog;
     }
 

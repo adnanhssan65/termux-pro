@@ -243,12 +243,29 @@ public class BulkGalleryActivity extends Activity {
     private boolean mHoldPreviewShown = false;
     static final long HOLD_PREVIEW_MS = 600L;
 
-    private final LruCache<Long, Bitmap> mThumbCache = new LruCache<>(240);
+    // v176 CRASH FIX: cache ginti par nahi, size par hai —
+    // 240 bari tasveerein memory bhar kar app band kar sakti
+    // theen. Har cache zyada se zyada 16 MB.
+    private final LruCache<Long, Bitmap> mThumbCache =
+        new LruCache<Long, Bitmap>(16 * 1024 * 1024) {
+            @Override protected int sizeOf(Long k, Bitmap b) {
+                return b.getByteCount();
+            }
+        };
     // v166: video ids image ids se takra sakti hain — alag cache
-    private final LruCache<Long, Bitmap> mVideoThumbCache = new LruCache<>(240);
-    // v175 CRASH FIX: v174 thumbnail pool/loadThumbnail wapas hata diya —
-    // Add par gallery khulte hi app band ho raha tha. Thumbnail purana
-    // proven sampled-decode rasta hi chalega.
+    private final LruCache<Long, Bitmap> mVideoThumbCache =
+        new LruCache<Long, Bitmap>(16 * 1024 * 1024) {
+            @Override protected int sizeOf(Long k, Bitmap b) {
+                return b.getByteCount();
+            }
+        };
+    // v176: ek waqt me sirf 3 thumbnail banein ge — pehle har
+    // khaali box apna thread banata tha, bari gallery par
+    // sainkadon thread ek sath app band kar dete thay.
+    private final java.util.concurrent.ExecutorService mThumbPool =
+        java.util.concurrent.Executors.newFixedThreadPool(3);
+    private final java.util.Set<String> mThumbLoading =
+        java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -1916,22 +1933,30 @@ public class BulkGalleryActivity extends Activity {
         }
         target.setImageBitmap(null);
         target.setTag(id);
-        new Thread(() -> {
+        final String loadKey = (video ? "v" : "i") + id;
+        if (!mThumbLoading.add(loadKey)) return;
+        try {
+        mThumbPool.execute(() -> {
             Bitmap bmp = null;
             try {
                 bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
             } catch (Throwable ignored) {
                 // Thumbnail na bane to khaali box — app kabhi band nahi hoga
             }
+            mThumbLoading.remove(loadKey);
             if (bmp != null) {
-                cache.put(id, bmp);
+                try { cache.put(id, bmp); } catch (Throwable ignored) {}
                 final Bitmap done = bmp;
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     Object tag = target.getTag();
                     if (tag instanceof Long && (Long) tag == id) target.setImageBitmap(done);
                 });
             }
-        }).start();
+        });
+        } catch (Throwable ignored) {
+            mThumbLoading.remove(loadKey);
+        }
     }
 
     /**
@@ -1973,21 +1998,20 @@ public class BulkGalleryActivity extends Activity {
     }
 
     private Bitmap decodeThumb(Uri uri, int reqSize) {
-        // v175: sirf purana sampled decode (v174 loadThumbnail hata diya)
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
-            InputStream in = getContentResolver().openInputStream(uri);
-            if (in == null) return null;
-            BitmapFactory.decodeStream(in, null, bounds);
-            in.close();
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, reqSize);
-            in = getContentResolver().openInputStream(uri);
-            if (in == null) return null;
-            Bitmap bmp = BitmapFactory.decodeStream(in, null, opts);
-            in.close();
-            return bmp;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                return BitmapFactory.decodeStream(in, null, opts);
+            }
         } catch (Throwable e) {
             return null;
         }
@@ -1995,7 +2019,7 @@ public class BulkGalleryActivity extends Activity {
 
     private static int sampleSize(int w, int h, int req) {
         int s = 1;
-        while (w / (s * 2) >= req && h / (s * 2) >= req) s *= 2;
+        while (Math.max(w, h) / (s * 2) >= req) s *= 2;
         return s;
     }
 }

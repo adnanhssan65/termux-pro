@@ -58,8 +58,10 @@ public class BulkV172Test {
 
     @Test
     public void runEndRegistersNewFiles() throws Exception {
+        // v176 owner ka hukm: delete purana tareeka — v172
+        // wala run-end automatic register hata diya gaya.
         String src = read(BASE + "BulkRunHelper.java");
-        assertTrue(src.contains(
+        assertTrue(!src.contains(
             "BulkMediaRegister.registerProject(fCtx, fNum)"));
     }
 }

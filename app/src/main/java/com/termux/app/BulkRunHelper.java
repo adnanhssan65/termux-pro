@@ -1660,32 +1660,15 @@ public final class BulkRunHelper {
             }
             BulkLog.setStatus(null);
             BulkLog.add(doneMsg);
-            // v172 GALLERY FIX: run khatam honay par is project
-            // ki sirf nayi files app khud register kar deta hai
-            // (signature plan — pehle se register shuda dobara
-            // scan nahi hoti, delete ki hui wapas nahi ati).
-            // Runner ki apni scan kisi phone par miss ho jaye
-            // to bhi folder gallery me show ho jata hai
-            // (Project 5 dost wala masla). Ye purani Auto Scan
-            // setting nahi hai — koi option nahi, koi poora
-            // rescan nahi; manual Gallery Scan bhi waisa hi hai.
-            if (p.number > 0 && !cancelled[0]) {
-                final int fNum = p.number;
-                final android.content.Context fCtx =
-                    a.getApplicationContext();
-                new Thread(() -> {
-                    // v172: naya batch pehle Batches album me
-                    // sync, phir register — Ek/Alag/Poochho
-                    // setting isi par lagti hai.
-                    try {
-                        java.util.Set<Integer> one =
-                            new java.util.HashSet<>();
-                        one.add(fNum);
-                        BulkDropFolders.syncBatches(fCtx, one, false);
-                    } catch (Exception ignored) {}
-                    BulkMediaRegister.registerProject(fCtx, fNum);
-                }).start();
-            }
+            // v176 DELETE PURANA TAREEKA (owner ka hukm):
+            // delete 3-4 updates pehle jaisa hi rahega, koi
+            // naya tareeka nahi. v172 wala run-end automatic
+            // register + batch sync hata diya — delete ke
+            // baad app khud gallery me kuch register/sync
+            // nahi karega, runner ka purana delete + scan
+            // hi chalega (live MP4/live photo samet).
+            // Registration sirf manual Gallery Scan se hai,
+            // jaisa v171 tak tha.
             final int fExit = exit;
             a.runOnUiThread(() -> {
                 if (!shown.isShowing()) return;

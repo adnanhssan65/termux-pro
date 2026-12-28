@@ -1262,9 +1262,10 @@ public class BulkStageActivity extends Activity {
                 mDragFromIndex = mDragSection.indexOf(number);
                 mDragTargetIndex = mDragFromIndex;
                 mDragStep = panel.getHeight() + BulkTheme.dp(this, 10);
+                if (mDragFromIndex < 0) return false;
                 if (mDragSection.size() > 1) {
                     View other = pickerRowForNumber(
-                        mDragSection.get(mDragFromIndex == 0 ? 1 : 0));
+                        mDragSection.get(mDragFromIndex == 0 ? 1 : mDragFromIndex - 1));
                     if (other != null) {
                         mDragStep = Math.abs(other.getTop() - panel.getTop());
                     }
@@ -1391,6 +1392,8 @@ public class BulkStageActivity extends Activity {
     /** Drop: apne section me nayi jagah -> poori tartib save. */
     private void dropPickerDragged(int number, List<Integer> section,
                                    int from, int target) {
+        if (section == null || from < 0 || from >= section.size()
+                || target < 0 || target >= section.size()) return;
         boolean favSection = mFavNumbers.contains(number);
         section.remove(from);
         section.add(target, number);

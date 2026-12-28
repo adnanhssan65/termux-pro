@@ -720,8 +720,8 @@ public final class BulkMediaRegister {
             }
             dirs.add(new File(dropDir, BulkMirror.BATCHES_SUB));
             return registerDirs(ctx, n, dirs, KEY_PREFIX);
-        } catch (Exception e) {
-            Logger.logError(LOG_TAG, "Register fail Project " + n + ": " + e.getMessage());
+        } catch (Throwable t) {
+            Logger.logError(LOG_TAG, "Register fail Project " + n + ": " + t);
             return 0;
         }
     }
@@ -744,9 +744,9 @@ public final class BulkMediaRegister {
             // rasta gallery se delete ki hui batch image ko
             // dobara scan karke wapas le ata tha.
             return registerDirs(ctx, n, dirs, KEY_PREFIX);
-        } catch (Exception e) {
+        } catch (Throwable t) {
             Logger.logError(LOG_TAG, "Batch register fail Project " + n
-                + ": " + e.getMessage());
+                + ": " + t);
             return 0;
         }
     }
