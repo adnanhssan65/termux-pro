@@ -165,6 +165,53 @@ public class BulkV177Test {
         assertEquals(-1L, BulkDeleteCleanup.leadingNumber("abc.jpg"));
     }
 
+    @Test public void videoBatchCopiesBhiDeleteProjectKhali() {
+        // Video wale (live 21/28/30): project khali honay ke
+        // baad Batches ki mp4 copies gallery me na rahen.
+        for (int kind : new int[]{BulkDeleteCleanup.KIND_TAYAAR,
+                BulkDeleteCleanup.KIND_WAREHOUSE,
+                BulkDeleteCleanup.KIND_INPUT}) {
+            assertTrue(BulkDeleteCleanup.shouldDelete("1.mp4", kind));
+            assertTrue(BulkDeleteCleanup.shouldDelete("2.mp4", kind));
+            assertTrue(BulkDeleteCleanup.shouldDelete("3_back1.mp4", kind));
+            assertTrue(BulkDeleteCleanup.shouldDelete("4.MP4", kind));
+            assertTrue(BulkDeleteCleanup.shouldDelete("5.mov", kind));
+            assertTrue(BulkDeleteCleanup.shouldDelete("6.mkv", kind));
+        }
+        // Sirf Mockups: odd video mockup jaye, even ready rahe
+        assertTrue(BulkDeleteCleanup.shouldDelete("1.mp4",
+            BulkDeleteCleanup.KIND_MOCKUPS));
+        assertTrue(BulkDeleteCleanup.shouldDelete("3_back1.mp4",
+            BulkDeleteCleanup.KIND_MOCKUPS));
+        assertFalse(BulkDeleteCleanup.shouldDelete("2.mp4",
+            BulkDeleteCleanup.KIND_MOCKUPS));
+        assertFalse(BulkDeleteCleanup.shouldDelete("4_back1.mp4",
+            BulkDeleteCleanup.KIND_MOCKUPS));
+        // Warehouse video backup/restore path bhi waisa hi
+        assertEquals("Ready_Upload_Batches/Batch_Gallery/1.mp4",
+            BulkDeleteCleanup.warehouseBackupRel("Batches", "1.mp4"));
+        assertEquals("Ready_Upload_Batches/MeraBatch/2.mp4",
+            BulkDeleteCleanup.warehouseBackupRel(
+                "Batches", "MeraBatch/2.mp4"));
+        // Registry ghost video bhi scan-gone list me aye,
+        // mojooda video aur DCIM mehfooz rahe
+        String root = "/storage/emulated/0/TermuxMod/Project 28";
+        java.util.Set<String> keys = new java.util.HashSet<>(
+            Arrays.asList(
+                root + "/Batches/1.mp4|100:200",
+                root + "/Batches/2.mp4|100:200",
+                root + "/28_Ready_Wallpapers/4.mp4|100:200",
+                "/storage/emulated/0/DCIM/v.mp4|1:2"));
+        java.util.Set<String> existing = new java.util.HashSet<>(
+            Arrays.asList(root + "/Batches/2.mp4"));
+        List<String> ghosts = BulkDeleteCleanup.ghostPaths(
+            keys, root, existing);
+        assertEquals(2, ghosts.size());
+        assertTrue(ghosts.contains(root + "/Batches/1.mp4"));
+        assertTrue(ghosts.contains(
+            root + "/28_Ready_Wallpapers/4.mp4"));
+    }
+
     @Test public void warehouseBackupRestorePath() {
         // Ek Folder ki loose batch file backup me warehouse ke
         // andar jati hai, taake Restore use wapas la sake
@@ -258,10 +305,10 @@ public class BulkV177Test {
         assertTrue(src.contains("onPickerDragTouch(rowRef, v, p.number, e)"));
         assertTrue(src.contains("BulkFavorites.movedToOrder(section, number, target)"));
         // Scroll touch na chheene: hold se pehle hi lock
-        int down = src.index("case android.view.MotionEvent.ACTION_DOWN:");
-        int lock = src.index(
+        int down = src.indexOf("case android.view.MotionEvent.ACTION_DOWN:");
+        int lock = src.indexOf(
             "mPickerScroll.requestDisallowInterceptTouchEvent(true);", down);
-        int arm = src.index("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)", down);
+        int arm = src.indexOf("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)", down);
         assertTrue(lock > down && lock < arm);
         // Lambi list ke liye kinare par auto-scroll
         assertTrue(src.contains("startPickerDragAutoScroll()"));
