@@ -21,8 +21,9 @@ public class BulkV175Test {
 
     @Test public void thumbnailCrashPathRemoved() throws Exception {
         String src = read(BASE + "BulkGalleryActivity.java");
-        assertTrue(src.contains("v175 CRASH FIX"));
-        assertTrue(!src.contains("mThumbPool"));
+        // v176: pool mehdood 3, cache size par, crash guard barqarar
+        assertTrue(src.contains("v176 CRASH FIX"));
+        assertTrue(src.contains("newFixedThreadPool(3)"));
     }
     @Test public void runListShowsDesignsWhenAllZero() throws Exception {
         String src = read(BASE + "BulkDashboardActivity.java");
