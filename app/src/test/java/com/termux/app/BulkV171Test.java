@@ -70,7 +70,7 @@ public class BulkV171Test {
         assertTrue(body.contains("pillRow.setVisibility(View.GONE)"));
         assertTrue(body.contains("livePillVisibleForShown("));
         assertTrue(body.contains("shownProjects, videoDesigns"));
-        assertTrue(body.contains("pillRow.setVisibility(View.VISIBLE)"));
+        assertTrue(body.contains("? View.VISIBLE : View.GONE"));
         // Video na ho to counts images par, Settings choice mehfooz
         assertTrue(body.contains("BulkProjects.sLiveMode = 0"));
         assertTrue(body.contains("BulkProjects.sLiveMode = savedMode"));

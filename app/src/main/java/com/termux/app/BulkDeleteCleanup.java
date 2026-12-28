@@ -42,7 +42,7 @@ import java.util.Set;
  *    hain, warna fetch unhe wapas input me le ata tha.
  *  - Gallery entry hatane ka tareeka runner wala hi hai:
  *    delete hue path ko media scan kar do (bulk_scan_gone).
- *    Koi MediaStore query/delete wala naya ghost-purge nahi.
+ *    Koi gallery-database query/delete wala naya ghost-purge nahi.
  *  - Registry me reh gaye ghayab paths bhi usi scan se saaf
  *    hote hain aur un ke record prune ho jate hain, taake
  *    delete ki hui tasveer dobara register na ho.
