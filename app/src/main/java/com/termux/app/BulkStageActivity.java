@@ -212,6 +212,9 @@ public class BulkStageActivity extends Activity {
     static final long DRAG_HOLD_MS = 1000L;
     private boolean mDragActive = false;
     private float mDragLastRawY;
+    private int mDragStartScrollY = 0;
+    private View mDragGrip;
+    private Runnable mDragAutoScrollRunnable;
     private final android.os.Handler mDragHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable mDragArmRunnable;
@@ -287,9 +290,16 @@ public class BulkStageActivity extends Activity {
             mDragArmRunnable = null;
         }
         mDragActive = false;
+        stopPickerDragAutoScroll();
+        if (mPickerScroll != null) {
+            mPickerScroll.requestDisallowInterceptTouchEvent(false);
+        }
+        resetPickerDragGrip();
         if (mDragPanel != null) {
             mDragPanel.setAlpha(1f);
             mDragPanel.setElevation(0);
+            mDragPanel.setScaleX(1f);
+            mDragPanel.setScaleY(1f);
             mDragPanel.setTranslationY(0f);
         }
     }
@@ -1242,13 +1252,28 @@ public class BulkStageActivity extends Activity {
      * favorite favorites me, baqi ALL me (star hi section
      * badalta hai). Search ke doran drag band hai.
      */
-    private boolean onPickerDragTouch(final View panel, final int number,
+    private boolean onPickerDragTouch(final View panel, final View grip,
+                                      final int number,
                                       android.view.MotionEvent e) {
         if (panel == null || number <= 0) return false;
         if (mPickerQuery != null && !mPickerQuery.trim().isEmpty()) return false;
         switch (e.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN: {
+                // Scroll ko touch chheen-ne se FORAN roko. Pehle ye
+                // sirf 1-second hold ke baad hota tha, is liye halki
+                // si harkat par ScrollView drag cancel kar deta tha
+                // aur design hilta hi nahi tha.
+                if (mPickerScroll != null) {
+                    mPickerScroll.requestDisallowInterceptTouchEvent(true);
+                }
                 mDragPanel = panel;
+                mDragGrip = grip;
+                if (grip != null) {
+                    grip.setBackground(BulkTheme.secondaryBg(this));
+                    if (grip instanceof TextView) {
+                        ((TextView) grip).setTextColor(BulkTheme.accent(this));
+                    }
+                }
                 mDragNumber = number;
                 mDragActive = false;
                 mDragStartRawY = e.getRawY();
@@ -1262,7 +1287,14 @@ public class BulkStageActivity extends Activity {
                 mDragFromIndex = mDragSection.indexOf(number);
                 mDragTargetIndex = mDragFromIndex;
                 mDragStep = panel.getHeight() + BulkTheme.dp(this, 10);
-                if (mDragFromIndex < 0) return false;
+                if (mDragFromIndex < 0) {
+                    mDragPanel = null;
+                    resetPickerDragGrip();
+                    if (mPickerScroll != null) {
+                        mPickerScroll.requestDisallowInterceptTouchEvent(false);
+                    }
+                    return false;
+                }
                 if (mDragSection.size() > 1) {
                     View other = pickerRowForNumber(
                         mDragSection.get(mDragFromIndex == 0 ? 1 : mDragFromIndex - 1));
@@ -1280,14 +1312,16 @@ public class BulkStageActivity extends Activity {
                     if (mDragPanel != panel) return;
                     mDragActive = true;
                     mDragStartRawY = mDragLastRawY;
+                    mDragStartScrollY = mPickerScroll == null
+                        ? 0 : mPickerScroll.getScrollY();
                     panel.bringToFront();
-                    panel.setAlpha(0.97f);
-                    panel.setElevation(BulkTheme.dp(this, 6));
+                    panel.setAlpha(0.98f);
+                    panel.setElevation(BulkTheme.dp(this, 10));
+                    panel.setScaleX(1.015f);
+                    panel.setScaleY(1.015f);
                     panel.performHapticFeedback(
                         android.view.HapticFeedbackConstants.LONG_PRESS);
-                    if (mPickerScroll != null) {
-                        mPickerScroll.requestDisallowInterceptTouchEvent(true);
-                    }
+                    startPickerDragAutoScroll();
                 };
                 mDragHandler.postDelayed(mDragArmRunnable, DRAG_HOLD_MS);
                 return true;
@@ -1307,25 +1341,14 @@ public class BulkStageActivity extends Activity {
                         mDragPanel = null;
                         mDragFromIndex = -1;
                         mDragTargetIndex = -1;
+                        resetPickerDragGrip();
+                        if (mPickerScroll != null) {
+                            mPickerScroll.requestDisallowInterceptTouchEvent(false);
+                        }
                     }
                     return true;
                 }
-                // Section ki had ke andar hi rakho — header ya
-                // doosre section par kabhi overlap nahi
-                float minTy = -mDragFromIndex * mDragStep;
-                float maxTy = (mDragSection.size() - 1 - mDragFromIndex)
-                    * mDragStep;
-                float dy = Math.max(minTy, Math.min(maxTy,
-                    e.getRawY() - mDragStartRawY));
-                panel.setTranslationY(dy);
-                int target = mDragFromIndex
-                    + Math.round(dy / mDragStep);
-                target = Math.max(0,
-                    Math.min(mDragSection.size() - 1, target));
-                if (target != mDragTargetIndex) {
-                    mDragTargetIndex = target;
-                    shiftPickerRowsForDrag();
-                }
+                updatePickerDragPosition();
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:
@@ -1340,6 +1363,7 @@ public class BulkStageActivity extends Activity {
                     == android.view.MotionEvent.ACTION_UP
                     && mDragTargetIndex != mDragFromIndex;
                 mDragActive = false;
+                stopPickerDragAutoScroll();
                 int from = mDragFromIndex;
                 int target = mDragTargetIndex;
                 List<Integer> section = new ArrayList<>(mDragSection);
@@ -1353,6 +1377,9 @@ public class BulkStageActivity extends Activity {
                 }
                 panel.setAlpha(1f);
                 panel.setElevation(0f);
+                panel.setScaleX(1f);
+                panel.setScaleY(1f);
+                resetPickerDragGrip();
                 mDragPanel = null;
                 mDragFromIndex = -1;
                 mDragTargetIndex = -1;
@@ -1364,6 +1391,85 @@ public class BulkStageActivity extends Activity {
             }
             default:
                 return false;
+        }
+    }
+
+    /** Dragged row ko ungli ke neeche rakho, gap target par banao. */
+    private void updatePickerDragPosition() {
+        if (!mDragActive || mDragPanel == null || mDragStep <= 0
+                || mDragFromIndex < 0) return;
+        int scrollDelta = mPickerScroll == null ? 0
+            : mPickerScroll.getScrollY() - mDragStartScrollY;
+        // Section ki had ke andar hi rakho — header ya doosre
+        // section par kabhi overlap nahi. Auto-scroll ka farq
+        // shamil hai, is liye lambi list me bhi row ungli ke
+        // sath rehti hai aur door ki jagah par ja sakti hai.
+        float minTy = -mDragFromIndex * mDragStep;
+        float maxTy = (mDragSection.size() - 1 - mDragFromIndex)
+            * mDragStep;
+        float dy = Math.max(minTy, Math.min(maxTy,
+            mDragLastRawY - mDragStartRawY + scrollDelta));
+        mDragPanel.setTranslationY(dy);
+        int target = mDragFromIndex + Math.round(dy / mDragStep);
+        target = Math.max(0, Math.min(mDragSection.size() - 1, target));
+        if (target != mDragTargetIndex) {
+            mDragTargetIndex = target;
+            shiftPickerRowsForDrag();
+            mDragPanel.performHapticFeedback(
+                android.view.HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    /**
+     * Kinare par ungli rakho to list khud scroll hoti hai —
+     * Design 3 ko bohat neeche, masalan Design 6 ke baad ya
+     * us se bhi aage, ek hi pakad me rakha ja sakta hai.
+     */
+    private void startPickerDragAutoScroll() {
+        stopPickerDragAutoScroll();
+        mDragAutoScrollRunnable = new Runnable() {
+            @Override public void run() {
+                if (!mDragActive || mPickerScroll == null) return;
+                int[] loc = new int[2];
+                mPickerScroll.getLocationOnScreen(loc);
+                int top = loc[1];
+                int bottom = top + mPickerScroll.getHeight();
+                int edge = BulkTheme.dp(BulkStageActivity.this, 76);
+                int speed = 0;
+                if (mDragLastRawY < top + edge) {
+                    speed = -Math.max(4, Math.round(
+                        (top + edge - mDragLastRawY) / 6f));
+                } else if (mDragLastRawY > bottom - edge) {
+                    speed = Math.max(4, Math.round(
+                        (mDragLastRawY - (bottom - edge)) / 6f));
+                }
+                if (speed != 0) {
+                    int before = mPickerScroll.getScrollY();
+                    mPickerScroll.scrollBy(0, speed);
+                    if (mPickerScroll.getScrollY() != before) {
+                        updatePickerDragPosition();
+                    }
+                }
+                mDragHandler.postDelayed(this, 16L);
+            }
+        };
+        mDragHandler.postDelayed(mDragAutoScrollRunnable, 16L);
+    }
+
+    private void stopPickerDragAutoScroll() {
+        if (mDragAutoScrollRunnable != null) {
+            mDragHandler.removeCallbacks(mDragAutoScrollRunnable);
+            mDragAutoScrollRunnable = null;
+        }
+    }
+
+    private void resetPickerDragGrip() {
+        if (mDragGrip != null) {
+            mDragGrip.setBackground(BulkTheme.iconBoxBg(this));
+            if (mDragGrip instanceof TextView) {
+                ((TextView) mDragGrip).setTextColor(BulkTheme.textMuted(this));
+            }
+            mDragGrip = null;
         }
     }
 
@@ -1395,11 +1501,10 @@ public class BulkStageActivity extends Activity {
         if (section == null || from < 0 || from >= section.size()
                 || target < 0 || target >= section.size()) return;
         boolean favSection = mFavNumbers.contains(number);
-        section.remove(from);
-        section.add(target, number);
+        List<Integer> moved = BulkFavorites.movedToOrder(section, number, target);
         List<Integer> whole = new ArrayList<>();
-        whole.addAll(favSection ? section : mFavNumbers);
-        whole.addAll(favSection ? mAllNumbers : section);
+        whole.addAll(favSection ? moved : mFavNumbers);
+        whole.addAll(favSection ? mAllNumbers : moved);
         for (Integer n : BulkFavorites.customOrder(this)) {
             if (!whole.contains(n)) whole.add(n);
         }
@@ -1480,17 +1585,28 @@ public class BulkStageActivity extends Activity {
         });
         row.addView(star);
 
-        TextView handle = new TextView(this);
-        handle.setText("\u2261");
-        handle.setTextSize(20);
-        handle.setGravity(Gravity.CENTER);
-        handle.setTextColor(BulkTheme.textMuted(this));
-        handle.setContentDescription("Drag karke sort karein");
-        handle.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 34), BulkTheme.dp(this, 44)));
+        // Custom move: bara grip pakdo, 1 second hold karo,
+        // phir design ko jahan chaho wahan rakho — masalan
+        // Design 3 seedha Design 6 ke neeche. Arrow wala
+        // ek-qadam tareeka khatam hai.
+        boolean searching = mPickerQuery != null
+            && !mPickerQuery.trim().isEmpty();
+        TextView grip = new TextView(this);
+        grip.setText("\u2261");
+        grip.setTextSize(23);
+        grip.setGravity(Gravity.CENTER);
+        grip.setTextColor(BulkTheme.textMuted(this));
+        grip.setBackground(BulkTheme.iconBoxBg(this));
+        grip.setContentDescription("Design pakad kar jagah badlo");
+        grip.setAlpha(searching ? 0.35f : 1f);
+        LinearLayout.LayoutParams gripLp = new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 44), BulkTheme.dp(this, 56));
+        gripLp.leftMargin = BulkTheme.dp(this, 4);
+        grip.setLayoutParams(gripLp);
         final LinearLayout rowRef = row;
-        handle.setOnTouchListener((v, e) -> onPickerDragTouch(rowRef, p.number, e));
-        row.addView(handle);
+        grip.setOnTouchListener((v, e) ->
+            onPickerDragTouch(rowRef, v, p.number, e));
+        row.addView(grip);
 
         row.setOnClickListener(v -> selectProjectFromPicker(p));
         return row;

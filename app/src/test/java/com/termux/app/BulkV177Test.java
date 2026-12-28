@@ -235,4 +235,42 @@ public class BulkV177Test {
         assertTrue(reg.contains("pruneRegistered"));
         assertFalse(reg.contains("purgeMissingOutputs"));
     }
+
+    @Test public void customMoveDesign3BelowDesign6() {
+        List<Integer> section = Arrays.asList(1, 2, 3, 4, 5, 6, 7);
+        // Design 3 pakad kar seedha Design 6 ke neeche
+        assertEquals(Arrays.asList(1, 2, 4, 5, 6, 3, 7),
+            BulkFavorites.movedToOrder(section, 3, 5));
+        // Upar bhi seedha muntakhib jagah par
+        assertEquals(Arrays.asList(1, 6, 2, 3, 4, 5, 7),
+            BulkFavorites.movedToOrder(section, 6, 1));
+        // Kinare se bahar target section ke andar rukta hai
+        assertEquals(Arrays.asList(2, 3, 4, 5, 6, 7, 1),
+            BulkFavorites.movedToOrder(section, 1, 99));
+        assertEquals(Arrays.asList(7, 1, 2, 3, 4, 5, 6),
+            BulkFavorites.movedToOrder(section, 7, -99));
+    }
+
+    @Test public void pickerUsesCustomGripMoveNotArrows() throws Exception {
+        String src = read("app/src/main/java/com/termux/app/"
+            + "BulkStageActivity.java");
+        assertTrue(src.contains("Design pakad kar jagah badlo"));
+        assertTrue(src.contains("onPickerDragTouch(rowRef, v, p.number, e)"));
+        assertTrue(src.contains("BulkFavorites.movedToOrder(section, number, target)"));
+        // Scroll touch na chheene: hold se pehle hi lock
+        int down = src.index("case android.view.MotionEvent.ACTION_DOWN:");
+        int lock = src.index(
+            "mPickerScroll.requestDisallowInterceptTouchEvent(true);", down);
+        int arm = src.index("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)", down);
+        assertTrue(lock > down && lock < arm);
+        // Lambi list ke liye kinare par auto-scroll
+        assertTrue(src.contains("startPickerDragAutoScroll()"));
+        assertTrue(src.contains("mPickerScroll.scrollBy(0, speed)"));
+        // Arrow wala ek-qadam tareeka bilkul khatam
+        assertFalse(src.contains("movePickerDesign"));
+        assertFalse(src.contains("Design upar karo"));
+        assertFalse(src.contains("Design neeche karo"));
+        assertFalse(src.contains("\\u25b2"));
+        assertFalse(src.contains("\\u25bc"));
+    }
 }

@@ -169,6 +169,22 @@ public final class BulkFavorites {
         return centers.size();
     }
 
+    /**
+     * Custom move (pure): design ko section ke andar seedha
+     * muntakhib jagah par rakho — masalan Design 3 ko
+     * Design 6 ke neeche. Baqi ek ek karke shift hote hain.
+     */
+    static List<Integer> movedToOrder(List<Integer> section, int number,
+                                      int targetIndex) {
+        List<Integer> out = section == null ? new ArrayList<>() : new ArrayList<>(section);
+        int from = out.indexOf(number);
+        if (from < 0 || out.isEmpty()) return out;
+        int target = Math.max(0, Math.min(out.size() - 1, targetIndex));
+        out.remove(from);
+        out.add(target, number);
+        return out;
+    }
+
     // ------------------------------------------------------------ prefs IO
 
     private static SharedPreferences prefs(Context c) {
