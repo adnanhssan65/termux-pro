@@ -143,7 +143,7 @@ public class BulkV166VideoTest {
         // Cell: play gola + duration badge + selected hari border
         assertTrue(g.contains("R.drawable.ic_bulk_play"));
         assertTrue(g.contains("formatDuration(d != null ? d : 0L)"));
-        assertTrue(g.contains("border.setVisibility(mVideoMode && sel"));
+        assertTrue(g.contains("border.setVisibility(sel ? View.VISIBLE : View.GONE)"));
         // Video thumb apna cache (image ids se takrao nahi)
         assertTrue(g.contains("mVideoThumbCache"));
         assertTrue(g.contains("decodeVideoThumb"));

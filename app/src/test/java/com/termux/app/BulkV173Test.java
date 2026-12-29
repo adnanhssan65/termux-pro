@@ -30,7 +30,8 @@ public class BulkV173Test {
         assertTrue(src.contains("mHoldPendingRange"));
         // Eye/play click wala tareeqa khatam
         assertFalse(src.contains("isPreviewTap"));
-        assertFalse(src.contains("ic_bulk_eye"));
+        // v180: eye sirf More > Details row me hai, preview tap nahi
+        assertTrue(src.contains("moreRow(R.drawable.ic_bulk_eye"));
         // Aam tap ab bhi selection toggle hai
         assertTrue(src.contains("toggle(position);"));
     }

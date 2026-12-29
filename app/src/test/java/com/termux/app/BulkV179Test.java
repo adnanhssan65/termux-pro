@@ -346,8 +346,8 @@ public class BulkV179Test {
         // Gallery: thread guard, UI swap, pool band, bounds
         assertTrue(gal.contains("mThumbPool.shutdownNow()"));
         assertTrue(gal.contains("gridGen != mGridGeneration"));
-        assertTrue(gal.contains("position >= mIds.size()) return cell;"));
-        assertTrue(gal.contains("pos >= ids.size()) return null;"));
+        assertTrue(gal.contains("position < 0 || position >= mIds.size()) return cell;"));
+        assertTrue(gal.contains("pos < 0 || pos >= ids.size()) return null;"));
         // Settings Gallery Scan thread guard
         assertTrue(rh.contains("scanned = BulkDropFolders.galleryScanNow("));
         assertTrue(rh.contains("a.isFinishing() || a.isDestroyed()"));
