@@ -230,6 +230,40 @@ public final class BulkDeleteCleanup {
     }
 
     /**
+     * Ek-rasta purani copies ka backup rasta (pure): mirror
+     * copies asal engine folders me wapas (Restore wahi se
+     * lata hai), Pairs parity se, batch warehouse me.
+     * Input/DCIM ka koi rasta nahi (null).
+     */
+    public static String oldCopyBackupRel(int n, String rootName,
+                                          String relPath) {
+        if (n <= 0 || rootName == null || relPath == null
+                || relPath.isEmpty()) return null;
+        String rel = relPath.replace('\\', '/');
+        String base = rel.substring(rel.lastIndexOf('/') + 1);
+        if (BulkMirror.MOCKUPS_SUB.equals(rootName)
+                || BulkProjects.folderMockupsSub(n).equals(rootName)) {
+            return BulkProjects.folderMockupsSub(n) + "/" + base;
+        }
+        if (BulkMirror.READY_SUB.equals(rootName)
+                || BulkProjects.folderReadySub(n).equals(rootName)) {
+            return BulkProjects.folderReadySub(n) + "/" + base;
+        }
+        if (BulkMirror.PAIRS_SUB.equals(rootName)) {
+            long num = leadingNumber(base);
+            if (num <= 0) return null;
+            return (num % 2L == 1L
+                ? BulkProjects.folderMockupsSub(n)
+                : BulkProjects.folderReadySub(n)) + "/" + base;
+        }
+        if (BulkMirror.BATCHES_SUB.equals(rootName)
+                || "Ready_Upload_Batches".equals(rootName)) {
+            return warehouseBackupRel(rootName, rel);
+        }
+        return null;
+    }
+
+    /**
      * Registry ke ghayab paths (pure): registered entryKeys
      * ("path|signature") me se woh paths jo shared project
      * folder ke andar hain lekin asal file ghayab hai.
