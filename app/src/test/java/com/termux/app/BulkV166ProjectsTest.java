@@ -274,7 +274,7 @@ public class BulkV166ProjectsTest {
         assertTrue(start >= 0 && end > start);
         String body = src.substring(start, end);
         assertTrue(body.contains(
-            "BulkEmptyProjects.visibleNumbers(numbers, totals, sShowAllEmpty)"));
+            "numbers, totals, leftovers, sShowAllEmpty"));
         int visibleCheck = body.indexOf("if (!visible.contains(p.number)) continue;");
         int queryCheck = body.indexOf("BulkPreviewSource.matchesQuery");
         assertTrue(visibleCheck >= 0 && queryCheck > visibleCheck);

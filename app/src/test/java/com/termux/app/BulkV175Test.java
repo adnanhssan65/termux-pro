@@ -31,6 +31,6 @@ public class BulkV175Test {
     }
     @Test public void dragHoldCancelledOnPause() throws Exception {
         String src = read(BASE + "BulkStageActivity.java");
-        assertTrue(src.contains("pending design-drag hold cancel"));
+        assertTrue(src.contains("chal raha design-drag saaf karo"));
     }
 }

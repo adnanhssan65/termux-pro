@@ -111,7 +111,7 @@ public class BulkV133Test {
         assertEquals(1, opts.get(0).digit);
         assertEquals("Tayaar Maal + Batch (Gallery Saaf)", opts.get(0).label);
         assertEquals(2, opts.get(1).digit);
-        assertEquals("Sirf Mockups", opts.get(1).label);
+        assertEquals("Sirf Mockups (Ready Safe)", opts.get(1).label);
         assertEquals(3, opts.get(2).digit);
         assertEquals("Input Wallpapers", opts.get(2).label);
         assertEquals(4, opts.get(3).digit);
