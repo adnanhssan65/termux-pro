@@ -54,11 +54,6 @@ public final class BulkStrings {
     public static final String SHOW_ALL_PROJECTS = "show_all_projects";
     public static final String HIDE_EMPTY_PROJECTS = "hide_empty_projects";
     public static final String EMPTY_DESIGNS_HIDDEN_FMT = "empty_designs_hidden_fmt";
-    // v178 — khaali design ki purani gallery copies wali note
-    public static final String OLD_COPIES_FMT = "old_copies_fmt";
-    public static final String OLD_COPIES_CLEAN = "old_copies_clean";
-    public static final String OLD_COPIES_CLEAN_SUB_FMT =
-        "old_copies_clean_sub_fmt";
     // v166 final — Home Delete row + All Designs screen
     // (keys andar ke naam hain; dikhai dene wala lafz Design hai)
     public static final String HOME_DELETE = "home_delete";
@@ -557,14 +552,6 @@ public final class BulkStrings {
             "Sab Designs Dikhao");
         put(HIDE_EMPTY_PROJECTS, "Hide Empty Designs",
             "Khaali Designs Chhupao");
-        put(OLD_COPIES_FMT,
-            "Purani gallery copies: %d \u00b7 Delete se saaf karo",
-            "Purani gallery copies: %d \u00b7 Delete se saaf karo");
-        put(OLD_COPIES_CLEAN, "Purani gallery copies saaf karo",
-            "Purani gallery copies saaf karo");
-        put(OLD_COPIES_CLEAN_SUB_FMT,
-            "%d khaali designs \u00b7 %d copies \u00b7 backup me jayengi",
-            "%d khaali designs \u00b7 %d copies \u00b7 backup me jayengi");
         put(EMPTY_DESIGNS_HIDDEN_FMT, "%d empty designs hidden",
             "%d khaali design chhupe hain");
         // v166 final — Home ki Delete row + All Designs

@@ -238,15 +238,11 @@ public class BulkV178Test {
         // Ghost-purge query/delete bilkul nahi
         assertFalse(cleanup.contains("MediaStore"));
         assertFalse(cleanup.contains("getContentResolver"));
-        // Ek saaf rasta: tamam khaali designs ek row se
-        assertTrue(cleanup.contains(
-            "public static int oldCopiesCleanup"));
+        // Design waisa hi: nayi row/text nahi, backend hi fix
         String act = read("app/src/main/java/com/termux/app/"
             + "BulkProjectsActivity.java");
-        assertTrue(act.contains("oldCopiesRow()"));
-        assertTrue(act.contains("showOldCopiesPopup()"));
-        assertTrue(act.contains(
-            "BulkDeleteCleanup.oldCopiesCleanup("));
+        assertFalse(act.contains("oldCopiesRow()"));
+        assertFalse(act.contains("OLD_COPIES"));
     }
 
     @Test public void wiringPuranaTareekaHi() throws Exception {
@@ -263,15 +259,14 @@ public class BulkV178Test {
         String act = read("app/src/main/java/com/termux/app/"
             + "BulkProjectsActivity.java");
         assertTrue(act.contains("BulkDeleteCleanup.leftoverCount"));
-        assertTrue(act.contains("OLD_COPIES_FMT"));
+        assertFalse(act.contains("OLD_COPIES"));
         assertTrue(act.contains(
             "numbers, totals, leftovers, sShowAllEmpty"));
         // Copies har hal me count/show: khaali gate nahi
         assertFalse(act.contains(
             "totals[i] == 0\n                ? BulkDeleteCleanup.leftoverCount"));
-        assertTrue(act.contains("mEmptyLeftoverCounts"));
-        // Delete options wahi purane, sirf label wazeh
-        assertEquals("Sirf Mockups (Ready Safe)",
+        // Delete options wahi purane, label bhi waisa hi
+        assertEquals("Sirf Mockups",
             BulkDeleteMenu.optionsFor("w28.py").get(1).label);
         assertEquals("Tayaar Maal + Batch (Gallery Saaf)",
             BulkDeleteMenu.optionsFor("w28.py").get(0).label);

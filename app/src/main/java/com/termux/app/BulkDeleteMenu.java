@@ -54,7 +54,7 @@ public final class BulkDeleteMenu {
             out.add(new Option(3, "Warehouse / Batch (Gallery Saaf)", true));
         } else {
             out.add(new Option(1, "Tayaar Maal + Batch (Gallery Saaf)", false));
-            out.add(new Option(2, "Sirf Mockups (Ready Safe)", false));
+            out.add(new Option(2, "Sirf Mockups", false));
             out.add(new Option(3, "Input Wallpapers", false));
             out.add(new Option(4, "Warehouse / Batch (Gallery Saaf)", true));
             out.add(new Option(5, "Backup se Wapas Lao (Restore)", false));
