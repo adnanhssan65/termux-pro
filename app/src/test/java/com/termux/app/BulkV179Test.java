@@ -341,7 +341,7 @@ public class BulkV179Test {
         String rh = read(base + "BulkRunHelper.java");
         // Preview: buildPage guard, decode cap, purana page skip
         assertTrue(prev.contains("v179 crash guard: page na bane"));
-        assertTrue(prev.contains("Math.min(1440"));
+        assertTrue(prev.contains("Math.min(1280"));
         assertTrue(prev.contains("if (gen != generation[0]) return;"));
         // Gallery: thread guard, UI swap, pool band, bounds
         assertTrue(gal.contains("mThumbPool.shutdownNow()"));
