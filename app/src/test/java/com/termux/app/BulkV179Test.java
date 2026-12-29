@@ -72,9 +72,11 @@ public class BulkV179Test {
         assertEquals(1, BulkMediaPreview.swipeTarget(2, 5, 100, 5, 56));
         assertEquals(4, BulkMediaPreview.swipeTarget(4, 5, -100, 0, 56));
         assertEquals(0, BulkMediaPreview.swipeTarget(0, 5, 100, 0, 56));
-        // Chhoti / zyada vertical harkat tap hi hai
+        // Chhoti / zyada vertical harkat tap hi hai;
+        // halka tirchha (1.2 ratio) swipe chalega (v180)
         assertEquals(2, BulkMediaPreview.swipeTarget(2, 5, -20, 0, 56));
-        assertEquals(2, BulkMediaPreview.swipeTarget(2, 5, -100, 80, 56));
+        assertEquals(3, BulkMediaPreview.swipeTarget(2, 5, -100, 80, 56));
+        assertEquals(2, BulkMediaPreview.swipeTarget(2, 5, -100, 90, 56));
 
         String prev = read("app/src/main/java/com/termux/app/"
             + "BulkMediaPreview.java");
@@ -169,7 +171,7 @@ public class BulkV179Test {
         // Grid se pehle gayab-file wali id filter hoti hai,
         // frozen {_ID} query waisi hi hai
         assertTrue(gal.contains("BulkGalleryState.visibleIds("));
-        assertTrue(gal.contains("missingIds(bucketSnapshot, mVideoMode)"));
+        assertTrue(gal.contains("missingIds(bucketSnapshot, false)"));
         assertTrue(gal.contains(
             "new String[]{MediaStore.Images.Media._ID}"));
         // Folder count/cover me bhi delete wali nahi ginti
@@ -229,7 +231,7 @@ public class BulkV179Test {
         assertTrue(gal.contains("loadBucketMeta(map, missing, true)"));
         assertTrue(gal.contains("DATE_MODIFIED"));
         assertTrue(gal.contains("MIME_TYPE"));
-        assertTrue(gal.contains("sortBuckets(mBuckets, false);"));
+        assertTrue(gal.contains("sortBuckets(buckets, false);"));
         assertTrue(gal.contains("sortBuckets(buckets, true);"));
         // Grip/drag bilkul nahi — har row waisi hi
         assertFalse(gal.contains("Folder pakad kar jagah badlo"));
@@ -245,20 +247,26 @@ public class BulkV179Test {
         int bucketIdx = gal.indexOf(
             "for (Bucket b : (mVideoMode ? mVideoBuckets : mBuckets))");
         assertTrue(allIdx >= 0 && bucketIdx > allIdx);
-        // versionCode 179
-        assertTrue(read("app/build.gradle").contains("versionCode 179"));
+        // versionCode 180
+        assertTrue(read("app/build.gradle").contains("versionCode 180"));
     }
 
     @Test public void dropBoxEyeAurGridBackFix() throws Exception {
         String stage = read("app/src/main/java/com/termux/app/"
             + "BulkStageActivity.java");
-        int tb = stage.indexOf("private LinearLayout buildToolbarNormal()");
-        String seg = stage.substring(tb, tb + 1200);
-        // Left pehla eye (View full/less), dusra grid waisa hi
+        // v180: eye Drop Box header me hai, toolbar me nahi
+        int header = stage.indexOf("ImageView eye = toolbarButton(");
+        assertTrue(header > 0);
+        String seg = stage.substring(header, header + 700);
         assertTrue(seg.contains("R.drawable.ic_bulk_eye"));
-        assertTrue(seg.indexOf("ic_bulk_eye") < seg.indexOf("ic_bulk_grid"));
         assertTrue(seg.contains("mDropExpanded = !mDropExpanded"));
-        // Toolbar compact me bhi dikhe taake eye se View full ho
+        assertTrue(stage.contains(
+            "dropHeader.addView(eye, dropHeader.getChildCount() - 1)"));
+        int tb = stage.indexOf("private LinearLayout buildToolbarNormal()");
+        String tbSeg = stage.substring(tb,
+            stage.indexOf("private LinearLayout buildToolbarSelect()", tb));
+        assertFalse(tbSeg.contains("ic_bulk_eye"));
+        // Toolbar compact me bhi dikhe
         assertTrue(stage.contains(
             "mToolbarNormal.setVisibility(has && !mSelectMode"));
         // Neeche wala View less duplicate nahi

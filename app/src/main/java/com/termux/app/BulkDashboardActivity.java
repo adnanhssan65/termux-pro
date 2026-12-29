@@ -1461,17 +1461,15 @@ public class BulkDashboardActivity extends Activity {
         topRow.addView(gear);
         panel.addView(topRow);
 
-        // v177: Wallpaper / Live Wallpaper pill sirf tab jab
-        // samne dikhai dene walay designs me live/video wala
-        // design ho (refreshList me faisla hota hai). Sirf
-        // image designs samne hon to pill hidden; LIVE choice
-        // Settings me waisi hi rehti hai.
+        // v180: Wallpaper/Live chhota pill yahin hai,
+        // Settings me double nahi. Sirf tab jab samne
+        // dikhai dene walay designs me live wala ho.
         LinearLayout pillRow = BulkRunHelper.livePillRow(this, () -> {
             dialog.dismiss(); showQuickRun();
         });
         pillRow.setVisibility(View.GONE);
         LinearLayout.LayoutParams prp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
         prp.topMargin = BulkTheme.dp(this, 10);
         pillRow.setLayoutParams(prp);
@@ -1575,7 +1573,6 @@ public class BulkDashboardActivity extends Activity {
                 none.setPadding(0, BulkTheme.dp(this, 8), 0, BulkTheme.dp(this, 4));
                 listBox.addView(none);
             }
-            // v177: Live pill sirf live design samne honay par
             pillRow.setVisibility(BulkProjects.livePillVisibleForShown(
                 shownProjects, videoDesigns) ? View.VISIBLE : View.GONE);
             // v177: scroll wali unchai — har row takreeban 54dp,

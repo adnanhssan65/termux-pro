@@ -92,13 +92,12 @@ public class BulkV177Test {
             Arrays.asList(project(28)), null));
     }
 
-    @Test public void livePillGateWiredInRunAndStage() throws Exception {
+    @Test public void livePillScreenParSettingMeDoubleNahi() throws Exception {
         String dash = read("app/src/main/java/com/termux/app/"
             + "BulkDashboardActivity.java");
+        // Pill Home Run screen par hai (v180 preview pass)
+        assertTrue(dash.contains("livePillRow(this,"));
         assertTrue(dash.contains("livePillVisibleForShown("));
-        assertTrue(dash.contains("shownProjects, videoDesigns"));
-        assertFalse(dash.contains(
-            "if (anyVideo) pillRow.setVisibility(View.VISIBLE);"));
         String proj = read("app/src/main/java/com/termux/app/"
             + "BulkProjects.java");
         int gate = proj.indexOf("public static boolean isVideoProject");
@@ -107,12 +106,13 @@ public class BulkV177Test {
         assertTrue(body.contains("hasLiveVideoMarker(sharedProjectDir(n))"));
         String stage = read("app/src/main/java/com/termux/app/"
             + "BulkStageActivity.java");
+        assertTrue(stage.contains("livePillRow(this, null)"));
         assertTrue(stage.contains(
             "BulkProjects.isVideoProject(mSelectedNumber)"));
     }
 
-    @Test public void versionCodeIs179() throws Exception {
-        assertTrue(read("app/build.gradle").contains("versionCode 179"));
+    @Test public void versionCodeIs180() throws Exception {
+        assertTrue(read("app/build.gradle").contains("versionCode 180"));
     }
 
     // ------------------------------------------------ delete gallery saaf
@@ -263,18 +263,18 @@ public class BulkV177Test {
         String drop = read("app/src/main/java/com/termux/app/"
             + "BulkDropFolders.java");
         assertTrue(drop.contains("public static synchronized int syncBatches"));
-        // Delete dispatch: sync pehle, cleanup, phir runner
+        // v180: har Delete option app khud — runner delete
+        // sirf engine dekhta tha (0/0 wala masla), wo rasta gaya
         String run = read("app/src/main/java/com/termux/app/"
             + "BulkRunHelper.java");
-        int sync = run.indexOf("BulkDropFolders.syncNow(a);",
-            run.indexOf("private static void dispatchView"));
-        int clean = run.indexOf("cleanupBeforeRunner", sync);
-        assertTrue(sync > 0 && clean > sync);
-        // Warehouse app khud, terminal runner nahi
+        assertFalse(run.contains("cleanupBeforeRunner"));
+        assertFalse(run.contains("runDeleteCommand"));
         String act = read("app/src/main/java/com/termux/app/"
             + "BulkProjectsActivity.java");
-        assertTrue(act.contains("BulkDeleteCleanup.warehouseDelete"));
-        assertTrue(act.contains("BulkRunHelper.runDeleteCommand"));
+        assertTrue(act.contains("BulkDeleteCleanup.deleteDesign("));
+        assertTrue(act.contains("BulkDeleteCleanup.restoreBackup("));
+        assertTrue(act.contains("BulkDropFolders.syncNow(this)"));
+        assertFalse(act.contains("runDeleteCommand"));
         assertFalse(act.contains("runInTerminal(delCmd)"));
         // Registry prune taake delete wapas register na ho
         String reg = read("app/src/main/java/com/termux/app/"

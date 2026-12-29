@@ -354,6 +354,15 @@ public final class BulkTheme {
      *  button (null ho to theme button hi lagta hai). */
     public static LinearLayout subHeader(final Activity a, String title, String subtitle,
                                          View rightButton) {
+        return subHeader(a, title, subtitle, rightButton, null);
+    }
+
+    /** subHeader variant: back ka kaam caller deta hai (null =
+     *  purana finish). Gallery grid me back folder list par
+     *  jata hai, screen band nahi hoti. */
+    public static LinearLayout subHeader(final Activity a, String title, String subtitle,
+                                         View rightButton,
+                                         View.OnClickListener backClick) {
         LinearLayout wrap = new LinearLayout(a);
         wrap.setOrientation(LinearLayout.VERTICAL);
 
@@ -362,7 +371,8 @@ public final class BulkTheme {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(a, 20), dp(a, 14), dp(a, 20), dp(a, 10));
 
-        bar.addView(circleButton(a, R.drawable.ic_bulk_back, 34, v -> a.finish()));
+        bar.addView(circleButton(a, R.drawable.ic_bulk_back, 34,
+            backClick != null ? backClick : v -> a.finish()));
 
         LinearLayout titles = new LinearLayout(a);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -759,6 +769,12 @@ public final class BulkTheme {
     }
 
     public static Dialog showPanelDialog(Activity a, LinearLayout panel) {
+        return showPanelDialog(a, panel, false);
+    }
+
+    /** v180: center popup, peeche blur — neeche wala sheet nahi. */
+    public static Dialog showPanelDialog(Activity a, LinearLayout panel,
+                                         boolean centerBlur) {
         // v128 fix: modalPanel ne caller ka dialog tag kiya ho to WAHI
         // dikhao (us ke close/dismiss handlers usi par lage hain);
         // warna pehle ki tarah naya dialog banao.
@@ -774,6 +790,15 @@ public final class BulkTheme {
             w.setBackgroundDrawableResource(android.R.color.transparent);
             w.setLayout((int) (a.getResources().getDisplayMetrics().widthPixels * 0.88),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (centerBlur) {
+                w.setGravity(Gravity.CENTER);
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                w.setDimAmount(0.45f);
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                    w.getAttributes().setBlurBehindRadius(dp(a, 24));
+                }
+            }
         }
         // v176 CRASH GUARD: screen band ho chuki ho to popup
         // na khule, app band na ho.
@@ -788,6 +813,18 @@ public final class BulkTheme {
     /** Design-style confirm: message + Cancel / Confirm buttons. Confirm danger ho to red. */
     public static void showConfirm(final Activity a, String title, String message,
                                    String confirmText, boolean danger, final Runnable onConfirm) {
+        showConfirm(a, title, message, confirmText, danger, onConfirm, false);
+    }
+
+    /** v180: delete confirm screen ke center me, peeche blur. */
+    public static void showConfirmCenterBlur(final Activity a, String title, String message,
+                                             String confirmText, final Runnable onConfirm) {
+        showConfirm(a, title, message, confirmText, false, onConfirm, true);
+    }
+
+    private static void showConfirm(final Activity a, String title, String message,
+                                    String confirmText, boolean danger,
+                                    final Runnable onConfirm, boolean centerBlur) {
         final Dialog dialog = new Dialog(a);
         LinearLayout panel = modalPanel(a, title, dialog);
 
@@ -835,7 +872,7 @@ public final class BulkTheme {
         row.addView(confirm);
         panel.addView(row);
 
-        showPanelDialog(a, panel);
+        showPanelDialog(a, panel, centerBlur);
     }
 
     /** Design-style choice list (radio jesi rows) — tap par dismiss + callback. */

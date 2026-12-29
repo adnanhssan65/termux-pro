@@ -1095,9 +1095,11 @@ public final class BulkProjects {
     }
 
     /**
-     * Pairs folder ki ginti (pure): numbered image files ko
+     * Pairs folder ki ginti (pure): numbered media files ko
      * number ki parity se — odd = Mockups, even = Ready.
-     * Number na ho ya image na ho to ginti me nahi. Folder na
+     * Live/video design ki numeric mp4 bhi ginti me hai —
+     * delete bhi use hi saaf karta hai, count/delete ek
+     * hisaab. Number na ho ya media na ho to ginti me nahi. Folder na
      * ho to {0, 0}.
      * @return int[]{mockups, ready}
      */
@@ -1109,7 +1111,7 @@ public final class BulkProjects {
         for (File k : kids) {
             if (!k.isFile()) continue;
             String name = k.getName();
-            if (!isImageFile(name)) continue;
+            if (!isImageFile(name) && !isVideoFile(name)) continue;
             long stem = BulkMediaRegister.numericStem(name);
             if (stem < 0) continue;
             if (stem % 2L == 1L) out[0]++; else out[1]++;
@@ -1173,8 +1175,8 @@ public final class BulkProjects {
         return n > 0 && isFolderSystem(sharedProjectDir(n), n);
     }
 
-    /** Ek folder ki numbered image files ki ginti (pairsCounts wala hi filter). */
-    private static int countNumberedImages(File dir) {
+    /** Ek folder ki numbered media files ki ginti (pairsCounts wala hi filter). */
+    private static int countNumberedMedia(File dir) {
         if (dir == null || !dir.isDirectory()) return 0;
         File[] kids = dir.listFiles();
         if (kids == null) return 0;
@@ -1182,7 +1184,7 @@ public final class BulkProjects {
         for (File k : kids) {
             if (!k.isFile()) continue;
             String name = k.getName();
-            if (!isImageFile(name)) continue;
+            if (!isImageFile(name) && !isVideoFile(name)) continue;
             if (BulkMediaRegister.numericStem(name) < 0) continue;
             count++;
         }
@@ -1191,31 +1193,59 @@ public final class BulkProjects {
 
     /**
      * Folder-system counts (pure): Mockups = N_Mockups ki
-     * numbered images, Ready = N_Ready_Wallpapers ki numbered
-     * images. Parity yahan folder se aati hai (pairsCounts me
+     * numbered media, Ready = N_Ready_Wallpapers ki numbered
+     * media. Parity yahan folder se aati hai (pairsCounts me
      * number se aati thi); file filter bilkul wahi hai.
-     * Folder-system na ho to {0, 0}.
+     * v180: aadha folder-system (sirf ek folder bana ho) bhi
+     * gina jata hai — jo folder mojood hai usi ki ginti,
+     * dusri taraf 0. Pehle dono lazmi thay, is liye mojooda
+     * copies count me ati hi nahi theen magar delete unhe
+     * saaf kar deta tha (count/delete alag roots).
+     * Koi folder na ho to {0, 0}.
      * @return int[]{mockups, ready}
      */
     public static int[] folderCounts(File sharedDir, int n) {
         int[] out = {0, 0};
-        if (!isFolderSystem(sharedDir, n)) return out;
-        out[0] = countNumberedImages(new File(sharedDir, folderMockupsSub(n)));
-        out[1] = countNumberedImages(new File(sharedDir, folderReadySub(n)));
+        if (sharedDir == null || n <= 0 || !sharedDir.isDirectory()) {
+            return out;
+        }
+        out[0] = countNumberedMedia(new File(sharedDir, folderMockupsSub(n)));
+        out[1] = countNumberedMedia(new File(sharedDir, folderReadySub(n)));
         return out;
     }
 
     /**
      * Har screen ke liye EK output counts source (v158):
-     * folder-system project ho to us ke shared folders ki
-     * ginti, warna hamesha wali Pairs parity ginti. Is se
-     * Projects list / status strip jaisi jagahen dono
-     * systems par sahi number dikhati hain.
+     * sirf apne design folder ki ginti — TikTok ya kisi
+     * dusre folder ki copies count me kabhi nahi ateen.
+     * Folder-system ka jo root mojood ho usi se ginti,
+     * jo root ghayab ho us taraf Pairs parity (aadha
+     * setup bhi sahi dikhe); koi folder-system root na
+     * ho to poori Pairs ginti, bilkul purana rawaj.
+     * Delete bhi inhi roots ko saaf karta hai
+     * (BulkDeleteCleanup) — count/delete ek hi jagah.
      * @return int[]{mockups, ready}
      */
+    public static int[] outputCounts(File sharedDir, int n) {
+        if (sharedDir == null || n <= 0) return new int[]{0, 0};
+        boolean mockupsRoot =
+            new File(sharedDir, folderMockupsSub(n)).isDirectory();
+        boolean readyRoot =
+            new File(sharedDir, folderReadySub(n)).isDirectory();
+        if (!mockupsRoot && !readyRoot) {
+            return pairsCounts(new File(sharedDir, BulkMirror.PAIRS_SUB));
+        }
+        int[] folder = folderCounts(sharedDir, n);
+        int[] pairs = pairsCounts(new File(sharedDir, BulkMirror.PAIRS_SUB));
+        return new int[]{
+            mockupsRoot ? folder[0] : pairs[0],
+            readyRoot ? folder[1] : pairs[1]};
+    }
+
+    /** Project number se output counts (outputCounts(File, int)). */
     public static int[] outputCounts(int n) {
-        if (isFolderSystem(n)) return folderCounts(sharedProjectDir(n), n);
-        return pairsCounts(pairsDir(n));
+        if (n <= 0) return new int[]{0, 0};
+        return outputCounts(sharedProjectDir(n), n);
     }
 
     /**
@@ -1262,12 +1292,15 @@ public final class BulkProjects {
      * <N>_Mockups (purana rawaj bilkul waisa hi).
      */
     public static File assetsMockupsDir(int n) {
-        return isFolderSystem(n) ? folderMockupsDir(n) : mockupsDir(n);
+        // v180: aadha folder-system bhi — jo root mojood hai wohi
+        return folderMockupsDir(n).isDirectory()
+            ? folderMockupsDir(n) : mockupsDir(n);
     }
 
     /** Ready Assets ke liye ASAL Ready folder (assetsMockupsDir ki jori). */
     public static File assetsReadyDir(int n) {
-        return isFolderSystem(n) ? folderReadyDir(n) : readyDir(n);
+        return folderReadyDir(n).isDirectory()
+            ? folderReadyDir(n) : readyDir(n);
     }
 
     /** Batch naam ki safai (pure): path separators khatam, lambai ki hadd — runner bhi yahi karta hai. */

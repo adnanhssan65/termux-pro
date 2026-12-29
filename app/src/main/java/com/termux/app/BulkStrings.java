@@ -81,6 +81,12 @@ public final class BulkStrings {
     public static final String RUN = "run";
     public static final String BATCH = "batch";
     public static final String DELETE = "delete";
+    // v180 — gallery grid se selected media Recycle Bin me
+    public static final String DELETE_RECYCLE_TITLE = "delete_recycle_title";
+    public static final String DELETE_RECYCLE_MSG_FMT = "delete_recycle_msg_fmt";
+    public static final String DELETE_RECYCLE_DONE_FMT = "delete_recycle_done_fmt";
+    public static final String DELETE_RECYCLE_UNSUPPORTED = "delete_recycle_unsupported";
+    public static final String DELETE_RECYCLE_FAILED = "delete_recycle_failed";
     // v138 — Remove Project (Projects screen ke top wali row)
     public static final String REMOVE_PROJECT = "remove_project";
     // v154 — More Settings (Auto Scan / Wait Time), batch naam, recycle bin
@@ -593,6 +599,17 @@ public final class BulkStrings {
         put(RUN, "Run", "Chalao");
         put(BATCH, "Folder", "Folder");
         put(DELETE, "Delete", "Delete Karo");
+        put(DELETE_RECYCLE_TITLE, "Delete Selected?", "Selected Delete Karun?");
+        put(DELETE_RECYCLE_MSG_FMT,
+            "%d selected will go to the gallery Recycle Bin. You can restore them from there.",
+            "%d selected gallery ke Recycle Bin me jayenge. Wahan se wapas la sakte ho.");
+        put(DELETE_RECYCLE_DONE_FMT, "%d moved to Recycle Bin",
+            "%d Recycle Bin me chale gaye");
+        put(DELETE_RECYCLE_UNSUPPORTED,
+            "Recycle Bin delete needs Android 11 or newer. Nothing was deleted.",
+            "Recycle Bin delete ke liye Android 11 ya naya chahiye. Kuch delete nahi hua.");
+        put(DELETE_RECYCLE_FAILED, "Delete could not start. Nothing was deleted.",
+            "Delete shuru nahi ho saka. Kuch delete nahi hua.");
         put(REMOVE_PROJECT, "Remove Design", "Design Remove Karo");
         put(AUTO_SCAN, "Auto Scan", "Auto Scan");
         put(AUTO_SCAN_SUB, "Runs ke baad gallery registration khud ho jati hai",

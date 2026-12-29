@@ -822,18 +822,17 @@ public class BulkProjectsActivity extends Activity {
      * Delete popup: runner ke apne delete-menu ke radio options
      * (BulkDeleteMenu — script ke hisab se). Kuch NAHI chalta jab
      * tak Done na dabay; Cancel / X = koi action nahi. Option 1
-     * pehle se select. Done par:
-     *   - aam choice: del command console popup me, digit printf se
-     *     pipe karke;
-     *   - Warehouse choice: script batch ka sawal poochta hai, is
-     *     liye command terminal par interactive jati hai (bina pipe).
+     * pehle se select. Done par v180 se har choice app khud
+     * karti hai (BulkDeleteCleanup) — count walay roots hi
+     * saaf hote hain, backup me ja kar, asal tadaad ke sath.
+     * Runner delete sirf engine dekhta tha: engine khaali ho
+     * to "0/0 koi file nahi mili" ata tha jabke card par
+     * shared copies 12/12 dikhti theen.
      */
     private void showDeletePopup(final BulkProjects.ProjectInfo p) {
-        // v138: asal delete command run ke waqt banti hai (snapshot
-        // alias kabhi execute nahi hoti — popup wala rasta
-        // non-interactive bash hai, wahan alias chalta hi nahi)
-        if (p == null || p.number <= 0
-            || BulkProjects.effectiveCommand(p, "del") == null) return;
+        // v180: delete app khud karti hai, runner/script ki
+        // shart nahi — copies hon to Delete hamesha khule
+        if (p == null || p.number <= 0) return;
         final String script = BulkProjects.resolveScript(p.number);
         final List<BulkDeleteMenu.Option> options = BulkDeleteMenu.optionsFor(script);
         final int[] selected = {options.get(0).digit};
@@ -873,34 +872,34 @@ public class BulkProjectsActivity extends Activity {
                 dialog.dismiss();
                 final int kind = BulkDeleteMenu.cleanupKind(
                     script, selected[0]);
-                if (BulkDeleteMenu.isWarehouse(script, selected[0])) {
-                    // v177: Warehouse/Batch app khud saaf karti hai
-                    // — Batches copies bhi, gallery samet, backup
-                    // me. Runner terminal wala rasta Batches ko
-                    // chhoota hi nahi tha, is liye gallery bhari
-                    // rehti thi.
-                    new Thread(() -> {
-                        int moved = BulkDeleteCleanup.warehouseDelete(
-                            this, p.number);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, moved > 0
-                                ? "Warehouse/Batch gallery saaf ho gaya ("
-                                    + moved + " files backup me)."
-                                : "Warehouse/Batch khali hai.",
-                                Toast.LENGTH_SHORT).show();
-                            refreshList();
-                        });
-                    }).start();
-                } else {
-                    // v138: asal command — snapshot ki bare alias
-                    // kabhi nahi. v177: batch/shared copies pehle
-                    // saaf, phir runner ka purana delete.
-                    final String delCmd =
-                        BulkProjects.effectiveCommand(p, "del");
-                    String piped = BulkRunSettings.buildPipedCommand(delCmd,
-                        java.util.Collections.singletonList(String.valueOf(selected[0])));
-                    BulkRunHelper.runDeleteCommand(this, p, piped, kind);
-                }
+                final String label =
+                    BulkDeleteMenu.optionFor(script, selected[0]) != null
+                        ? BulkDeleteMenu.optionFor(script,
+                            selected[0]).label : "";
+                new Thread(() -> {
+                    // Pehle sync: warehouse ki bachi copies
+                    // Batches me aa kar yahin saaf/wapas hon
+                    try { BulkDropFolders.syncNow(this); }
+                    catch (Throwable ignored) {}
+                    final int moved = kind
+                            == BulkDeleteCleanup.KIND_RESTORE
+                        ? BulkDeleteCleanup.restoreBackup(this, p.number)
+                        : BulkDeleteCleanup.deleteDesign(
+                            this, p.number, kind);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, moved > 0
+                            ? (kind == BulkDeleteCleanup.KIND_RESTORE
+                                ? "Backup se wapas aa gaya ("
+                                    + moved + " files)."
+                                : label + " gallery saaf ho gaya ("
+                                    + moved + " files backup me).")
+                            : (kind == BulkDeleteCleanup.KIND_RESTORE
+                                ? "Backup khali hai."
+                                : label + " khali hai."),
+                            Toast.LENGTH_SHORT).show();
+                        refreshList();
+                    });
+                }).start();
             });
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);

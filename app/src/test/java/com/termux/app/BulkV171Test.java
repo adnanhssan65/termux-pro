@@ -60,17 +60,17 @@ public class BulkV171Test {
     }
 
     @Test
-    public void runPillOnlyWhenVideoAdded() throws Exception {
+    public void runPillScreenParSettingMeDoubleNahi() throws Exception {
         String dash = read(BASE + "BulkDashboardActivity.java");
         int run = dash.indexOf("private void showQuickRun()");
         assertTrue(run >= 0);
         String body = dash.substring(run,
             dash.indexOf("private LinearLayout quickRunRow", run));
-        // Pill default hidden, video ho to hi visible
+        // v180: Wallpaper/Live pill Run screen par hai
+        // (preview pass), Settings me double nahi; live
+        // design samne ho tab hi dikhta hai
+        assertTrue(body.contains("livePillRow(this,"));
         assertTrue(body.contains("pillRow.setVisibility(View.GONE)"));
-        assertTrue(body.contains("livePillVisibleForShown("));
-        assertTrue(body.contains("shownProjects, videoDesigns"));
-        assertTrue(body.contains("? View.VISIBLE : View.GONE"));
         // Video na ho to counts images par, Settings choice mehfooz
         assertTrue(body.contains("BulkProjects.sLiveMode = 0"));
         assertTrue(body.contains("BulkProjects.sLiveMode = savedMode"));

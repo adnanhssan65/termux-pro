@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -66,7 +67,9 @@ public final class BulkMediaPreview {
     static int swipeTarget(int current, int count,
                            float dx, float dy, float threshold) {
         if (count <= 0) return current;
-        if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 2) {
+        // v180: pehle 2x vertical shart thi — halka tirchha
+        // swipe bhi ruk jata tha, aage jata hi nahi tha
+        if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.2f) {
             return current;
         }
         int next = dx < 0 ? current + 1 : current - 1;
@@ -172,6 +175,26 @@ public final class BulkMediaPreview {
         root.addView(selectBtn, selectLp);
 
         final Runnable[] buildPage = new Runnable[1];
+        // v180: tez swipe par har page ka naya video player
+        // banta tha — 3-4 video ke baad decoder/surface jama
+        // ho kar swipe ruk jata tha. Ab page build ke beech
+        // chhota waqfa hai; beech walay swipe sirf target
+        // badalte hain, aakhri page ek dafa banta hai.
+        final Handler pageHandler = new Handler(Looper.getMainLooper());
+        final long[] lastBuildAt = {0};
+        final Runnable[] pendingBuild = {null};
+        final Runnable[] requestBuild = new Runnable[1];
+        // v180 images bhi video jaisi tez: agli/pichli ka
+        // cached thumbnail pehle se tayyar, full decode baad me.
+        // Cache size par mehdood hai, memory nahi bharegi.
+        final LruCache<String, Bitmap> imageCache =
+            new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+                @Override protected int sizeOf(String k, Bitmap b) {
+                    return b.getByteCount();
+                }
+            };
+        final java.util.concurrent.ExecutorService imagePool =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
         final Runnable updateSelect = () -> {
             boolean sel = selectEnabled && pager.selected(current[0]);
             GradientDrawable bg = new GradientDrawable();
@@ -199,6 +222,7 @@ public final class BulkMediaPreview {
         buildPage[0] = () -> {
           try {
             if (pager.count() <= 0) return;
+            lastBuildAt[0] = System.currentTimeMillis();
             current[0] = Math.max(0,
                 Math.min(pager.count() - 1, current[0]));
             if (cleanup[0] != null) {
@@ -218,10 +242,13 @@ public final class BulkMediaPreview {
                 cleanup[0] = buildVideo(a, dialog, pageBox, mediaBox, uri,
                     gen, generation, suppressClickUntil);
             } else if (uri != null) {
-                buildImage(a, dialog, mediaBox, uri, gen, generation);
+                cleanup[0] = buildImage(a, dialog, mediaBox, uri,
+                    gen, generation, imageCache, imagePool);
+                prefetchImageThumbs(a, pager, current[0],
+                    imageCache, imagePool);
             }
             attachSwipeTree(a, pageBox, pageBox, pager, current,
-                buildPage, suppressClickUntil);
+                requestBuild, suppressClickUntil);
             updateSelect.run();
           } catch (Throwable ignored) {
             // v179 crash guard: page na bane to preview band,
@@ -229,8 +256,46 @@ public final class BulkMediaPreview {
             try { dialog.dismiss(); } catch (Throwable ignored2) {}
           }
         };
+        requestBuild[0] = () -> {
+            // v180: waqfa sirf video player ke liye hai.
+            // Image page foran bane, warna swipe sust/atka
+            // lagta tha; cached thumbnail se foran dikhega.
+            boolean targetVideo = current[0] >= 0
+                && current[0] < pager.count()
+                && pager.video(current[0]);
+            if (!targetVideo) {
+                if (pendingBuild[0] != null) {
+                    pageHandler.removeCallbacks(pendingBuild[0]);
+                    pendingBuild[0] = null;
+                }
+                buildPage[0].run();
+                return;
+            }
+            long wait = 220 - (System.currentTimeMillis() - lastBuildAt[0]);
+            if (pendingBuild[0] != null) {
+                pageHandler.removeCallbacks(pendingBuild[0]);
+                pendingBuild[0] = null;
+            }
+            if (wait <= 0) {
+                buildPage[0].run();
+            } else {
+                // Select gola foran naye page wala dikhe,
+                // video page waqfay ke baad ek dafa bane
+                updateSelect.run();
+                pendingBuild[0] = () -> {
+                    pendingBuild[0] = null;
+                    if (dialog.isShowing()) buildPage[0].run();
+                };
+                pageHandler.postDelayed(pendingBuild[0], wait);
+            }
+        };
         dialog.setOnDismissListener(d -> {
+            if (pendingBuild[0] != null) {
+                pageHandler.removeCallbacks(pendingBuild[0]);
+                pendingBuild[0] = null;
+            }
             generation[0]++;
+            try { imagePool.shutdownNow(); } catch (Throwable ignored) {}
             if (cleanup[0] != null) {
                 try { cleanup[0].run(); } catch (Throwable ignored) {}
                 cleanup[0] = null;
@@ -266,14 +331,29 @@ public final class BulkMediaPreview {
                                         final int[] current,
                                         final Runnable[] buildPage,
                                         final long[] suppressClickUntil) {
+        // Ek hi touch halat poore page ke liye — pehle har
+        // view ka apna down tha, touch dusri view par jaye
+        // to hisaab reset ho kar swipe ruk jata tha
+        attachSwipeTree(a, view, pageBox, pager, current, buildPage,
+            suppressClickUntil, new float[2], new boolean[1]);
+    }
+
+    private static void attachSwipeTree(final Activity a, View view,
+                                        final FrameLayout pageBox,
+                                        final Pager pager,
+                                        final int[] current,
+                                        final Runnable[] buildPage,
+                                        final long[] suppressClickUntil,
+                                        final float[] down,
+                                        final boolean[] dragging) {
         if ("previewControls".equals(view.getTag())) return;
         attachSwipe(a, view, pageBox, pager, current, buildPage,
-            suppressClickUntil);
+            suppressClickUntil, down, dragging);
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
                 attachSwipeTree(a, group.getChildAt(i), pageBox, pager,
-                    current, buildPage, suppressClickUntil);
+                    current, buildPage, suppressClickUntil, down, dragging);
             }
         }
     }
@@ -283,17 +363,63 @@ public final class BulkMediaPreview {
                                     final Pager pager,
                                     final int[] current,
                                     final Runnable[] buildPage,
-                                    final long[] suppressClickUntil) {
-        final float[] down = new float[2];
+                                    final long[] suppressClickUntil,
+                                    final float[] down,
+                                    final boolean[] dragging) {
         view.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                down[0] = e.getX();
-                down[1] = e.getY();
-            } else if (e.getAction() == MotionEvent.ACTION_UP) {
-                float dx = e.getX() - down[0];
-                float dy = e.getY() - down[1];
-                int target = swipeTarget(current[0], pager.count(),
-                    dx, dy, BulkTheme.dp(a, 56));
+            int act = e.getActionMasked();
+            // v180: raw (screen) number — page hilne par view
+            // ke andar wala number badal jata tha, fasla
+            // ghalat ho kar swipe adhoora reh jata tha
+            if (act == MotionEvent.ACTION_DOWN) {
+                down[0] = e.getRawX();
+                down[1] = e.getRawY();
+                dragging[0] = false;
+                View page = pageBox.getChildAt(0);
+                if (page != null) {
+                    page.animate().cancel();
+                    page.setTranslationX(0);
+                }
+                // v180 audit: DOWN par true lazmi — warna
+                // image view touch stream hi nahi deta aur
+                // MOVE/UP kabhi ate hi nahi, swipe ruk jata hai
+                return true;
+            } else if (act == MotionEvent.ACTION_MOVE) {
+                float dx = e.getRawX() - down[0];
+                float dy = e.getRawY() - down[1];
+                if (Math.abs(dx) > BulkTheme.dp(a, 12)
+                        && Math.abs(dx) > Math.abs(dy)) {
+                    dragging[0] = true;
+                    View page = pageBox.getChildAt(0);
+                    if (page != null) {
+                        page.animate().cancel();
+                        page.setTranslationX(dx);
+                    }
+                    return true;
+                }
+            } else if (act == MotionEvent.ACTION_UP
+                    || act == MotionEvent.ACTION_CANCEL
+                    || act == MotionEvent.ACTION_POINTER_DOWN) {
+                float dx = e.getRawX() - down[0];
+                float dy = e.getRawY() - down[1];
+                int target = act != MotionEvent.ACTION_UP
+                    ? current[0]
+                    : swipeTarget(current[0], pager.count(),
+                        dx, dy, BulkTheme.dp(a, 40));
+                boolean wasDragging = dragging[0];
+                dragging[0] = false;
+                if (target == current[0] && wasDragging) {
+                    // Adhoora swipe: page wapas apni jagah,
+                    // atka nahi rehta
+                    View page = pageBox.getChildAt(0);
+                    if (page != null) {
+                        page.animate().translationX(0)
+                            .setDuration(140).start();
+                    }
+                    suppressClickUntil[0] =
+                        System.currentTimeMillis() + 350;
+                    return true;
+                }
                 if (target != current[0]) {
                     current[0] = target;
                     suppressClickUntil[0] =
@@ -302,6 +428,7 @@ public final class BulkMediaPreview {
                     // Halki slide: naya page swipe wali simt se aye
                     View page = pageBox.getChildAt(0);
                     if (page != null) {
+                        page.animate().cancel();
                         page.setTranslationX(dx < 0
                             ? BulkTheme.dp(a, 48) : -BulkTheme.dp(a, 48));
                         page.animate().translationX(0).setDuration(180)
@@ -316,48 +443,117 @@ public final class BulkMediaPreview {
 
     // ------------------------------------------------------------ image
 
-    private static void buildImage(final Activity a, final Dialog dialog,
-                                   FrameLayout mediaBox, final Uri uri,
-                                   final int gen, final int[] generation) {
+    /** Cached thumbnail (tez) — na mile to null, full decode chalega. */
+    private static Bitmap loadImageThumb(Activity a, Uri uri,
+            android.os.CancellationSignal signal) {
+        if (android.os.Build.VERSION.SDK_INT < 29) return null;
+        try {
+            return a.getContentResolver().loadThumbnail(uri,
+                new android.util.Size(720, 720), signal);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Agli/pichli image ka thumbnail pehle se cache me. */
+    private static void prefetchImageThumbs(final Activity a,
+            final Pager pager, final int pos,
+            final LruCache<String, Bitmap> cache,
+            final java.util.concurrent.ExecutorService pool) {
+        for (int d : new int[]{-1, 1}) {
+            final int target = pos + d;
+            if (target < 0 || target >= pager.count()
+                    || pager.video(target)) continue;
+            final Uri uri = pager.uri(target);
+            if (uri == null || cache.get(uri.toString()) != null) continue;
+            try {
+                pool.execute(() -> {
+                    if (cache.get(uri.toString()) != null) return;
+                    Bitmap thumb = loadImageThumb(a, uri, null);
+                    if (thumb != null) cache.put(uri.toString(), thumb);
+                });
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private static Runnable buildImage(final Activity a,
+            final Dialog dialog, FrameLayout mediaBox, final Uri uri,
+            final int gen, final int[] generation,
+            final LruCache<String, Bitmap> cache,
+            final java.util.concurrent.ExecutorService pool) {
         final ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setAdjustViewBounds(true);
         iv.setContentDescription("Image preview");
         mediaBox.addView(iv, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Bari (4K) image full decode par OOM de sakti hai — screen size ke
-        // hisab se sampled decode, background thread par.
-        final int req = Math.min(1440, Math.max(
+        // Cache me thumbnail ho to foran dikhao — swipe par
+        // kaali screen / intezar nahi ayega
+        Bitmap cached = cache.get(uri.toString());
+        if (cached != null) iv.setImageBitmap(cached);
+
+        final android.os.CancellationSignal[] signal =
+            {new android.os.CancellationSignal()};
+        // Bari (4K) image full decode par OOM de sakti hai —
+        // screen size ke hisab se sampled decode, pool par.
+        // Tez swipe par purana kaam generation dekh kar ruk
+        // jata hai, thread jama nahi hote.
+        final int req = Math.min(1280, Math.max(
             a.getResources().getDisplayMetrics().widthPixels,
             a.getResources().getDisplayMetrics().heightPixels));
-        new Thread(() -> {
-            Bitmap bmp = null;
-            try {
-                if (gen != generation[0]) return; // purana page
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                    if (in != null) BitmapFactory.decodeStream(in, null, bounds);
-                }
-                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                    BitmapFactory.Options opts = new BitmapFactory.Options();
-                    opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, req);
-                    try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                        if (in != null) bmp = BitmapFactory.decodeStream(in, null, opts);
+        try {
+            pool.execute(() -> {
+                Bitmap bmp = null;
+                try {
+                    if (gen != generation[0]) return;
+                    if (cached == null) {
+                        Bitmap thumb = loadImageThumb(a, uri, signal[0]);
+                        if (thumb != null) {
+                            cache.put(uri.toString(), thumb);
+                            a.runOnUiThread(() -> {
+                                if (dialog.isShowing()
+                                        && gen == generation[0]) {
+                                    iv.setImageBitmap(thumb);
+                                }
+                            });
+                        }
                     }
-                }
-            } catch (Throwable ignored) {}
-            final Bitmap result = bmp;
-            a.runOnUiThread(() -> {
-                if (!dialog.isShowing() || a.isFinishing() || a.isDestroyed()) return;
-                if (gen != generation[0]) return; // purana page
-                if (result != null) iv.setImageBitmap(result);
-                // Decode fail ho to kaali screen hi rahegi —
-                // poori bari tasveer dobara kholna app band
-                // kar sakta tha.
+                    if (gen != generation[0]) return;
+                    BitmapFactory.Options bounds =
+                        new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    try (InputStream in =
+                            a.getContentResolver().openInputStream(uri)) {
+                        if (in != null) BitmapFactory.decodeStream(
+                            in, null, bounds);
+                    }
+                    if (gen != generation[0]) return;
+                    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                        BitmapFactory.Options opts =
+                            new BitmapFactory.Options();
+                        opts.inSampleSize = sampleSize(
+                            bounds.outWidth, bounds.outHeight, req);
+                        try (InputStream in =
+                                a.getContentResolver().openInputStream(uri)) {
+                            if (in != null) bmp =
+                                BitmapFactory.decodeStream(in, null, opts);
+                        }
+                    }
+                } catch (Throwable ignored) {}
+                final Bitmap result = bmp;
+                a.runOnUiThread(() -> {
+                    if (!dialog.isShowing() || a.isFinishing()
+                            || a.isDestroyed()) return;
+                    if (gen != generation[0]) return;
+                    if (result != null) iv.setImageBitmap(result);
+                });
             });
-        }).start();
+        } catch (Throwable ignored) {}
+        return () -> {
+            try { signal[0].cancel(); } catch (Throwable ignored) {}
+        };
     }
 
     private static int sampleSize(int w, int h, int req) {
@@ -379,20 +575,33 @@ public final class BulkMediaPreview {
         poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mediaBox.addView(poster, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final android.os.CancellationSignal[] posterSignal =
+            {new android.os.CancellationSignal()};
         new Thread(() -> {
             Bitmap frame = null;
             android.media.MediaMetadataRetriever mmr = null;
             try {
-                mmr = new android.media.MediaMetadataRetriever();
-                mmr.setDataSource(a, uri);
-                // Chhota poster hi chahiye — poora 4K frame
-                // memory bhar sakta tha.
-                if (android.os.Build.VERSION.SDK_INT >= 27) {
-                    frame = mmr.getScaledFrameAtTime(0,
-                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        720, 720);
-                } else {
-                    frame = mmr.getFrameAtTime(0);
+                if (gen != generation[0]) return; // purana page
+                // v180: MediaStore ka cached thumbnail pehle —
+                // har swipe par retriever se frame nikaalna
+                // decoder se takrata tha, page sust ata tha
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    try {
+                        frame = a.getContentResolver().loadThumbnail(
+                            uri, new android.util.Size(512, 512),
+                            posterSignal[0]);
+                    } catch (Throwable ignored) {}
+                }
+                if (frame == null && gen == generation[0]) {
+                    mmr = new android.media.MediaMetadataRetriever();
+                    mmr.setDataSource(a, uri);
+                    if (android.os.Build.VERSION.SDK_INT >= 27) {
+                        frame = mmr.getScaledFrameAtTime(0,
+                            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                            512, 512);
+                    } else {
+                        frame = mmr.getFrameAtTime(0);
+                    }
                 }
             } catch (Throwable ignored) {
             } finally {
@@ -577,7 +786,11 @@ public final class BulkMediaPreview {
         return () -> {
             dismissed[0] = true;
             handler.removeCallbacks(ticker);
+            // Poster ka decoder kaam bhi rok do — puranay
+            // page ka kaam naye video se takrata tha
+            try { posterSignal[0].cancel(); } catch (Throwable ignored) {}
             try { videoView.stopPlayback(); } catch (Throwable ignored) {}
+            try { videoView.setVideoURI(null); } catch (Throwable ignored) {}
         };
     }
 

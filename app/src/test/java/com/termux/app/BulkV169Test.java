@@ -85,7 +85,8 @@ public class BulkV169Test {
         assertTrue(gal.contains("BulkRunHelper.showSettings(this,"));
         assertFalse(gal.contains("addChoiceRow"));
         // Duplicate Add ke baad project select wali Stage screen
-        // par (Drop Box ke neeche), Live pill wahi already hai;
+        // par (Drop Box ke neeche); Wallpaper/Live pill screen
+        // par hai (v180 preview pass), Settings me double nahi;
         // Stage gear bhi wohi ek Settings kholta hai
         String stage = read(BASE + "BulkStageActivity.java");
         assertTrue(stage.contains("body.addView(duplicateRow(), panelLp(12));"));
@@ -105,7 +106,7 @@ public class BulkV169Test {
         String gal = read(BASE + "BulkGalleryActivity.java");
         // Video grid header me theme button nahi, image jaisa gear
         assertFalse(gal.contains("mVideoMode ? BulkTheme.themeButton(this)"));
-        assertTrue(gal.contains("gearButton()));"));
+        assertTrue(gal.contains("gearButton(), v -> onBackPressed()));"));
         // Add dabane par video ke liye alag hamesha-COPY rasta nahi:
         // wohi Add Mode preset / Manual Copy-Move popup
         int add = gal.indexOf("private void onAddPressed()");
@@ -138,9 +139,17 @@ public class BulkV169Test {
         assertTrue(live >= 0);
         String liveBody = rh.substring(live,
             rh.indexOf("public static LinearLayout livePillRow", live));
-        assertTrue(liveBody.contains("BulkStrings.ONLY_IMAGES"));
-        assertTrue(liveBody.contains("BulkStrings.ONLY_VIDEO"));
-        assertTrue(liveBody.contains("BulkStrings.BOTH_OPTION"));
+        // Settings LIVE me sirf Mockup + Sound; Wallpaper|Live
+        // pill screen par hai, BOTH option gaya (wapas nahi)
+        assertFalse(liveBody.contains("BulkStrings.WALLPAPER_PILL"));
+        assertFalse(liveBody.contains("BulkStrings.LIVE_WALLPAPER_PILL"));
+        assertFalse(liveBody.contains("BulkStrings.BOTH_OPTION"));
+        String pillBody = rh.substring(
+            rh.indexOf("public static LinearLayout livePillRow"),
+            rh.indexOf("private static void refreshSettingsSize", live));
+        assertTrue(pillBody.contains("BulkStrings.WALLPAPER_PILL"));
+        assertTrue(pillBody.contains("BulkStrings.LIVE_WALLPAPER_PILL"));
+        assertFalse(pillBody.contains("BulkStrings.BOTH_OPTION"));
         assertTrue(liveBody.contains("BulkStrings.MOCKUP_MODE"));
         assertTrue(liveBody.contains("TIKTOK_MODE_OPTION"));
         assertTrue(liveBody.contains("THREADS_MODE_OPTION"));
@@ -228,7 +237,7 @@ public class BulkV169Test {
         assertTrue(grid >= 0);
         String gridBody = gal.substring(grid,
             gal.indexOf("private View buildToolbarBlock()", grid));
-        assertTrue(gridBody.contains("gearButton()));"));
+        assertTrue(gridBody.contains("gearButton(), v -> onBackPressed()));"));
         assertFalse(gridBody.contains("themeButton"));
         // Gear wohi complete setting menu kholta hai
         assertTrue(gal.contains(

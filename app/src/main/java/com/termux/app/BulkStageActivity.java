@@ -708,21 +708,25 @@ public class BulkStageActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 56)));
         mLinkView = systemPickerLink();
         body.addView(mLinkView);
+        // v180: Wallpaper/Live chhota pill yahin hai,
+        // Settings me double nahi.
         LinearLayout pillRow = BulkRunHelper.livePillRow(this, null);
         LinearLayout.LayoutParams prp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
-        prp.topMargin = BulkTheme.dp(this, 12);
+        // v180: pill System Picker ke bilkul neeche, space kam;
+        // neeche wala box bhi thoda upar.
+        prp.topMargin = BulkTheme.dp(this, 2);
         pillRow.setLayoutParams(prp);
         mLivePillView = pillRow;
         body.addView(pillRow);
         mStep1View = step1Panel();
-        body.addView(mStep1View, panelLp(12));
+        body.addView(mStep1View, panelLp(8));
         mDropBoxView = dropBoxPanel();
-        body.addView(mDropBoxView, panelLp(12));
+        body.addView(mDropBoxView, panelLp(8));
         // v169 correction: Sirf Duplicate yahan hai — Add ke baad
         // project select wali isi screen par jahan zaroorat hai
-        // (Live pill upar already hai). Setting popup me nahi;
+        // Wallpaper/Live pill upar hai, Settings me double nahi;
         // Preview Added Images ki zaroorat nahi, wo khatam.
         body.addView(duplicateRow(), panelLp(12));
 
@@ -1592,6 +1596,20 @@ public class BulkStageActivity extends Activity {
         mStagedCount.setTextColor(BulkTheme.textSub(this));
         mStagedCount.setTypeface(android.graphics.Typeface.MONOSPACE);
         LinearLayout dropHeader = headerRow(BulkStrings.t(this, BulkStrings.DROP_BOX), mStagedCount);
+        // v180: eye upar header me hai, images ke neeche nahi —
+        // View full / View less wahin se, neeche scroll nahi.
+        ImageView eye = toolbarButton(R.drawable.ic_bulk_eye, BulkTheme.textSub(this));
+        eye.setContentDescription("View full / View less");
+        eye.setOnClickListener(v -> {
+            if (mStaged.isEmpty()) return;
+            mDropExpanded = !mDropExpanded;
+            refreshStagedViews();
+        });
+        LinearLayout.LayoutParams eyeLp = new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 30), BulkTheme.dp(this, 30));
+        eyeLp.rightMargin = BulkTheme.dp(this, 8);
+        eye.setLayoutParams(eyeLp);
+        dropHeader.addView(eye, dropHeader.getChildCount() - 1);
         // v133: header par tap = compact <-> full grid toggle
         dropHeader.setClickable(true);
         dropHeader.setOnClickListener(v -> {
@@ -1600,6 +1618,13 @@ public class BulkStageActivity extends Activity {
             refreshStagedViews();
         });
         panel.addView(dropHeader);
+
+        // v180: baqi options sab upar pehle jese — grid, select,
+        // delete images ke neeche nahi, header ke foran baad.
+        mToolbarNormal = buildToolbarNormal();
+        panel.addView(mToolbarNormal);
+        mToolbarSelect = buildToolbarSelect();
+        panel.addView(mToolbarSelect);
 
         // v133: compact preview row — pehli 3 thumbs + "+N View all"
         // tile; tap = poora grid (neeche wala, bilkul purana)
@@ -1616,12 +1641,6 @@ public class BulkStageActivity extends Activity {
             refreshStagedViews();
         });
         panel.addView(mDropPreviewRow);
-
-        // Toolbar (v126, barqarar) — sirf jab staging khaali na ho
-        mToolbarNormal = buildToolbarNormal();
-        panel.addView(mToolbarNormal);
-        mToolbarSelect = buildToolbarSelect();
-        panel.addView(mToolbarSelect);
 
         // Khaali halat: design ka dashed box
         mDropEmpty = new TextView(this);
@@ -1693,23 +1712,16 @@ public class BulkStageActivity extends Activity {
     }
 
     private LinearLayout buildToolbarNormal() {
-        // v179: eye + grid LEFT, select + delete RIGHT.
-        // Eye = View full / View less, neeche scroll nahi karna.
+        // v180: grid LEFT, select + delete RIGHT.
+        // Eye upar Drop Box header me hai, neeche nahi.
         LinearLayout row = toolbarRowBase();
-        ImageView eye = toolbarButton(R.drawable.ic_bulk_eye, BulkTheme.textSub(this));
-        eye.setOnClickListener(v -> {
-            if (mStaged.isEmpty()) return;
-            mDropExpanded = !mDropExpanded;
-            refreshStagedViews();
-        });
-        row.addView(eye);
         ImageView grid = toolbarButton(R.drawable.ic_bulk_grid, BulkTheme.textSub(this));
         grid.setOnClickListener(v -> {
             mCols = BulkStaging.nextColumns(mCols);
             persistStage();
             refreshStagedViews();
         });
-        row.addView(grid, toolbarBtnLp(8));
+        row.addView(grid);
         row.addView(new View(this), new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageView select = toolbarButton(R.drawable.ic_bulk_select, BulkTheme.textSub(this));

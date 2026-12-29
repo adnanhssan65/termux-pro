@@ -253,22 +253,7 @@ public final class BulkRunHelper {
     public static void runCommandInPopup(final Activity a, final BulkProjects.ProjectInfo p,
                                          final String pipedCommand) {
         if (a == null || p == null || pipedCommand == null) return;
-        dispatchView(a, p, pipedCommand, null,
-            BulkDeleteCleanup.KIND_NONE);
-    }
-
-    /**
-     * v177: Delete popup ka rasta — syncNow ke BAAD, runner
-     * command se PEHLE batch/shared copies gallery samet saaf
-     * (BulkDeleteCleanup), phir runner ka purana delete.
-     * Restore par cleanup nahi hota.
-     */
-    public static void runDeleteCommand(final Activity a,
-                                        final BulkProjects.ProjectInfo p,
-                                        final String pipedCommand,
-                                        final int cleanupKind) {
-        if (a == null || p == null || pipedCommand == null) return;
-        dispatchView(a, p, pipedCommand, null, cleanupKind);
+        dispatchView(a, p, pipedCommand, null);
     }
 
     // ------------------------------------------------------------ v151: run ka rasta
@@ -286,7 +271,7 @@ public final class BulkRunHelper {
      *    nahi ati) aur maujooda console popup sirf SHOWPIECE
      *    ban kar dikhta hai (display-only).
      * Ye dispatch Run (startRun + Manual jawab popup) aur
-     * Delete (runCommandInPopup) se bulta hai — koi add/import
+     * runCommandInPopup se bulta hai — koi add/import
      * flow isay NAHI bulata.
      * Na sRunActive guard hai, na post-run mirror thread —
      * mirror + registration Dashboard/Add/Projects ke sync
@@ -295,8 +280,7 @@ public final class BulkRunHelper {
     private static void dispatchRun(final Activity a, final BulkProjects.ProjectInfo p,
                                     final String pipedCommand, final Runnable onLaunched) {
         BulkLog.add(BulkStrings.format(a, BulkStrings.LOG_RUN_START, p.displayName()));
-        dispatchView(a, p, pipedCommand, onLaunched,
-            BulkDeleteCleanup.KIND_NONE);
+        dispatchView(a, p, pipedCommand, onLaunched);
     }
 
     /**
@@ -375,12 +359,11 @@ public final class BulkRunHelper {
         if (a == null || p == null) return;
         final String cmd = BulkProjects.effectiveCommand(p, "batch");
         if (cmd == null) return;
-        dispatchView(a, p, cmd, null,
-            BulkDeleteCleanup.KIND_NONE);
+        dispatchView(a, p, cmd, null);
     }
 
     /**
-     * Asal dispatch — Run, Batch aur Delete teeno ka engine
+     * Asal dispatch — Run aur Batch dono ka engine
      * yahin se terminal session banta hai. View ka faisla
      * More Settings ki Run View switch se: ON = terminal
      * samne, OFF (default) = peeche naya session +
@@ -404,19 +387,12 @@ public final class BulkRunHelper {
      * bilkul wahi input jo staging/fetch bharta hai).
      */
     private static void dispatchView(final Activity a, final BulkProjects.ProjectInfo p,
-                                     final String pipedCommand, final Runnable onLaunched,
-                                     final int cleanupKind) {
+                                     final String pipedCommand, final Runnable onLaunched) {
         new Thread(() -> {
             try { BulkDropFolders.syncNow(a); } catch (Exception ignored) {}
-            // v177: Delete ho to sync ke baad batch/shared copies
-            // gallery samet saaf, phir runner ka purana delete.
-            // Sync pehle is liye ke warehouse ki bachi copies
-            // Batches me aa kar yahin saaf hon, baad me gallery
-            // me wapas na ayen.
-            try {
-                BulkDeleteCleanup.cleanupBeforeRunner(
-                    a, p.number, cleanupKind);
-            } catch (Throwable ignored) {}
+            // v180: Delete yahan se nahi chalta — har Delete
+            // option app khud karti hai (BulkDeleteCleanup),
+            // count walay roots hi saaf hote hain.
             // v155 Auto Recreate: is project ka drop set bhi
             // pakka karo (syncNow tamam known ka karti hai —
             // ye usi project par doosri, seedhi pakar hai)
@@ -1547,25 +1523,11 @@ public final class BulkRunHelper {
     }
 
 
-    /** LIVE ke andar: Sirf Images/Video/Dono + Mockup Mode + Sound. */
+    /** LIVE ke andar sirf Mockup Mode + Sound.
+     *  Wallpaper/Live choice screen walay chhotay pill par hai,
+     *  Settings me double nahi. */
     public static void refreshLiveSection(LinearLayout group, Activity a) {
         group.removeAllViews();
-        int mode = BulkRunSettings.liveMode(a);
-        group.addView(optionRow(a,
-            BulkStrings.t(a, BulkStrings.ONLY_IMAGES),
-            mode == BulkRunSettings.LIVE_IMAGES,
-            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_IMAGES);
-                refreshLiveSection(group, a); }));
-        group.addView(optionRow(a,
-            BulkStrings.t(a, BulkStrings.ONLY_VIDEO),
-            mode == BulkRunSettings.LIVE_VIDEO,
-            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_VIDEO);
-                refreshLiveSection(group, a); }));
-        group.addView(optionRow(a,
-            BulkStrings.t(a, BulkStrings.BOTH_OPTION),
-            mode == BulkRunSettings.LIVE_BOTH,
-            () -> { BulkRunSettings.setLiveMode(a, BulkRunSettings.LIVE_BOTH);
-                refreshLiveSection(group, a); }));
         group.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.MOCKUP_MODE)));
         String mm = BulkRunSettings.mockupMode(a);
         group.addView(optionRow(a, BulkStrings.t(a, BulkStrings.TIKTOK_MODE_OPTION),
@@ -1586,30 +1548,32 @@ public final class BulkRunHelper {
                 refreshLiveSection(group, a); }));
     }
 
-    /** Wallpaper / Live Wallpaper pill row (preview jaisa). */
+    /** Wallpaper / Live Wallpaper — chhota professional
+     *  segmented pill, ek hi dabba andar do hisay. */
     public static LinearLayout livePillRow(final Activity a,
             final Runnable onChanged) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBackground(BulkTheme.pillBg(a));
+        row.setPadding(BulkTheme.dp(a, 3), BulkTheme.dp(a, 3),
+            BulkTheme.dp(a, 3), BulkTheme.dp(a, 3));
         final TextView[] pills = new TextView[2];
         final Runnable[] sync = new Runnable[1];
         String[] labels = {
             BulkStrings.t(a, BulkStrings.WALLPAPER_PILL),
-            "▶ " + BulkStrings.t(a, BulkStrings.LIVE_WALLPAPER_PILL)};
+            "\u25b6 " + BulkStrings.t(a, BulkStrings.LIVE_WALLPAPER_PILL)};
         for (int i = 0; i < 2; i++) {
             final int idx = i;
             TextView pill = new TextView(a);
             pill.setText(labels[i]);
-            pill.setTextSize(13.5f);
+            pill.setTextSize(12f);
             pill.setGravity(android.view.Gravity.CENTER);
-            pill.setPadding(BulkTheme.dp(a, 18), BulkTheme.dp(a, 8),
-                BulkTheme.dp(a, 18), BulkTheme.dp(a, 8));
+            pill.setPadding(BulkTheme.dp(a, 14), BulkTheme.dp(a, 5),
+                BulkTheme.dp(a, 14), BulkTheme.dp(a, 5));
             pill.setClickable(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            pill.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) lp.leftMargin = BulkTheme.dp(a, 10);
-            pill.setLayoutParams(lp);
+                ViewGroup.LayoutParams.WRAP_CONTENT));
             pill.setOnClickListener(v -> {
                 BulkRunSettings.setLiveMode(a, idx == 0
                     ? BulkRunSettings.LIVE_IMAGES
@@ -1626,9 +1590,9 @@ public final class BulkRunHelper {
             for (int i = 0; i < 2; i++) {
                 boolean sel = (i == 1) == live;
                 pills[i].setBackground(sel
-                    ? BulkTheme.primaryBg(a) : BulkTheme.pillBg(a));
+                    ? BulkTheme.primaryBg(a) : null);
                 pills[i].setTextColor(sel ? android.graphics.Color.WHITE
-                    : BulkTheme.textMain(a));
+                    : BulkTheme.textSub(a));
                 pills[i].setTypeface(sel
                     ? android.graphics.Typeface.DEFAULT_BOLD
                     : android.graphics.Typeface.DEFAULT);

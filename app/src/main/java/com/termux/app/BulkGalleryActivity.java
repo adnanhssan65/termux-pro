@@ -1,6 +1,7 @@
 package com.termux.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ContentUris;
 import android.content.Intent;
 import android.database.Cursor;
@@ -245,6 +246,12 @@ public class BulkGalleryActivity extends Activity {
     private LinearLayout mLockPill;
     private ImageView mLockIcon;
     private TextView mLockLabel;
+    // v180: selected media gallery Recycle Bin me bhejne wala pill
+    private LinearLayout mDeletePill;
+    private ImageView mDeleteIcon;
+    private TextView mDeleteLabel;
+    private Set<Long> mTrashPendingIds;
+    private boolean mTrashPendingVideo;
 
     // Drag-select state (positions — display order par hisaab)
     private boolean mDragging = false;
@@ -511,21 +518,35 @@ public class BulkGalleryActivity extends Activity {
             if (c == null) return false;
             java.util.Set<Long> missing = missingIds(null, false);
             Map<String, Bucket> map = new LinkedHashMap<>();
+            int total = 0;
+            long allCover = -1;
             while (c.moveToNext()) {
                 long id = c.getLong(0);
                 // v179: delete wali entry count/cover me nahi
                 if (missing != null && missing.contains(id)) continue;
                 // v132: sab se pehli row (DATE_ADDED DESC = sab se
                 // nayi image) hi "All Images" ka cover hai
-                if (mAllCoverId < 0) mAllCoverId = id;
+                if (allCover < 0) allCover = id;
                 // v170: map BUCKET_ID par nahi, display name par
                 // hai — ek naam ek row (addToBucket)
                 addToBucket(map, c.getString(1), c.getString(2), "Images", id);
-                mTotalCount++;
+                total++;
             }
             loadBucketMeta(map, missing, false);
-            mBuckets.addAll(map.values());
-            sortBuckets(mBuckets, false);
+            // v180 audit: local list pehle, UI thread par swap —
+            // trash ke baad dobara load par count/cover taaza,
+            // purani list me jama nahi hota
+            List<Bucket> buckets = new ArrayList<>(map.values());
+            sortBuckets(buckets, false);
+            final int totalFinal = total;
+            final long allCoverFinal = allCover;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mBuckets.clear();
+                mBuckets.addAll(buckets);
+                mTotalCount = totalFinal;
+                mAllCoverId = allCoverFinal;
+            });
             return true;
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "MediaStore buckets nahi mile: " + e);
@@ -548,23 +569,35 @@ public class BulkGalleryActivity extends Activity {
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Video.Media._ID,
                     MediaStore.Video.Media.BUCKET_ID,
-                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME},
+                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+                    MediaStore.MediaColumns.DATA,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
+                    MediaStore.MediaColumns.MIME_TYPE},
                 null, null, MediaStore.Video.Media.DATE_ADDED + " DESC");
-            if (c == null) return false;
-            java.util.Set<Long> missing = missingIds(null, true);
+            if (c == null) return loadVideoBucketsLegacy();
+            // v180: EK hi pass — pehle bucket, ghost-check aur
+            // sort-meta ke liye teen dafa poori video list scan
+            // hoti thi (har file par File.exists bhi), isi liye
+            // video select der se ata tha
             Map<String, Bucket> map = new LinkedHashMap<>();
             List<Bucket> buckets = new ArrayList<>();
             int total = 0;
             long allCover = -1;
             while (c.moveToNext()) {
                 long id = c.getLong(0);
-                if (missing != null && missing.contains(id)) continue;
+                String data = c.isNull(3) ? null : c.getString(3);
+                long size = c.isNull(4) ? -1L : c.getLong(4);
+                if (size == 0L || (data != null && !data.isEmpty()
+                        && !new java.io.File(data).exists())) continue;
                 if (allCover < 0) allCover = id;
                 // v170: video buckets bhi naam par merge (image jaisa)
                 addToBucket(map, c.getString(1), c.getString(2), "Videos", id);
+                applyBucketMeta(map, c.getString(2), "Videos",
+                    c.isNull(5) ? 0L : c.getLong(5), Math.max(0L, size),
+                    c.getString(6));
                 total++;
             }
-            loadBucketMeta(map, missing, true);
             buckets.addAll(map.values());
             sortBuckets(buckets, true);
             // v179 crash guard: list UI thread par hi badlo,
@@ -582,6 +615,57 @@ public class BulkGalleryActivity extends Activity {
             return true;
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "MediaStore video buckets nahi mile: " + e);
+            // v180 audit: one-pass query fail ho to purana
+            // rasta — gallery khaali nahi hoti
+            return loadVideoBucketsLegacy();
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    /**
+     * v180 audit fallback: purani video bucket query
+     * (bucket + missingIds + loadBucketMeta alag pass) —
+     * sirf tab jab one-pass query fail ho jaye.
+     */
+    private boolean loadVideoBucketsLegacy() {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.BUCKET_ID,
+                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME},
+                null, null, MediaStore.Video.Media.DATE_ADDED + " DESC");
+            if (c == null) return false;
+            java.util.Set<Long> missing = missingIds(null, true);
+            Map<String, Bucket> map = new LinkedHashMap<>();
+            int total = 0;
+            long allCover = -1;
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                if (missing != null && missing.contains(id)) continue;
+                if (allCover < 0) allCover = id;
+                addToBucket(map, c.getString(1), c.getString(2),
+                    "Videos", id);
+                total++;
+            }
+            loadBucketMeta(map, missing, true);
+            List<Bucket> buckets = new ArrayList<>(map.values());
+            sortBuckets(buckets, true);
+            final int totalFinal = total;
+            final long allCoverFinal = allCover;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mVideoBuckets.clear();
+                mVideoBuckets.addAll(buckets);
+                mVideoTotalCount = totalFinal;
+                mVideoAllCoverId = allCoverFinal;
+            });
+            return true;
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG,
+                "MediaStore video buckets fallback fail: " + e);
             return false;
         } finally {
             if (c != null) c.close();
@@ -599,10 +683,18 @@ public class BulkGalleryActivity extends Activity {
             c = getContentResolver().query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Video.Media._ID,
-                    MediaStore.Video.Media.DURATION},
+                    MediaStore.Video.Media.DURATION,
+                    MediaStore.MediaColumns.DATA,
+                    MediaStore.MediaColumns.SIZE},
                 sel, args, MediaStore.Video.Media.DATE_ADDED + " DESC");
             if (c != null) {
                 while (c.moveToNext()) {
+                    // v180: ghost (delete ho chuki) video isi
+                    // pass me bahar — alag missingIds scan nahi
+                    String data = c.isNull(2) ? null : c.getString(2);
+                    long size = c.isNull(3) ? -1L : c.getLong(3);
+                    if (size == 0L || (data != null && !data.isEmpty()
+                            && !new java.io.File(data).exists())) continue;
                     long id = c.getLong(0);
                     out.add(id);
                     durations.put(id, c.isNull(1) ? 0L : c.getLong(1));
@@ -610,6 +702,45 @@ public class BulkGalleryActivity extends Activity {
             }
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "MediaStore videos nahi mili: " + e);
+            // v180 audit: one-pass fail ho to purani query —
+            // folder khaali nahi dikhta
+            return loadVideoIdsLegacy(bucketIds);
+        } finally {
+            if (c != null) c.close();
+        }
+        if (c == null) return loadVideoIdsLegacy(bucketIds);
+        mVideoDurations = durations;
+        return out;
+    }
+
+    /** Purani video ids query (fallback): {_ID, DURATION} + missingIds. */
+    private List<Long> loadVideoIdsLegacy(List<String> bucketIds) {
+        List<Long> out = new ArrayList<>();
+        java.util.Map<Long, Long> durations = new java.util.HashMap<>();
+        Cursor c = null;
+        try {
+            String sel = bucketSelection(
+                MediaStore.Video.Media.BUCKET_ID, bucketIds);
+            String[] args = bucketSelectionArgs(bucketIds);
+            c = getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.DURATION},
+                sel, args, MediaStore.Video.Media.DATE_ADDED + " DESC");
+            java.util.Set<Long> missing = missingIds(bucketIds, true);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    if (missing != null && missing.contains(id)) {
+                        continue;
+                    }
+                    out.add(id);
+                    durations.put(id, c.isNull(1) ? 0L : c.getLong(1));
+                }
+            }
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG,
+                "MediaStore videos fallback fail: " + e);
         } finally {
             if (c != null) c.close();
         }
@@ -632,6 +763,11 @@ public class BulkGalleryActivity extends Activity {
             showFolders();
             return;
         }
+        // v180: video folders foran dikhao (cache/All Videos),
+        // taaza list peeche load ho kar wahin refresh hogi —
+        // pehle poora scan khatam honay tak purani screen
+        // atki rehti thi, video select sust lagta tha
+        showFolders();
         new Thread(() -> {
             try { loadVideoBuckets(); } catch (Throwable ignored) {}
             runOnUiThread(() -> {
@@ -1040,6 +1176,15 @@ public class BulkGalleryActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_TRASH) {
+            // System confirm OK = Recycle Bin me gaye; cancel
+            // par selection/grid bilkul waisa hi rehta hai
+            if (resultCode == RESULT_OK && mTrashPendingIds != null) {
+                applyTrashedIds(mTrashPendingIds, mTrashPendingVideo);
+            }
+            mTrashPendingIds = null;
+            return;
+        }
         if (requestCode != REQ_SYS_PICK || resultCode != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         android.content.ClipData clip = data.getClipData();
@@ -1181,15 +1326,18 @@ public class BulkGalleryActivity extends Activity {
         final List<String> bucketSnapshot = mBucketIds;
         new Thread(() -> {
           try {
-            // Delete ke baad blank boxes na ayen: grid se pehle
-            // ghost entries force saaf
-            BulkMediaRegister.purgeGhostEntries(this, true);
-            // v179: purge ke baad bhi jo entry reh jaye (scope se
-            // bahar / delete na ho sakay) wo grid me khaali box
-            // nahi banegi — file gayab wali id yahin bahar hai
-            final List<Long> ids = BulkGalleryState.visibleIds(
-                loadIds(bucketSnapshot),
-                missingIds(bucketSnapshot, mVideoMode));
+            // v180: har grid khulne par force ghost-purge nahi
+            // (throttle wala hi — onCreate par ho chuka hota
+            // hai); khaali box phir bhi nahi ayega kyunke
+            // file-gayab id neeche filter se bahar hai. Video
+            // me ye filter loadVideoIds ke ek hi pass me hai,
+            // alag missingIds scan sirf image par hai
+            BulkMediaRegister.purgeGhostEntries(this, false);
+            final List<Long> ids = mVideoMode
+                ? loadIds(bucketSnapshot)
+                : BulkGalleryState.visibleIds(
+                    loadIds(bucketSnapshot),
+                    missingIds(bucketSnapshot, false));
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()
                         || gridGen != mGridGeneration || !mInGrid) return;
@@ -1218,7 +1366,7 @@ public class BulkGalleryActivity extends Activity {
                     ? BulkStrings.format(this, BulkStrings.VIDEO_GRID_SUBTITLE, mProjectNumber)
                     : BulkStrings.t(this, BulkStrings.VIDEO_GRID_SUBTITLE_GENERIC))
                 : BulkStrings.t(this, BulkStrings.ADD_WALLPAPERS_SUBTITLE),
-            gearButton()));
+            gearButton(), v -> onBackPressed()));
 
         // v131 (Defect 2 fix): toolbar EK hi block ki surat me header
         // ke foran neeche — kisi scrollable/weighted container ke
@@ -1432,14 +1580,6 @@ public class BulkGalleryActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         bar.addView(chips);
 
-        mCountLabel = new TextView(this);
-        mCountLabel.setTextColor(BulkTheme.accent(this));
-        mCountLabel.setTextSize(14);
-        mCountLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        mCountLabel.setPadding(0, BulkTheme.dp(this, 7), 0, BulkTheme.dp(this, 7));
-        mCountLabel.setLayoutParams(chipFlowLp());
-        chips.addView(mCountLabel);
-
         mSelectAllBtn = toolPillText(BulkStrings.t(this, BulkStrings.SELECT_ALL));
         mSelectAllBtn.setOnClickListener(v -> {
             // v132: LOCK on ho to Select All sirf ADD karta hai —
@@ -1480,6 +1620,24 @@ public class BulkGalleryActivity extends Activity {
         clearPill.setLayoutParams(chipFlowLp());
         chips.addView(clearPill);
 
+        // v180: Delete upar Clear ke sath — selected
+        // images/videos yahin se gallery Recycle Bin me jayen,
+        // file manager jana na pare. Design wohi tool pill hai;
+        // selected na ho to halka, tap par confirm pehle.
+        mDeletePill = toolPill(R.drawable.ic_bulk_trash);
+        mDeletePill.setPadding(BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 7), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 7));
+        mDeleteIcon = (ImageView) mDeletePill.getChildAt(0);
+        mDeleteLabel = (TextView) mDeletePill.getChildAt(1);
+        mDeleteLabel.setText(BulkStrings.t(this, BulkStrings.DELETE));
+        mDeleteLabel.setTextSize(13);
+        mDeletePill.setContentDescription(
+            BulkStrings.t(this, BulkStrings.DELETE));
+        mDeletePill.setOnClickListener(v -> confirmDeleteSelected());
+        mDeletePill.setLayoutParams(chipFlowLp());
+        chips.addView(mDeletePill);
+
         LinearLayout sortPill = toolPill(R.drawable.ic_bulk_sort);
         mSortLabel = (TextView) sortPill.getChildAt(1);
         sortPill.setOnClickListener(v -> {
@@ -1506,6 +1664,17 @@ public class BulkGalleryActivity extends Activity {
         });
         gridPill.setLayoutParams(chipFlowLp());
         chips.addView(gridPill);
+
+        // v180: selected number neeche right, jahan pehle
+        // Delete tha — kitni select ho chuki hain wahan dikhe
+        mCountLabel = new TextView(this);
+        mCountLabel.setTag("alignRight");
+        mCountLabel.setTextColor(BulkTheme.accent(this));
+        mCountLabel.setTextSize(14);
+        mCountLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mCountLabel.setPadding(0, BulkTheme.dp(this, 7), 0, BulkTheme.dp(this, 7));
+        mCountLabel.setLayoutParams(chipFlowLp());
+        chips.addView(mCountLabel);
 
         // Add row — pakki height 42dp (v132 redesign): full-width
         // Add (n) button (Sort/Grid row ke neeche, jahan pehle
@@ -1592,7 +1761,11 @@ public class BulkGalleryActivity extends Activity {
                 MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
                 int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
                 int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
-                if (x > 0 && x + cw > avail) {
+                // v180 audit: selected count (alignRight) pakka
+                // neeche wali line par — chips wali line me
+                // kabhi nahi ghusta, jagah ho ya na ho
+                if (x > 0 && ("alignRight".equals(child.getTag())
+                        || x + cw > avail)) {
                     totalH += lineH;
                     x = 0;
                     lineH = 0;
@@ -1617,10 +1790,17 @@ public class BulkGalleryActivity extends Activity {
                 MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
                 int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
                 int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
-                if (x > getPaddingLeft() && x - getPaddingLeft() + cw > avail) {
+                if (x > getPaddingLeft()
+                        && ("alignRight".equals(child.getTag())
+                            || x - getPaddingLeft() + cw > avail)) {
                     y += lineH;
                     x = getPaddingLeft();
                     lineH = 0;
+                }
+                // v180 selected number neeche wali line par right
+                if ("alignRight".equals(child.getTag())) {
+                    int rightX = getPaddingLeft() + avail - cw;
+                    if (rightX > x) x = rightX;
                 }
                 child.layout(x + lp.leftMargin, y + lp.topMargin,
                     x + lp.leftMargin + child.getMeasuredWidth(),
@@ -1843,6 +2023,20 @@ public class BulkGalleryActivity extends Activity {
         if (mGridLabel != null) {
             mGridLabel.setText(cols() + "x");
         }
+        if (mDeletePill != null) {
+            // v180 audit: LOCK on ho to Delete band — locked
+            // selection trash me nahi jayegi
+            boolean canDelete = n > 0 && !mLocked;
+            mDeletePill.setEnabled(canDelete);
+            mDeletePill.setAlpha(canDelete ? 1f : 0.45f);
+            mDeletePill.setBackground(canDelete
+                ? BulkTheme.primaryBg(this) : toolPillBg(false));
+            int fg = canDelete ? BulkTheme.onAccent(this)
+                : BulkTheme.danger(this);
+            if (mDeleteIcon != null) mDeleteIcon.setColorFilter(fg,
+                android.graphics.PorterDuff.Mode.SRC_IN);
+            if (mDeleteLabel != null) mDeleteLabel.setTextColor(fg);
+        }
         // v132: Lock pill — on ho to accent style + "Locked" label
         if (mLockPill != null && mLockLabel != null) {
             mLockLabel.setText(BulkStrings.t(this,
@@ -1854,6 +2048,99 @@ public class BulkGalleryActivity extends Activity {
         }
         if (mAdapter != null) mAdapter.notifyDataSetChanged();
         BulkFonts.applyToTree(this, mGrid);
+    }
+
+    private static final int REQ_TRASH = 48;
+
+    /**
+     * v180: selected images/videos yahin se gallery Recycle
+     * Bin me — pehle app confirm, phir system ka trash
+     * confirm. Hamesha wala delete kabhi nahi: Android 11 se
+     * purana ho to kuch delete hi nahi hota.
+     */
+    private void confirmDeleteSelected() {
+        if (mLocked || mSelectedIds.isEmpty()) return;
+        final Set<Long> ids = new HashSet<>(mSelectedIds);
+        final boolean video = mVideoMode;
+        BulkTheme.showConfirmCenterBlur(this,
+            BulkStrings.t(this, BulkStrings.DELETE_RECYCLE_TITLE),
+            BulkStrings.format(this,
+                BulkStrings.DELETE_RECYCLE_MSG_FMT, ids.size()),
+            BulkStrings.t(this, BulkStrings.DELETE),
+            () -> startTrashRequest(ids, video));
+    }
+
+    private void startTrashRequest(Set<Long> ids, boolean video) {
+        if (ids == null || ids.isEmpty()) return;
+        if (Build.VERSION.SDK_INT < 30) {
+            BulkTheme.showToast(this, BulkStrings.t(this,
+                BulkStrings.DELETE_RECYCLE_UNSUPPORTED));
+            return;
+        }
+        try {
+            List<Uri> uris = new ArrayList<>();
+            for (Long id : ids) {
+                if (id == null) continue;
+                uris.add(video
+                    ? ContentUris.withAppendedId(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    : uriFor(id));
+            }
+            if (uris.isEmpty()) return;
+            PendingIntent pi = MediaStore.createTrashRequest(
+                getContentResolver(), uris, true);
+            mTrashPendingIds = new HashSet<>(ids);
+            mTrashPendingVideo = video;
+            startIntentSenderForResult(pi.getIntentSender(),
+                REQ_TRASH, null, 0, 0, 0);
+        } catch (Throwable e) {
+            mTrashPendingIds = null;
+            Logger.logError(LOG_TAG, "Trash request nahi bana: " + e);
+            BulkTheme.showToast(this, BulkStrings.t(this,
+                BulkStrings.DELETE_RECYCLE_FAILED));
+        }
+    }
+
+    /** Trash kamyab ho to wohi ids grid/selection/count se bahar. */
+    private void applyTrashedIds(Set<Long> ids, boolean video) {
+        if (ids == null || ids.isEmpty()) return;
+        mLoadOrder.removeAll(ids);
+        mIds.removeAll(ids);
+        mSelectedIds.removeAll(ids);
+        if (mNames != null) {
+            for (Long id : ids) mNames.remove(id);
+        }
+        for (Long id : ids) {
+            if (video) mVideoThumbCache.remove(id);
+            else mThumbCache.remove(id);
+            mVideoDurations.remove(id);
+        }
+        if (video) {
+            mVideoTotalCount = Math.max(0, mVideoTotalCount - ids.size());
+        } else {
+            mTotalCount = Math.max(0, mTotalCount - ids.size());
+        }
+        refreshGridState();
+        // v180 audit: folder list ka count/cover bhi taaza —
+        // trash hui file cover ho to purana cover/count
+        // wapas ja kar nahi dikhta
+        refreshBucketsAfterTrash(video);
+        BulkTheme.showToast(this, BulkStrings.format(this,
+            BulkStrings.DELETE_RECYCLE_DONE_FMT, ids.size()));
+    }
+
+    /** Trash ke baad buckets dobara load; folder list par hon to wahi taaza. */
+    private void refreshBucketsAfterTrash(final boolean video) {
+        new Thread(() -> {
+            try {
+                if (video) loadVideoBuckets();
+                else loadBuckets();
+            } catch (Throwable ignored) {}
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!mInGrid) showFolders();
+            });
+        }).start();
     }
 
     /**
