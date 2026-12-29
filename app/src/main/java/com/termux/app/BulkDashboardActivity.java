@@ -1607,7 +1607,7 @@ public class BulkDashboardActivity extends Activity {
         gear.setOnClickListener(v -> BulkRunHelper.showSettings(this, () -> {
             rebuildRunnable.run();
             refreshList.run();
-        }, (content, dialog) -> {
+        }, (content, settingsDialog) -> {
             java.util.List<BulkProjects.ProjectInfo> toggleable =
                 BulkProjects.filterRunPickerToggleable(
                     allProjects, counts, liveVideo);
