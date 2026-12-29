@@ -804,6 +804,36 @@ public final class BulkMediaRegister {
      * intezar hota hai).
      * @return is pass me register hui files ki tadaad
      */
+    /**
+     * Shared tree ka purana .nomedia saaf (backup/hidden
+     * kabhi nahi). Jis device par .nomedia para ho wahan
+     * scan har dafa miss hota tha — batch gallery me show
+     * hi nahi hoti thi. Jis par nahi, kuch nahi badalta.
+     */
+    private static int healNomedia(java.util.List<File> dirs) {
+        java.util.List<String> healDirs = new ArrayList<>();
+        healDirs.add(BulkDropFolders.rootDir().getAbsolutePath());
+        for (File d : dirs) {
+            healDirs.add(d.getAbsolutePath());
+            File parent = d.getParentFile();
+            if (parent != null) healDirs.add(parent.getAbsolutePath());
+            File[] kids = d.listFiles();
+            if (kids != null) {
+                for (File k : kids) {
+                    if (k.isDirectory()) {
+                        healDirs.add(k.getAbsolutePath());
+                    }
+                }
+            }
+        }
+        int healed = 0;
+        for (String path : nomediaHealPaths(healDirs)) {
+            File nomedia = new File(path);
+            if (nomedia.isFile() && nomedia.delete()) healed++;
+        }
+        return healed;
+    }
+
     public static int registerProject(Context ctx, int n) {
         if (ctx == null || n <= 0) return 0;
         try {
@@ -840,29 +870,7 @@ public final class BulkMediaRegister {
             }
             File batchesDir = new File(dropDir, BulkMirror.BATCHES_SUB);
             dirs.add(batchesDir);
-            // v178 manual heal: shared tree me para purana
-            // .nomedia (TermuxMod / Project N / roots / Alag
-            // batch subfolder) pehle saaf, warna scan fail
-            // hi hota rahega. Backup/hidden kabhi nahi
-            // (nomediaHealPaths). Jis phone par .nomedia hai
-            // hi nahi wahan kuch nahi badalta.
-            java.util.List<String> healDirs = new ArrayList<>();
-            healDirs.add(BulkDropFolders.rootDir().getAbsolutePath());
-            healDirs.add(dropDir.getAbsolutePath());
-            for (File d : dirs) healDirs.add(d.getAbsolutePath());
-            File[] batchKids = batchesDir.listFiles();
-            if (batchKids != null) {
-                for (File k : batchKids) {
-                    if (k.isDirectory()) {
-                        healDirs.add(k.getAbsolutePath());
-                    }
-                }
-            }
-            int healed = 0;
-            for (String path : nomediaHealPaths(healDirs)) {
-                File nomedia = new File(path);
-                if (nomedia.isFile() && nomedia.delete()) healed++;
-            }
+            int healed = healNomedia(dirs);
             if (healed > 0) {
                 BulkLog.add("Design " + n
                     + " gallery .nomedia saaf ho gaya (" + healed + ")");
@@ -892,7 +900,19 @@ public final class BulkMediaRegister {
             // v172: EK hi registry key — alag key ho to dusra
             // rasta gallery se delete ki hui batch image ko
             // dobara scan karke wapas le ata tha.
-            return registerDirs(ctx, n, dirs, KEY_PREFIX, false);
+            // v178: dost device par .nomedia ki wajah se batch
+            // scan miss hota tha — automatic pass bhi heal
+            // karega, aur heal hua ho to row-verify karke
+            // miss hui files dobara scan hongi (scan har hal
+            // me ho). .nomedia na ho to purana signature plan
+            // hi hai — gallery se delete ki hui wapas nahi
+            // ayegi, Adnan wala chalta rasta waisa hi.
+            int healed = healNomedia(dirs);
+            if (healed > 0) {
+                BulkLog.add("Design " + n
+                    + " batch .nomedia saaf, dobara scan (" + healed + ")");
+            }
+            return registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0);
         } catch (Throwable t) {
             Logger.logError(LOG_TAG, "Batch register fail Project " + n
                 + ": " + t);

@@ -354,7 +354,7 @@ public class BulkV178Test {
         assertTrue(reg.contains(
             "registerDirs(ctx, n, dirs, KEY_PREFIX, true)"));
         assertTrue(reg.contains(
-            "registerDirs(ctx, n, dirs, KEY_PREFIX, false)"));
+            "registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
         assertTrue(reg.contains("planManual(ordered, sigs, registered,"));
         assertTrue(reg.contains("nomediaHealPaths(healDirs)"));
         // All Images query frozen: gallery activity hath nahi lagi
@@ -388,5 +388,15 @@ public class BulkV178Test {
             + "BulkDashboardActivity.java");
         assertTrue(dash.contains(
             "BulkMediaRegister.purgeGhostEntries(this)"));
+    }
+
+    @Test public void batchScanHarHalHealWiring() throws Exception {
+        String reg = read("app/src/main/java/com/termux/app/"
+            + "BulkMediaRegister.java");
+        // Automatic batch pass bhi .nomedia heal + heal par
+        // row-verify; warna purana signature plan
+        assertTrue(reg.contains("int healed = healNomedia(dirs);"));
+        assertTrue(reg.contains(
+            "registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
     }
 }

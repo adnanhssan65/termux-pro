@@ -52,7 +52,7 @@ public class BulkV172Test {
         String reg = read(BASE + "BulkMediaRegister.java");
         assertTrue(reg.contains("REGISTER_LOCK"));
         assertTrue(reg.contains("registerDirs(ctx, n, dirs, KEY_PREFIX, true)"));
-        assertTrue(reg.contains("registerDirs(ctx, n, dirs, KEY_PREFIX, false)"));
+        assertTrue(reg.contains("registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
         assertTrue(!reg.contains(
             "registerDirs(ctx, n, dirs, \"batches_registered_\")"));
     }
