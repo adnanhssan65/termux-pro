@@ -301,7 +301,7 @@ public class BulkV177Test {
     @Test public void pickerUsesCustomGripMoveNotArrows() throws Exception {
         String src = read("app/src/main/java/com/termux/app/"
             + "BulkStageActivity.java");
-        assertTrue(src.contains("Design pakad kar jagah badlo"));
+        assertTrue(src.contains("Drag karke sort karein"));
         assertTrue(src.contains("onPickerDragTouch(rowRef, v, p.number, e)"));
         assertTrue(src.contains("BulkFavorites.movedToOrder(section, number, target)"));
         // Scroll touch na chheene: DOWN par hi lock, aur drag

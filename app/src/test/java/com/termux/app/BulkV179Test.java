@@ -229,8 +229,8 @@ public class BulkV179Test {
         assertTrue(gal.contains("loadBucketMeta(map, missing, true)"));
         assertTrue(gal.contains("DATE_MODIFIED"));
         assertTrue(gal.contains("MIME_TYPE"));
-        assertTrue(gal.contains("sortBuckets(mBuckets);"));
-        assertTrue(gal.contains("sortBuckets(mVideoBuckets);"));
+        assertTrue(gal.contains("sortBuckets(mBuckets, false);"));
+        assertTrue(gal.contains("sortBuckets(buckets, true);"));
         // Grip/drag bilkul nahi — har row waisi hi
         assertFalse(gal.contains("Folder pakad kar jagah badlo"));
         assertFalse(gal.contains("onFolderDragTouch"));

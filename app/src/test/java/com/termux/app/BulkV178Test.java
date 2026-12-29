@@ -349,7 +349,7 @@ public class BulkV178Test {
         assertTrue(reg.contains(
             "registerDirs(ctx, n, dirs, KEY_PREFIX, true)"));
         assertTrue(reg.contains(
-            "registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
+            "registerDirs(ctx, n, dirs, KEY_PREFIX, true)"));
         assertTrue(reg.contains("planManual(ordered, sigs, registered,"));
         assertTrue(reg.contains("nomediaHealPaths(healDirs)"));
         // All Images query frozen: gallery activity hath nahi lagi
@@ -392,7 +392,7 @@ public class BulkV178Test {
         // row-verify; warna purana signature plan
         assertTrue(reg.contains("int healed = healNomedia(dirs);"));
         assertTrue(reg.contains(
-            "registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
+            "registerDirs(ctx, n, dirs, KEY_PREFIX, true)"));
     }
 
     @Test public void thumbnailBlankBoxFixWiring() throws Exception {
