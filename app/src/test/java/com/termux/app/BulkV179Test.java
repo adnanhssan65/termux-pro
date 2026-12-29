@@ -343,5 +343,9 @@ public class BulkV179Test {
         // Settings Gallery Scan thread guard
         assertTrue(rh.contains("scanned = BulkDropFolders.galleryScanNow(a);"));
         assertTrue(rh.contains("a.isFinishing() || a.isDestroyed()"));
+        String drop = read(base + "BulkDropFolders.java");
+        assertTrue(drop.contains("sRegistering.add(n)"));
+        assertTrue(drop.contains("now - k.lastModified() >= 0"));
+        assertTrue(rh.contains("sScanRunning.compareAndSet"));
     }
 }

@@ -73,6 +73,10 @@ import java.util.Set;
  */
 public final class BulkRunHelper {
 
+    // v179 crash guard: Gallery Scan ek waqt me ek hi
+    private static final java.util.concurrent.atomic.AtomicBoolean
+        sScanRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
+
     private BulkRunHelper() {}
 
     // ------------------------------------------------------------ entry points
@@ -1361,14 +1365,19 @@ public final class BulkRunHelper {
         scanChev.setTextColor(BulkTheme.textMuted(a));
         scanRow.addView(scanChev);
         scanRow.setOnClickListener(v -> {
+            if (!sScanRunning.compareAndSet(false, true)) return;
             Toast.makeText(a,
                 BulkStrings.t(a, BulkStrings.GALLERY_SCAN_RUNNING),
                 Toast.LENGTH_SHORT).show();
             new Thread(() -> {
                 int scanned = 0;
                 try {
-                    scanned = BulkDropFolders.galleryScanNow(a);
-                } catch (Throwable ignored) {}
+                    scanned = BulkDropFolders.galleryScanNow(
+                        a.getApplicationContext());
+                } catch (Throwable ignored) {
+                } finally {
+                    sScanRunning.set(false);
+                }
                 final int done = scanned;
                 a.runOnUiThread(() -> {
                     if (a.isFinishing() || a.isDestroyed()) return;
@@ -1381,7 +1390,10 @@ public final class BulkRunHelper {
         });
         content.addView(scanRow);
 
-        if (extra != null) extra.add(content, dialog);
+        if (extra != null) {
+            try { extra.add(content, dialog); }
+            catch (Throwable ignored) {}
+        }
 
         TextView ok = BulkTheme.primaryButton(a, BulkStrings.t(a, BulkStrings.OK), v -> dialog.dismiss());
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(

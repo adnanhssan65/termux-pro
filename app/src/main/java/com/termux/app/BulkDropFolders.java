@@ -724,18 +724,27 @@ public final class BulkDropFolders {
                 // pehle se pari file ki gallery entry miss ho
                 // (dost wala case) to ye pass use bhi scan
                 // karega, Gallery Scan dabaye baghair.
-                if (moved > 0 || batchesHasMedia(n)) {
+                if ((moved > 0 || batchesHasMedia(n))
+                        && sRegistering.add(n)) {
                     final int fn = n;
-                    new Thread(() -> {
-                        try {
-                            BulkMediaRegister.registerBatches(ctx, fn);
-                        } catch (Throwable ignored) {}
-                    }).start();
+                    final Context appCtx = ctx.getApplicationContext();
+                    try {
+                        new Thread(() -> {
+                            try {
+                                BulkMediaRegister.registerBatches(appCtx, fn);
+                            } catch (Throwable ignored) {
+                            } finally {
+                                sRegistering.remove(fn);
+                            }
+                        }).start();
+                    } catch (Throwable ignored) {
+                        sRegistering.remove(fn);
+                    }
                 }
                 if (!force && batchPendingQuiet(n)) {
                     scheduleBatchRetry(ctx, knownNumbers);
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 Logger.logError(LOG_TAG, "Batch sync fail Project " + n
                     + ": " + e.getMessage());
             }
@@ -778,6 +787,7 @@ public final class BulkDropFolders {
             if (kids == null) continue;
             for (File k : kids) {
                 if (k.isFile() && isBatchMedia(k.getName())
+                        && now - k.lastModified() >= 0
                         && now - k.lastModified() < BATCH_QUIET_MS) {
                     return true;
                 }
@@ -786,6 +796,7 @@ public final class BulkDropFolders {
                     if (inner == null) continue;
                     for (File f : inner) {
                         if (f.isFile() && isBatchMedia(f.getName())
+                                && now - f.lastModified() >= 0
                                 && now - f.lastModified()
                                     < BATCH_QUIET_MS) {
                             return true;
@@ -798,6 +809,10 @@ public final class BulkDropFolders {
     }
 
     private static boolean sBatchRetryScheduled = false;
+    // v179 crash guard: register thread pile-up na ho —
+    // ek project ka ek hi register pass ek waqt me
+    private static final java.util.Set<Integer> sRegistering =
+        java.util.Collections.synchronizedSet(new HashSet<>());
 
     /**
      * v179: quiet gate par ruka batch khud uth jaye — ek
@@ -809,17 +824,22 @@ public final class BulkDropFolders {
         if (sBatchRetryScheduled) return;
         sBatchRetryScheduled = true;
         final Set<Integer> known = new HashSet<>(knownNumbers);
-        new Thread(() -> {
-            try {
-                Thread.sleep(BATCH_QUIET_MS + 1000L);
-            } catch (InterruptedException ignored) {}
-            synchronized (BulkDropFolders.class) {
-                sBatchRetryScheduled = false;
-            }
-            try {
-                syncBatches(ctx, known, false);
-            } catch (Throwable ignored) {}
-        }).start();
+        final Context appCtx = ctx.getApplicationContext();
+        try {
+            new Thread(() -> {
+                try {
+                    Thread.sleep(BATCH_QUIET_MS + 1000L);
+                } catch (InterruptedException ignored) {}
+                synchronized (BulkDropFolders.class) {
+                    sBatchRetryScheduled = false;
+                }
+                try {
+                    syncBatches(appCtx, known, false);
+                } catch (Throwable ignored) {}
+            }).start();
+        } catch (Throwable ignored) {
+            sBatchRetryScheduled = false;
+        }
     }
 
     private static int syncProjectBatches(int n, boolean force,
