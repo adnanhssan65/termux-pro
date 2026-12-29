@@ -570,12 +570,14 @@ public class BulkGalleryActivity extends Activity {
             // v179 crash guard: list UI thread par hi badlo,
             // background se clear/addAll par tap-sort se
             // ConcurrentModification crash ho sakta tha
+            final int totalFinal = total;
+            final long allCoverFinal = allCover;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 mVideoBuckets.clear();
                 mVideoBuckets.addAll(buckets);
-                mVideoTotalCount = total;
-                mVideoAllCoverId = allCover;
+                mVideoTotalCount = totalFinal;
+                mVideoAllCoverId = allCoverFinal;
             });
             return true;
         } catch (Exception e) {
