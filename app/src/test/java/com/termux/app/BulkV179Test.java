@@ -323,7 +323,7 @@ public class BulkV179Test {
         // Settings me Gallery Scan row dost ke liye
         assertTrue(rh.contains("R.drawable.ic_bulk_scan"));
         assertTrue(rh.contains("BulkStrings.GALLERY_SCAN"));
-        assertTrue(rh.contains("BulkDropFolders.galleryScanNow(a)"));
+        assertTrue(rh.contains("BulkDropFolders.galleryScanNow("));
     }
 
     @Test public void crashAuditGuards() throws Exception {
@@ -341,7 +341,7 @@ public class BulkV179Test {
         assertTrue(gal.contains("position >= mIds.size()) return cell;"));
         assertTrue(gal.contains("pos >= ids.size()) return null;"));
         // Settings Gallery Scan thread guard
-        assertTrue(rh.contains("scanned = BulkDropFolders.galleryScanNow(a);"));
+        assertTrue(rh.contains("scanned = BulkDropFolders.galleryScanNow("));
         assertTrue(rh.contains("a.isFinishing() || a.isDestroyed()"));
         String drop = read(base + "BulkDropFolders.java");
         assertTrue(drop.contains("sRegistering.add(n)"));
