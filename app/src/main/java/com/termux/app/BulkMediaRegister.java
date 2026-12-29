@@ -1118,9 +1118,15 @@ public final class BulkMediaRegister {
      * @return saaf hui ghost entries ki tadaad
      */
     public static int purgeGhostEntries(Context ctx) {
+        return purgeGhostEntries(ctx, false);
+    }
+
+    /** force=true: gallery/grid khulne par throttle nahi — delete
+     *  ke baad blank boxes show hi na hon. */
+    public static int purgeGhostEntries(Context ctx, boolean force) {
         if (ctx == null) return 0;
         long now = System.currentTimeMillis();
-        if (now - sLastGhostPurgeMs < 5 * 60 * 1000L) return 0;
+        if (!force && now - sLastGhostPurgeMs < 5 * 60 * 1000L) return 0;
         sLastGhostPurgeMs = now;
         int removed = 0;
         try {

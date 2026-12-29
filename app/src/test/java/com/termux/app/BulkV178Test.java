@@ -411,6 +411,6 @@ public class BulkV178Test {
         assertTrue(gal.contains("newFixedThreadPool(6)"));
         // Gallery khulte hi ghost saaf, count sahi
         assertTrue(gal.contains(
-            "BulkMediaRegister.purgeGhostEntries(this);"));
+            "BulkMediaRegister.purgeGhostEntries(this, true);"));
     }
 }

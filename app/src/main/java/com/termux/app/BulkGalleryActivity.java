@@ -302,7 +302,7 @@ public class BulkGalleryActivity extends Activity {
             mProjectNumber = getIntent().getIntExtra(EXTRA_PROJECT_NUMBER, -1);
         }
         new Thread(() -> {
-            BulkMediaRegister.purgeGhostEntries(this);
+            BulkMediaRegister.purgeGhostEntries(this, true);
             boolean ok = loadBuckets();
             runOnUiThread(() -> {
                 if (!ok) {
@@ -927,6 +927,9 @@ public class BulkGalleryActivity extends Activity {
         mLocked = false;
         final List<String> bucketSnapshot = mBucketIds;
         new Thread(() -> {
+            // Delete ke baad blank boxes na ayen: grid se pehle
+            // ghost entries force saaf
+            BulkMediaRegister.purgeGhostEntries(this, true);
             final List<Long> ids = loadIds(bucketSnapshot);
             runOnUiThread(() -> {
                 mLoadOrder = ids;
