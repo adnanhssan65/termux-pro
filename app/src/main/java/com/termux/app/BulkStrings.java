@@ -87,6 +87,19 @@ public final class BulkStrings {
     public static final String DELETE_RECYCLE_DONE_FMT = "delete_recycle_done_fmt";
     public static final String DELETE_RECYCLE_UNSUPPORTED = "delete_recycle_unsupported";
     public static final String DELETE_RECYCLE_FAILED = "delete_recycle_failed";
+    // Gallery mode — neeche wali select bar (Share/Copy/Move/Delete/More)
+    public static final String GALLERY_MODE = "gallery_mode";
+    public static final String SHARE = "share";
+    public static final String MORE = "more";
+    public static final String COPY_TO = "copy_to";
+    public static final String MOVE_TO = "move_to";
+    public static final String NEW_FOLDER = "new_folder";
+    public static final String FOLDER_NAME = "folder_name";
+    public static final String CREATE = "create";
+    public static final String COPIED_TO_FMT = "copied_to_fmt";
+    public static final String MOVED_TO_FMT = "moved_to_fmt";
+    public static final String COPY_MOVE_FAILED_FMT = "copy_move_failed_fmt";
+    public static final String DETAILS = "details";
     // v138 — Remove Project (Projects screen ke top wali row)
     public static final String REMOVE_PROJECT = "remove_project";
     // v154 — More Settings (Auto Scan / Wait Time), batch naam, recycle bin
@@ -610,6 +623,19 @@ public final class BulkStrings {
             "Recycle Bin delete ke liye Android 11 ya naya chahiye. Kuch delete nahi hua.");
         put(DELETE_RECYCLE_FAILED, "Delete could not start. Nothing was deleted.",
             "Delete shuru nahi ho saka. Kuch delete nahi hua.");
+        put(GALLERY_MODE, "Gallery Mode", "Gallery Mode");
+        put(SHARE, "Share", "Share");
+        put(MORE, "More", "More");
+        put(COPY_TO, "Copy to", "Copy Karo");
+        put(MOVE_TO, "Move to", "Move Karo");
+        put(NEW_FOLDER, "New Folder", "Naya Folder");
+        put(FOLDER_NAME, "Folder name", "Folder ka naam");
+        put(CREATE, "Create", "Banao");
+        put(COPIED_TO_FMT, "%1$d copied to %2$s", "%1$d %2$s me copy ho gaye");
+        put(MOVED_TO_FMT, "%1$d moved to %2$s", "%1$d %2$s me move ho gaye");
+        put(COPY_MOVE_FAILED_FMT, "%d could not be done. Nothing was lost.",
+            "%d nahi ho sakay. Kuch ghayab nahi hua.");
+        put(DETAILS, "Details", "Details");
         put(REMOVE_PROJECT, "Remove Design", "Design Remove Karo");
         put(AUTO_SCAN, "Auto Scan", "Auto Scan");
         put(AUTO_SCAN_SUB, "Runs ke baad gallery registration khud ho jati hai",

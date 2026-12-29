@@ -86,18 +86,14 @@ public class BulkV180Test {
 
     @Test public void deleteRecycleBinConfirmKeSath() throws Exception {
         String g = read("app/src/main/java/com/termux/app/BulkGalleryActivity.java");
-        // Delete upar Clear ke sath, selected number neeche
-        // right jahan pehle Delete tha; selected na ho halka
-        assertTrue(g.contains("mDeletePill = toolPill(R.drawable.ic_bulk_trash)"));
-        assertTrue(g.indexOf("chips.addView(clearPill)")
-            < g.indexOf("chips.addView(mDeletePill)"));
-        assertTrue(g.indexOf("chips.addView(mDeletePill)")
-            < g.indexOf("chips.addView(sortPill)"));
+        // Gallery mode: Delete ab neeche wali bar me hai,
+        // upar wala pill nahi; selected number neeche right
+        assertFalse(g.contains("mDeletePill"));
+        assertTrue(g.contains("mSelectBar = buildSelectBar()"));
         assertTrue(g.indexOf("chips.addView(gridPill)")
             < g.indexOf("chips.addView(mCountLabel)"));
         assertTrue(g.contains("mCountLabel.setTag(\"alignRight\")"));
-        assertTrue(g.contains("confirmDeleteSelected()"));
-        assertTrue(g.contains("mDeletePill.setAlpha(n > 0 ? 1f : 0.45f)"));
+        assertTrue(g.contains("case \"delete\": confirmDeleteSelected();"));
         // App confirm pehle, phir system trash confirm;
         // hamesha wala delete rasta bilkul nahi
         assertTrue(g.contains("DELETE_RECYCLE_MSG_FMT"));
@@ -402,20 +398,128 @@ public class BulkV180Test {
         assertTrue(downBody.contains("return true;"));
         String gal = read("app/src/main/java/com/termux/app/"
             + "BulkGalleryActivity.java");
-        // LOCK on ho to Delete band
-        assertTrue(gal.contains("boolean canDelete = n > 0 && !mLocked;"));
+        // LOCK on ho to bar ke Move/Delete band
+        assertTrue(gal.contains(
+            "BulkGalleryOps.actionEnabled(key, n, mLocked)"));
+        assertFalse(BulkGalleryOps.actionEnabled("delete", 3, true));
+        assertFalse(BulkGalleryOps.actionEnabled("move", 3, true));
+        assertTrue(BulkGalleryOps.actionEnabled("share", 3, true));
         assertTrue(gal.contains("if (mLocked || mSelectedIds.isEmpty())"));
-        // Selected count pakka neeche wali line (alignRight
-        // hamesha nayi line, measure + layout dono)
+        // Selected count Sort/Grid wali line par right
+        // (alignRight), jagah na ho to agli line
         assertTrue(gal.contains(
             "\"alignRight\".equals(child.getTag())"));
-        assertTrue(gal.indexOf("\"alignRight\".equals(child.getTag())")
-            != gal.lastIndexOf("\"alignRight\".equals(child.getTag())"));
         // Trash ke baad folder count/cover refresh
         assertTrue(gal.contains("refreshBucketsAfterTrash(video);"));
         assertTrue(gal.contains("private void refreshBucketsAfterTrash"));
         // Video fallback purana rasta
         assertTrue(gal.contains("loadVideoBucketsLegacy()"));
         assertTrue(gal.contains("loadVideoIdsLegacy(bucketIds)"));
+    }
+
+    @Test public void galleryModeBarShareCopyMoveDeleteMore()
+            throws Exception {
+        String g = read("app/src/main/java/com/termux/app/"
+            + "BulkGalleryActivity.java");
+        // Bar ki tartib pakki: Share Copy Move Delete More
+        assertArrayEquals(new String[]{"share", "copy", "move",
+            "delete", "more"}, BulkGalleryOps.BAR_ACTIONS);
+        assertFalse(BulkGalleryOps.barVisible(0));
+        assertTrue(BulkGalleryOps.barVisible(1));
+        assertTrue(g.contains("mGalleryMode && BulkGalleryOps.barVisible(n)"));
+        // Gallery Mode switch folder screen par NAHI — select
+        // grid me Clear ke baad (Delete pill wali jagah), sirf
+        // icon + switch, faltu text nahi; choice save, OFF par
+        // bar nahi ati
+        assertFalse(g.contains("galleryModeRow()"));
+        assertTrue(g.contains("galleryModeChip()"));
+        int clear = g.indexOf("chips.addView(clearPill);");
+        int chip = g.indexOf("chips.addView(galleryChip);");
+        int sort = g.indexOf("LinearLayout sortPill");
+        assertTrue(clear > 0 && chip > clear && sort > chip);
+        // Add ke neeche khaali jagah nahi: toolbar height
+        // content jitni, pakki 186dp nahi
+        assertFalse(g.contains("BulkTheme.dp(this, 186)"));
+        assertTrue(g.contains("root.addView(buildToolbarBlock(),"
+            + " new LinearLayout.LayoutParams("));
+        assertTrue(g.contains("KEY_GALLERY_MODE"));
+        assertTrue(g.contains("BulkStrings.GALLERY_MODE"));
+        assertTrue(g.contains("Gravity.BOTTOM"));
+        // Paanch action, sab asal kaam par
+        assertTrue(g.contains("case \"share\": shareSelected();"));
+        assertTrue(g.contains("case \"copy\": showFolderPicker(false);"));
+        assertTrue(g.contains("case \"move\": showFolderPicker(true);"));
+        assertTrue(g.contains("case \"more\": showMoreMenu();"));
+        // Share image/video mime alag, grant ke sath
+        assertEquals("image/*", BulkGalleryOps.shareMime(false));
+        assertEquals("video/*", BulkGalleryOps.shareMime(true));
+        assertTrue(g.contains("Intent.ACTION_SEND_MULTIPLE"));
+        assertTrue(g.contains("FLAG_GRANT_READ_URI_PERMISSION"));
+        // Folder chunna + New Folder sab se upar
+        assertTrue(g.contains("BulkStrings.NEW_FOLDER"));
+        assertTrue(g.contains("newBox.setVisibility(open ? View.VISIBLE : View.GONE)"));
+        assertTrue(g.contains("loadFolderDests(video)"));
+        assertTrue(g.contains("RELATIVE_PATH"));
+        // Folder row folder-list jaisi: cover tasveer, naam,
+        // neeche count, right heart (favorite toggle, folder
+        // choose nahi hota); favorite folder pehle
+        assertTrue(g.contains("if (dest.coverId >= 0) loadThumb(dest.coverId, cover);"));
+        assertTrue(g.contains("video ? BulkStrings.VIDEOS_COUNT"));
+        assertTrue(g.contains("BulkFolderOrder.toggleFavorite(this, video, dest.name)"));
+        assertTrue(g.contains("BulkFolderOrder.isFavorite(this, video, b.name)"));
+        // Copy naya MediaStore item, Move RELATIVE_PATH badalta
+        // hai; ijazat chahiye ho to system write request
+        assertTrue(g.contains("IS_PENDING"));
+        assertTrue(g.contains("MediaStore.createWriteRequest("));
+        assertTrue(g.contains("RecoverableSecurityException"));
+        assertFalse(g.contains("createDeleteRequest"));
+        // Video bhi image jaisa: selected number + bar + border
+        assertTrue(g.contains("SELECTED_COUNT, n"));
+        assertTrue(g.contains("border.setVisibility(sel ? View.VISIBLE"));
+        // Icons mojood hain
+        for (String icon : new String[]{"ic_bulk_share", "ic_bulk_move",
+                "ic_bulk_more"}) {
+            read("app/src/main/res/drawable/" + icon + ".xml");
+        }
+    }
+
+    @Test public void galleryModeFolderSimulation() {
+        // New Folder naam saaf, path mode ke hisab se
+        assertEquals("My Wallpapers",
+            BulkGalleryOps.sanitizeFolderName("  My/Wallpapers  "));
+        assertEquals("", BulkGalleryOps.sanitizeFolderName(" /// "));
+        assertEquals("Pictures/My Wallpapers/",
+            BulkGalleryOps.relativePathFor(false, "My Wallpapers"));
+        assertEquals("Movies/Live Clips/",
+            BulkGalleryOps.relativePathFor(true, "Live Clips"));
+        assertEquals("", BulkGalleryOps.relativePathFor(false, "///"));
+        // Folder list: ek path ek row, count jama, naam A-Z;
+        // ek naam ke alag path alag rows (ghalat folder nahi)
+        List<String[]> pairs = new ArrayList<>();
+        // Teesra hissa media id: pehli (sab se nayi) file cover
+        pairs.add(new String[]{"Camera", "DCIM/Camera/", "91"});
+        pairs.add(new String[]{"Camera", "DCIM/Camera", "90"});
+        pairs.add(new String[]{"Camera", "Pictures/Camera/", "77"});
+        pairs.add(new String[]{"Anime", "Pictures/Anime/"});
+        pairs.add(new String[]{"", ""});
+        List<BulkGalleryOps.FolderDest> dests =
+            BulkGalleryOps.folderDests(pairs);
+        assertEquals(3, dests.size());
+        assertEquals("Anime", dests.get(0).name);
+        assertEquals("DCIM/Camera/", dests.get(1).relativePath);
+        assertEquals(2, dests.get(1).count);
+        assertEquals(91, dests.get(1).coverId);
+        assertEquals("Pictures/Camera/", dests.get(2).relativePath);
+        assertEquals(77, dests.get(2).coverId);
+        assertEquals(-1, dests.get(0).coverId);
+        // Copy naam takraye to (1), (2)
+        assertEquals("a.jpg", BulkGalleryOps.copyDisplayName("a.jpg", 0));
+        assertEquals("a (1).jpg", BulkGalleryOps.copyDisplayName("a.jpg", 1));
+        assertEquals("clip (2).mp4",
+            BulkGalleryOps.copyDisplayName("clip.mp4", 2));
+        // Details size
+        assertEquals("512 B", BulkGalleryOps.formatSize(512));
+        assertEquals("3.4 MB",
+            BulkGalleryOps.formatSize(3_600_000L));
     }
 }

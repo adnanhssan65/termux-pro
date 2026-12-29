@@ -3,6 +3,7 @@ package com.termux.app;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -26,6 +27,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
@@ -35,7 +37,10 @@ import android.widget.TextView;
 import com.termux.R;
 import com.termux.shared.logger.Logger;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -233,6 +238,11 @@ public class BulkGalleryActivity extends Activity {
     // Auto–Move; gear icon se badalti hai (header, theme ki jagah)
     private static final String PREFS_GALLERY = "bulk_gallery";
     private static final String KEY_ADD_CHOICE = "add_choice";
+    private static final String KEY_GALLERY_MODE = "gallery_mode";
+    // Gallery Mode switch (folder screen upar): ON = select par
+    // neeche Share/Copy/Move/Delete/More bar; OFF = purana Add
+    // wala tareeka, bar nahi ati. Choice save rehti hai.
+    private boolean mGalleryMode = true;
     private int mAddChoice = BulkGalleryState.CHOICE_AUTO_MOVE;
 
     // Toolbar refs (refresh ke liye)
@@ -246,12 +256,19 @@ public class BulkGalleryActivity extends Activity {
     private LinearLayout mLockPill;
     private ImageView mLockIcon;
     private TextView mLockLabel;
-    // v180: selected media gallery Recycle Bin me bhejne wala pill
-    private LinearLayout mDeletePill;
-    private ImageView mDeleteIcon;
-    private TextView mDeleteLabel;
+    // Gallery mode: selection par neeche wali professional bar
+    // (Share / Copy / Move / Delete / More) — image aur video
+    // dono grid me ek jaisi. Delete yahin se wohi Recycle Bin
+    // center-blur confirm kholta hai jo v180 me tha.
+    private LinearLayout mSelectBar;
+    private final List<View> mBarActionViews = new ArrayList<>();
     private Set<Long> mTrashPendingIds;
     private boolean mTrashPendingVideo;
+    // Move par system write-ijazat chahiye ho to pending kaam
+    private Set<Long> mWritePendingIds;
+    private boolean mWritePendingVideo;
+    private String mWritePendingPath;
+    private String mWritePendingFolder;
 
     // Drag-select state (positions — display order par hisaab)
     private boolean mDragging = false;
@@ -333,6 +350,7 @@ public class BulkGalleryActivity extends Activity {
         mCols = BulkGalleryState.resolveGridPref(
             gp.getInt(BulkGalleryState.KEY_GRID, BulkGalleryState.PREF_ABSENT));
         // v166: video grid alag pref, factory 4x
+        mGalleryMode = gp.getBoolean(KEY_GALLERY_MODE, true);
         mVideoCols = Math.max(BulkGalleryState.MIN_COLUMNS,
             Math.min(BulkGalleryState.MAX_COLUMNS, gp.getInt("video_grid", 4)));
         if (getIntent() != null) {
@@ -1021,6 +1039,49 @@ public class BulkGalleryActivity extends Activity {
     }
 
     /**
+     * Gallery Mode switch — select grid me, Clear ke baad
+     * (jahan pehle Delete pill tha; Delete ab neeche bar me
+     * hai, ek hi jagah). Sirf icon + switch, faltu text nahi.
+     * ON: select karne par neeche gallery wali bar (Share /
+     * Copy / Move / Delete / More) ati hai. OFF: bar nahi ati,
+     * purana Add wala tareeka hi chalta hai. Image aur video
+     * dono grid me yehi chip hai, choice save rehti hai,
+     * badalte hi bar foran dikhti/chhupti hai.
+     */
+    private View galleryModeChip() {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setBackground(BulkTheme.pillBg(this));
+        chip.setPadding(BulkTheme.dp(this, 10), BulkTheme.dp(this, 2),
+            BulkTheme.dp(this, 4), BulkTheme.dp(this, 2));
+        chip.setContentDescription(
+            BulkStrings.t(this, BulkStrings.GALLERY_MODE));
+        final ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_image,
+            mGalleryMode ? BulkTheme.accent(this)
+                : BulkTheme.textMuted(this), 18);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        chip.addView(iv);
+        final android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setChecked(mGalleryMode);
+        sw.setContentDescription(
+            BulkStrings.t(this, BulkStrings.GALLERY_MODE));
+        sw.setOnCheckedChangeListener((button, on) -> {
+            mGalleryMode = on;
+            getSharedPreferences(PREFS_GALLERY, MODE_PRIVATE).edit()
+                .putBoolean(KEY_GALLERY_MODE, on).apply();
+            iv.setColorFilter(on ? BulkTheme.accent(this)
+                : BulkTheme.textMuted(this));
+            refreshGridState();
+        });
+        chip.addView(sw);
+        chip.setClickable(true);
+        chip.setOnClickListener(v -> sw.toggle());
+        return chip;
+    }
+
+    /**
      * v166 Video Picker CHIP (approved preview
      * app-preview-1-add-v5): folder-list header ke top-right me
      * wohi themed pill chip jo v136 se System Picker ki thi —
@@ -1183,6 +1244,20 @@ public class BulkGalleryActivity extends Activity {
                 applyTrashedIds(mTrashPendingIds, mTrashPendingVideo);
             }
             mTrashPendingIds = null;
+            return;
+        }
+        if (requestCode == REQ_WRITE) {
+            // Move ki system ijazat mili to wohi move dobara;
+            // cancel par selection/grid bilkul waisa hi
+            if (resultCode == RESULT_OK && mWritePendingIds != null) {
+                performCopyMove(true, mWritePendingIds, mWritePendingVideo,
+                    mWritePendingPath, mWritePendingFolder, true);
+            } else if (mWritePendingIds != null) {
+                BulkTheme.showToast(this, BulkStrings.format(this,
+                    BulkStrings.COPY_MOVE_FAILED_FMT,
+                    mWritePendingIds.size()));
+            }
+            mWritePendingIds = null;
             return;
         }
         if (requestCode != REQ_SYS_PICK || resultCode != RESULT_OK || data == null) return;
@@ -1370,13 +1445,12 @@ public class BulkGalleryActivity extends Activity {
 
         // v131 (Defect 2 fix): toolbar EK hi block ki surat me header
         // ke foran neeche — kisi scrollable/weighted container ke
-        // ANDAR nahi; har row ki height pakki (fixed dp), hub (v129)
-        // wala hi usool jo owner ke phone par proven hai. Block ki
-        // kul height bhi explicit hai: padding 6 + row1 46 + 4 +
-        // row2 42 + 4 + add row 42 (v132 redesign) + 6 + hint 30 +
-        // padding 6 = 186dp.
+        // ANDAR nahi. v180: block ki height content jitni hi hai
+        // (WRAP_CONTENT) — pakki 186dp par chips do line hon to
+        // Add ke neeche khaali jagah reh jati thi.
         root.addView(buildToolbarBlock(), new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 186)));
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
 
         mGrid = new GridView(this);
         mGrid.setNumColumns(cols());
@@ -1549,6 +1623,18 @@ public class BulkGalleryActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         gridWrap.addView(mGrid);
         mScrollHandle = BulkScrollHandle.forAbsList(this, gridWrap, mGrid);
+        // Gallery mode bar grid ke upar floating — selection
+        // ho tab hi dikhti hai (refreshGridState), warna GONE
+        mSelectBar = buildSelectBar();
+        FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 68));
+        barLp.gravity = Gravity.BOTTOM;
+        barLp.leftMargin = BulkTheme.dp(this, 14);
+        barLp.rightMargin = BulkTheme.dp(this, 14);
+        barLp.bottomMargin = BulkTheme.dp(this, 14);
+        mSelectBar.setLayoutParams(barLp);
+        mSelectBar.setVisibility(View.GONE);
+        gridWrap.addView(mSelectBar);
         root.addView(gridWrap);
 
         setContentView(root);
@@ -1620,23 +1706,11 @@ public class BulkGalleryActivity extends Activity {
         clearPill.setLayoutParams(chipFlowLp());
         chips.addView(clearPill);
 
-        // v180: Delete upar Clear ke sath — selected
-        // images/videos yahin se gallery Recycle Bin me jayen,
-        // file manager jana na pare. Design wohi tool pill hai;
-        // selected na ho to halka, tap par confirm pehle.
-        mDeletePill = toolPill(R.drawable.ic_bulk_trash);
-        mDeletePill.setPadding(BulkTheme.dp(this, 11),
-            BulkTheme.dp(this, 7), BulkTheme.dp(this, 11),
-            BulkTheme.dp(this, 7));
-        mDeleteIcon = (ImageView) mDeletePill.getChildAt(0);
-        mDeleteLabel = (TextView) mDeletePill.getChildAt(1);
-        mDeleteLabel.setText(BulkStrings.t(this, BulkStrings.DELETE));
-        mDeleteLabel.setTextSize(13);
-        mDeletePill.setContentDescription(
-            BulkStrings.t(this, BulkStrings.DELETE));
-        mDeletePill.setOnClickListener(v -> confirmDeleteSelected());
-        mDeletePill.setLayoutParams(chipFlowLp());
-        chips.addView(mDeletePill);
+        // Gallery Mode icon-switch Clear ke baad — pehle yahan
+        // Delete pill tha, Delete ab neeche bar me hai
+        View galleryChip = galleryModeChip();
+        galleryChip.setLayoutParams(chipFlowLp());
+        chips.addView(galleryChip);
 
         LinearLayout sortPill = toolPill(R.drawable.ic_bulk_sort);
         mSortLabel = (TextView) sortPill.getChildAt(1);
@@ -1665,8 +1739,8 @@ public class BulkGalleryActivity extends Activity {
         gridPill.setLayoutParams(chipFlowLp());
         chips.addView(gridPill);
 
-        // v180: selected number neeche right, jahan pehle
-        // Delete tha — kitni select ho chuki hain wahan dikhe
+        // Selected number neeche right — image aur video
+        // dono grid me ek jaisa (gallery mode)
         mCountLabel = new TextView(this);
         mCountLabel.setTag("alignRight");
         mCountLabel.setTextColor(BulkTheme.accent(this));
@@ -1761,11 +1835,9 @@ public class BulkGalleryActivity extends Activity {
                 MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
                 int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
                 int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
-                // v180 audit: selected count (alignRight) pakka
-                // neeche wali line par — chips wali line me
-                // kabhi nahi ghusta, jagah ho ya na ho
-                if (x > 0 && ("alignRight".equals(child.getTag())
-                        || x + cw > avail)) {
+                // Selected count (alignRight) Sort/Grid wali
+                // line par right; jagah na ho to agli line right
+                if (x > 0 && x + cw > avail) {
                     totalH += lineH;
                     x = 0;
                     lineH = 0;
@@ -1791,13 +1863,12 @@ public class BulkGalleryActivity extends Activity {
                 int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
                 int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
                 if (x > getPaddingLeft()
-                        && ("alignRight".equals(child.getTag())
-                            || x - getPaddingLeft() + cw > avail)) {
+                        && x - getPaddingLeft() + cw > avail) {
                     y += lineH;
                     x = getPaddingLeft();
                     lineH = 0;
                 }
-                // v180 selected number neeche wali line par right
+                // Selected number line ke right kinare par
                 if ("alignRight".equals(child.getTag())) {
                     int rightX = getPaddingLeft() + avail - cw;
                     if (rightX > x) x = rightX;
@@ -1829,6 +1900,80 @@ public class BulkGalleryActivity extends Activity {
         @Override
         protected boolean checkLayoutParams(LayoutParams p) {
             return p instanceof MarginLayoutParams;
+        }
+    }
+
+    /**
+     * Gallery mode ki neeche wali bar: Share / Copy / Move /
+     * Delete / More — paanch barabar action, icon upar label
+     * neeche, app theme ka modal rang + accent border, gol
+     * konay. Faltu text nahi; Delete laal hai, baqi accent.
+     * Image aur video grid dono me bilkul yehi bar hai.
+     */
+    private LinearLayout buildSelectBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(BulkTheme.roundedBg(this,
+            BulkTheme.modalColor(this), 20, BulkTheme.accentBorder(this), 1));
+        bar.setElevation(BulkTheme.dp(this, 6));
+        bar.setPadding(BulkTheme.dp(this, 6), BulkTheme.dp(this, 4),
+            BulkTheme.dp(this, 6), BulkTheme.dp(this, 4));
+        mBarActionViews.clear();
+        int[] icons = {R.drawable.ic_bulk_share, R.drawable.ic_bulk_copy,
+            R.drawable.ic_bulk_move, R.drawable.ic_bulk_trash,
+            R.drawable.ic_bulk_more};
+        String[] labels = {BulkStrings.SHARE, BulkStrings.COPY_MODE,
+            BulkStrings.MOVE_MODE, BulkStrings.DELETE, BulkStrings.MORE};
+        for (int i = 0; i < BulkGalleryOps.BAR_ACTIONS.length; i++) {
+            final String key = BulkGalleryOps.BAR_ACTIONS[i];
+            boolean danger = "delete".equals(key);
+            LinearLayout action = new LinearLayout(this);
+            action.setOrientation(LinearLayout.VERTICAL);
+            action.setGravity(Gravity.CENTER);
+            action.setPadding(0, BulkTheme.dp(this, 5), 0, BulkTheme.dp(this, 4));
+            action.setClickable(true);
+            action.setContentDescription(BulkStrings.t(this, labels[i]));
+            ImageView iv = BulkTheme.icon(this, icons[i],
+                danger ? BulkTheme.danger(this) : BulkTheme.accent(this), 21);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(
+                BulkTheme.dp(this, 21), BulkTheme.dp(this, 21)));
+            action.addView(iv);
+            TextView label = new TextView(this);
+            label.setText(BulkStrings.t(this, labels[i]));
+            label.setTextSize(11);
+            label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            label.setTextColor(danger
+                ? BulkTheme.danger(this) : BulkTheme.textMain(this));
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            llp.topMargin = BulkTheme.dp(this, 3);
+            label.setLayoutParams(llp);
+            action.addView(label);
+            action.setOnClickListener(v -> onBarAction(key));
+            action.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            bar.addView(action);
+            mBarActionViews.add(action);
+        }
+        return bar;
+    }
+
+    /** Bar ke paanch action — sab mojooda selection par, dono modes me. */
+    private void onBarAction(String key) {
+        if (!mGalleryMode
+                || !BulkGalleryOps.actionEnabled(key, mSelectedIds.size(), mLocked)) {
+            return;
+        }
+        switch (key) {
+            case "share": shareSelected(); break;
+            case "copy": showFolderPicker(false); break;
+            case "move": showFolderPicker(true); break;
+            // Delete wohi v180 wala Recycle Bin center-blur confirm
+            case "delete": confirmDeleteSelected(); break;
+            case "more": showMoreMenu(); break;
+            default: break;
         }
     }
 
@@ -2023,19 +2168,32 @@ public class BulkGalleryActivity extends Activity {
         if (mGridLabel != null) {
             mGridLabel.setText(cols() + "x");
         }
-        if (mDeletePill != null) {
-            // v180 audit: LOCK on ho to Delete band — locked
-            // selection trash me nahi jayegi
-            boolean canDelete = n > 0 && !mLocked;
-            mDeletePill.setEnabled(canDelete);
-            mDeletePill.setAlpha(canDelete ? 1f : 0.45f);
-            mDeletePill.setBackground(canDelete
-                ? BulkTheme.primaryBg(this) : toolPillBg(false));
-            int fg = canDelete ? BulkTheme.onAccent(this)
-                : BulkTheme.danger(this);
-            if (mDeleteIcon != null) mDeleteIcon.setColorFilter(fg,
-                android.graphics.PorterDuff.Mode.SRC_IN);
-            if (mDeleteLabel != null) mDeleteLabel.setTextColor(fg);
+        // Gallery mode bar: selection ho to neeche dikhe,
+        // warna gayab. LOCK on ho to Move/Delete band
+        // (BulkGalleryOps.actionEnabled), Share/Copy/More on.
+        if (mSelectBar != null) {
+            boolean show = mGalleryMode && BulkGalleryOps.barVisible(n);
+            boolean wasGone = mSelectBar.getVisibility() != View.VISIBLE;
+            mSelectBar.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show && wasGone) {
+                mSelectBar.setAlpha(0f);
+                mSelectBar.setTranslationY(BulkTheme.dp(this, 12));
+                mSelectBar.animate().alpha(1f).translationY(0f)
+                    .setDuration(160).start();
+            }
+            for (int i = 0; i < mBarActionViews.size(); i++) {
+                String key = BulkGalleryOps.BAR_ACTIONS[i];
+                boolean on = BulkGalleryOps.actionEnabled(key, n, mLocked);
+                View action = mBarActionViews.get(i);
+                action.setEnabled(on);
+                action.setAlpha(on ? 1f : 0.35f);
+            }
+            if (mGrid != null) {
+                // Bar grid ki aakhri row na chhupaye
+                mGrid.setPadding(BulkTheme.dp(this, 8), BulkTheme.dp(this, 4),
+                    BulkTheme.dp(this, 8),
+                    BulkTheme.dp(this, show ? 96 : 8));
+            }
         }
         // v132: Lock pill — on ho to accent style + "Locked" label
         if (mLockPill != null && mLockLabel != null) {
@@ -2051,6 +2209,7 @@ public class BulkGalleryActivity extends Activity {
     }
 
     private static final int REQ_TRASH = 48;
+    private static final int REQ_WRITE = 49;
 
     /**
      * v180: selected images/videos yahin se gallery Recycle
@@ -2141,6 +2300,728 @@ public class BulkGalleryActivity extends Activity {
                 if (!mInGrid) showFolders();
             });
         }).start();
+    }
+
+    // ------------------------------------------------------------ gallery mode bar kaam
+
+    /** Selection grid wali tartib me (Share/Copy/Move sab isi tartib se). */
+    private List<Long> selectedIdsInOrder() {
+        List<Long> out = new ArrayList<>();
+        for (Long id : mIds) {
+            if (mSelectedIds.contains(id)) out.add(id);
+        }
+        return out;
+    }
+
+    private static Uri uriForVideoFlag(long id, boolean video) {
+        return video
+            ? ContentUris.withAppendedId(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+            : uriFor(id);
+    }
+
+    /** Share: selected images/videos system share sheet se. */
+    private void shareSelected() {
+        ArrayList<Uri> uris = new ArrayList<>();
+        for (Long id : selectedIdsInOrder()) uris.add(uriForMode(id));
+        if (uris.isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        intent.setType(BulkGalleryOps.shareMime(mVideoMode));
+        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            android.content.ClipData clip = android.content.ClipData.newUri(
+                getContentResolver(), "media", uris.get(0));
+            for (int i = 1; i < uris.size(); i++) {
+                clip.addItem(new android.content.ClipData.Item(uris.get(i)));
+            }
+            intent.setClipData(clip);
+        } catch (Throwable ignored) {}
+        try {
+            startActivity(Intent.createChooser(intent,
+                BulkStrings.t(this, BulkStrings.SHARE)));
+        } catch (Throwable e) {
+            Logger.logError(LOG_TAG, "Share nahi khula: " + e);
+        }
+    }
+
+    /** More: Select All / Clear / Details — chhoti saaf rows. */
+    private void showMoreMenu() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = BulkTheme.modalPanel(this,
+            BulkStrings.t(this, BulkStrings.MORE), dialog);
+        boolean all = !mLocked && BulkGalleryState.isAllSelected(
+            mSelectedIds.size(), mIds.size());
+        panel.addView(moreRow(R.drawable.ic_bulk_select,
+            BulkStrings.t(this, all
+                ? BulkStrings.UNSELECT_ALL : BulkStrings.SELECT_ALL), () -> {
+                dialog.dismiss();
+                if (all) mSelectedIds.clear();
+                else mSelectedIds.addAll(mIds);
+                refreshGridState();
+            }));
+        panel.addView(moreRow(R.drawable.ic_bulk_close,
+            BulkStrings.t(this, BulkStrings.CLEAR), () -> {
+                dialog.dismiss();
+                mSelectedIds.clear();
+                refreshGridState();
+            }));
+        panel.addView(moreRow(R.drawable.ic_bulk_eye,
+            BulkStrings.t(this, BulkStrings.DETAILS), () -> {
+                dialog.dismiss();
+                showDetails();
+            }));
+        BulkTheme.showPanelDialog(this, panel, true);
+        BulkFonts.applyToTree(this, panel);
+    }
+
+    private View moreRow(int iconRes, String label, final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.glassPanel(this));
+        row.setPadding(BulkTheme.dp(this, 12), 0, BulkTheme.dp(this, 12), 0);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 50));
+        rp.topMargin = BulkTheme.dp(this, 8);
+        row.setLayoutParams(rp);
+        ImageView iv = BulkTheme.icon(this, iconRes, BulkTheme.accent(this), 18);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        row.addView(iv);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(13.5f);
+        tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        tv.setTextColor(BulkTheme.textMain(this));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.leftMargin = BulkTheme.dp(this, 10);
+        tv.setLayoutParams(tp);
+        row.addView(tv);
+        row.setClickable(true);
+        row.setOnClickListener(v -> action.run());
+        return row;
+    }
+
+    /** Details: kitne selected, kul size, kaunsa folder — bas. */
+    private void showDetails() {
+        final List<Long> ids = selectedIdsInOrder();
+        final boolean video = mVideoMode;
+        final String folder = mGridTitle;
+        new Thread(() -> {
+            long total = 0;
+            for (Long id : ids) {
+                Cursor c = null;
+                try {
+                    c = getContentResolver().query(uriForVideoFlag(id, video),
+                        new String[]{MediaStore.MediaColumns.SIZE},
+                        null, null, null);
+                    if (c != null && c.moveToFirst() && !c.isNull(0)) {
+                        total += Math.max(0L, c.getLong(0));
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (c != null) c.close();
+                }
+            }
+            final long size = total;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                android.app.Dialog dialog = new android.app.Dialog(this);
+                LinearLayout panel = BulkTheme.modalPanel(this,
+                    BulkStrings.t(this, BulkStrings.DETAILS), dialog);
+                panel.addView(moreRow(R.drawable.ic_bulk_check,
+                    BulkStrings.format(this, BulkStrings.SELECTED_COUNT,
+                        ids.size()), dialog::dismiss));
+                panel.addView(moreRow(R.drawable.ic_bulk_file,
+                    BulkGalleryOps.formatSize(size), dialog::dismiss));
+                panel.addView(moreRow(R.drawable.ic_bulk_folder,
+                    folder, dialog::dismiss));
+                BulkTheme.showPanelDialog(this, panel, true);
+                BulkFonts.applyToTree(this, panel);
+            });
+        }).start();
+    }
+
+    /**
+     * Copy/Move ka folder chunna: sab se upar New Folder, neeche
+     * mojooda folders (naam + kitni files). Center popup, peeche
+     * blur — Delete confirm jaisa hi.
+     */
+    private void showFolderPicker(final boolean move) {
+        final Set<Long> ids = new HashSet<>(selectedIdsInOrder());
+        final boolean video = mVideoMode;
+        if (ids.isEmpty()) return;
+        new Thread(() -> {
+            final List<BulkGalleryOps.FolderDest> dests = loadFolderDests(video);
+            // Folder list jaisi tartib: favorite pehle, baqi naam A-Z
+            dests.sort((a, b) -> Boolean.compare(
+                BulkFolderOrder.isFavorite(this, video, b.name),
+                BulkFolderOrder.isFavorite(this, video, a.name)));
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                android.app.Dialog dialog = new android.app.Dialog(this);
+                LinearLayout panel = BulkTheme.modalPanel(this,
+                    BulkStrings.t(this, move
+                        ? BulkStrings.MOVE_TO : BulkStrings.COPY_TO), dialog);
+                // New Folder — sab se upar, accent wali row
+                LinearLayout newRow = new LinearLayout(this);
+                newRow.setOrientation(LinearLayout.HORIZONTAL);
+                newRow.setGravity(Gravity.CENTER_VERTICAL);
+                newRow.setBackground(BulkTheme.roundedBg(this,
+                    BulkTheme.iconBoxColor(this), 14,
+                    BulkTheme.accentStrong(this), 1));
+                newRow.setPadding(BulkTheme.dp(this, 12), 0,
+                    BulkTheme.dp(this, 12), 0);
+                newRow.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 54)));
+                LinearLayout plusBox = new LinearLayout(this);
+                plusBox.setGravity(Gravity.CENTER);
+                plusBox.setBackground(BulkTheme.accentCircleBg(this));
+                plusBox.setLayoutParams(new LinearLayout.LayoutParams(
+                    BulkTheme.dp(this, 34), BulkTheme.dp(this, 34)));
+                ImageView plus = BulkTheme.icon(this, R.drawable.ic_bulk_plus,
+                    BulkTheme.onAccent(this), 17);
+                plus.setLayoutParams(new LinearLayout.LayoutParams(
+                    BulkTheme.dp(this, 17), BulkTheme.dp(this, 17)));
+                plusBox.addView(plus);
+                newRow.addView(plusBox);
+                TextView newLabel = new TextView(this);
+                newLabel.setText(BulkStrings.t(this, BulkStrings.NEW_FOLDER));
+                newLabel.setTextSize(14);
+                newLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                newLabel.setTextColor(BulkTheme.accent(this));
+                LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                nlp.leftMargin = BulkTheme.dp(this, 11);
+                newLabel.setLayoutParams(nlp);
+                newRow.addView(newLabel);
+                panel.addView(newRow);
+                // New Folder tap = naam wala hissa usi sheet me
+                // khulta hai (alag popup nahi)
+                LinearLayout newBox = new LinearLayout(this);
+                newBox.setOrientation(LinearLayout.VERTICAL);
+                newBox.setVisibility(View.GONE);
+                EditText input = new EditText(this);
+                input.setHint(BulkStrings.t(this, BulkStrings.FOLDER_NAME));
+                input.setSingleLine(true);
+                input.setTextSize(14);
+                input.setTextColor(BulkTheme.textMain(this));
+                input.setHintTextColor(BulkTheme.textMuted(this));
+                input.setBackground(BulkTheme.roundedBg(this,
+                    BulkTheme.glassBg(this), 13,
+                    BulkTheme.accentBorder(this), 1));
+                input.setPadding(BulkTheme.dp(this, 14),
+                    BulkTheme.dp(this, 12), BulkTheme.dp(this, 14),
+                    BulkTheme.dp(this, 12));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                ilp.topMargin = BulkTheme.dp(this, 10);
+                input.setLayoutParams(ilp);
+                newBox.addView(input);
+                LinearLayout btnRow = new LinearLayout(this);
+                btnRow.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams brp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                brp.topMargin = BulkTheme.dp(this, 10);
+                btnRow.setLayoutParams(brp);
+                TextView cancel = BulkTheme.secondaryButton(this,
+                    BulkStrings.t(this, BulkStrings.CANCEL),
+                    v -> newBox.setVisibility(View.GONE));
+                cancel.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                btnRow.addView(cancel);
+                TextView create = BulkTheme.primaryButton(this,
+                    BulkStrings.t(this, BulkStrings.CREATE), v -> {
+                        String name = BulkGalleryOps.sanitizeFolderName(
+                            input.getText() == null ? ""
+                                : input.getText().toString());
+                        if (name.isEmpty()) return;
+                        dialog.dismiss();
+                        // Usi naam ka folder pehle se ho to wahin
+                        // jaye, doosra khaali folder nahi banta
+                        String path = BulkGalleryOps
+                            .relativePathFor(video, name);
+                        for (BulkGalleryOps.FolderDest d : dests) {
+                            if (d.name.equalsIgnoreCase(name)) {
+                                path = d.relativePath;
+                                name = d.name;
+                                break;
+                            }
+                        }
+                        performCopyMove(move, ids, video, path, name, false);
+                    });
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                clp.leftMargin = BulkTheme.dp(this, 10);
+                create.setLayoutParams(clp);
+                btnRow.addView(create);
+                newBox.addView(btnRow);
+                panel.addView(newBox);
+                newRow.setClickable(true);
+                newRow.setOnClickListener(v -> {
+                    boolean open = newBox.getVisibility() != View.VISIBLE;
+                    newBox.setVisibility(open ? View.VISIBLE : View.GONE);
+                    if (open) input.requestFocus();
+                });
+
+                android.widget.ScrollView scroll =
+                    new android.widget.ScrollView(this);
+                LinearLayout rows = new LinearLayout(this);
+                rows.setOrientation(LinearLayout.VERTICAL);
+                scroll.addView(rows);
+                int maxH = (int) (getResources().getDisplayMetrics()
+                    .heightPixels * 0.52f);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                slp.topMargin = BulkTheme.dp(this, 4);
+                scroll.setLayoutParams(slp);
+                // Ek hi naam ke do folder hon to path bhi dikhe,
+                // warna sirf naam + count (faltu text nahi)
+                Set<String> seenNames = new HashSet<>();
+                Set<String> dupNames = new HashSet<>();
+                for (BulkGalleryOps.FolderDest d : dests) {
+                    if (!seenNames.add(d.name)) dupNames.add(d.name);
+                }
+                for (BulkGalleryOps.FolderDest d : dests) {
+                    rows.addView(folderDestRow(d, dupNames.contains(d.name),
+                        video,
+                        () -> {
+                            dialog.dismiss();
+                            performCopyMove(move, ids, video,
+                                d.relativePath, d.name, false);
+                        }));
+                }
+                if (rows.getChildCount() > 0) {
+                    int rowsH = Math.min(maxH,
+                        BulkTheme.dp(this, 76) * dests.size());
+                    scroll.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, rowsH));
+                    panel.addView(scroll);
+                }
+                BulkTheme.showPanelDialog(this, panel, true);
+                BulkFonts.applyToTree(this, panel);
+            });
+        }).start();
+    }
+
+    /**
+     * Copy/Move folder row — folder list wali asal row jaisi:
+     * cover tasveer (gol konay, video par play nishan), naam,
+     * neeche count, right medium heart. Heart tap sirf favorite
+     * on/off karta hai, folder choose nahi hota; baqi row tap
+     * par wohi folder destination hai.
+     */
+    private View folderDestRow(BulkGalleryOps.FolderDest dest, boolean showPath,
+                               final boolean video, final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(this));
+        row.setPadding(BulkTheme.dp(this, 12), BulkTheme.dp(this, 10),
+            BulkTheme.dp(this, 12), BulkTheme.dp(this, 10));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = BulkTheme.dp(this, 8);
+        row.setLayoutParams(rp);
+
+        final ImageView cover = new ImageView(this);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setBackground(BulkTheme.iconBoxBg(this));
+        cover.setClipToOutline(true);
+        cover.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                    BulkTheme.dp(BulkGalleryActivity.this, 10));
+            }
+        });
+        cover.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout coverWrap = new FrameLayout(this);
+        coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 48), BulkTheme.dp(this, 48)));
+        coverWrap.addView(cover);
+        if (video) {
+            ImageView play = BulkTheme.icon(this, R.drawable.ic_bulk_play,
+                0xFFFFFFFF, 16);
+            FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
+                BulkTheme.dp(this, 16), BulkTheme.dp(this, 16));
+            pp.gravity = Gravity.CENTER;
+            play.setLayoutParams(pp);
+            coverWrap.addView(play);
+        }
+        row.addView(coverWrap);
+        if (dest.coverId >= 0) loadThumb(dest.coverId, cover);
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.leftMargin = BulkTheme.dp(this, 11);
+        texts.setLayoutParams(tp);
+        TextView name = new TextView(this);
+        name.setText(dest.name);
+        name.setTextSize(14);
+        name.setTextColor(BulkTheme.textMain(this));
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(name);
+        TextView count = new TextView(this);
+        count.setText(BulkStrings.format(this,
+            video ? BulkStrings.VIDEOS_COUNT
+                : BulkStrings.WALLPAPERS_COUNT, dest.count));
+        count.setTextSize(11);
+        count.setTextColor(BulkTheme.textMuted(this));
+        texts.addView(count);
+        if (showPath) {
+            // Ek hi naam ke do folder: path bhi, warna ghalat
+            // folder chunne ka khatra hai
+            TextView path = new TextView(this);
+            path.setText(dest.relativePath);
+            path.setTextSize(10.5f);
+            path.setTextColor(BulkTheme.textMuted(this));
+            path.setSingleLine(true);
+            path.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            texts.addView(path);
+        }
+        row.addView(texts);
+
+        final TextView heart = new TextView(this);
+        heart.setTextSize(18);
+        heart.setGravity(Gravity.CENTER);
+        heart.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 38), BulkTheme.dp(this, 44)));
+        final Runnable paintHeart = () -> {
+            boolean fav = BulkFolderOrder.isFavorite(this, video, dest.name);
+            heart.setText(fav ? "\u2665" : "\u2661");
+            heart.setTextColor(fav ? 0xFFE0245E
+                : BulkTheme.textMuted(this));
+            heart.setContentDescription(
+                fav ? "Favorite hatayo" : "Favorite karo");
+        };
+        paintHeart.run();
+        heart.setClickable(true);
+        heart.setOnClickListener(v -> {
+            BulkFolderOrder.toggleFavorite(this, video, dest.name);
+            paintHeart.run();
+        });
+        row.addView(heart);
+
+        row.setClickable(true);
+        row.setOnClickListener(v -> action.run());
+        return row;
+    }
+
+    /** Mojooda folders (naam + path + count) — MediaStore se, peeche. */
+    private List<BulkGalleryOps.FolderDest> loadFolderDests(boolean video) {
+        List<String[]> pairs = new ArrayList<>();
+        Cursor c = null;
+        try {
+            Uri collection = video
+                ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            if (Build.VERSION.SDK_INT >= 29) {
+                // Cover = folder ki sab se nayi file, is liye
+                // nayi-pehle tartib + _ID usi ek query me
+                c = getContentResolver().query(collection,
+                    new String[]{MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        MediaStore.MediaColumns._ID},
+                    null, null,
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        pairs.add(new String[]{c.getString(0), c.getString(1),
+                            String.valueOf(c.getLong(2))});
+                    }
+                }
+            } else {
+                String root = android.os.Environment
+                    .getExternalStorageDirectory().getAbsolutePath();
+                c = getContentResolver().query(collection,
+                    new String[]{MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+                        MediaStore.MediaColumns.DATA,
+                        MediaStore.MediaColumns._ID},
+                    null, null,
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        String data = c.getString(1);
+                        String rel = "";
+                        if (data != null) {
+                            File parent = new File(data).getParentFile();
+                            if (parent != null) {
+                                String p = parent.getAbsolutePath();
+                                rel = p.startsWith(root)
+                                    ? p.substring(root.length()) : parent.getName();
+                            }
+                        }
+                        pairs.add(new String[]{c.getString(0), rel,
+                            String.valueOf(c.getLong(2))});
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            Logger.logError(LOG_TAG, "Folder list nahi mili: " + e);
+        } finally {
+            if (c != null) c.close();
+        }
+        return BulkGalleryOps.folderDests(pairs);
+    }
+
+    /**
+     * Copy/Move asal kaam (peeche thread par). Move par kuch
+     * files ke liye system ijazat chahiye ho to createWriteRequest
+     * khulta hai; ijazat mile to wohi move dobara, cancel par
+     * selection waisi hi. Kuch ghayab nahi hota: fail gina jata hai.
+     */
+    private void performCopyMove(final boolean move, final Set<Long> ids,
+            final boolean video, final String relativePath,
+            final String folderName, final boolean retried) {
+        if (ids == null || ids.isEmpty() || relativePath == null
+                || relativePath.isEmpty()) return;
+        final List<Long> ordered = new ArrayList<>();
+        for (Long id : mIds) if (ids.contains(id)) ordered.add(id);
+        for (Long id : ids) if (!ordered.contains(id)) ordered.add(id);
+        new Thread(() -> {
+            List<Long> done = new ArrayList<>();
+            List<Long> needWrite = new ArrayList<>();
+            int failed = 0;
+            for (Long id : ordered) {
+                try {
+                    if (move) {
+                        int r = moveOne(id, video, relativePath);
+                        if (r == 1) done.add(id);
+                        else if (r == 2) needWrite.add(id);
+                        else failed++;
+                    } else if (copyOne(id, video, relativePath)) {
+                        done.add(id);
+                    } else {
+                        failed++;
+                    }
+                } catch (Throwable e) {
+                    failed++;
+                }
+            }
+            final int failedFinal = failed;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!done.isEmpty()) {
+                    applyCopyMoveDone(move, done, video, folderName);
+                }
+                if (move && !needWrite.isEmpty() && !retried
+                        && Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        List<Uri> uris = new ArrayList<>();
+                        for (Long id : needWrite) {
+                            uris.add(uriForVideoFlag(id, video));
+                        }
+                        PendingIntent pi = MediaStore.createWriteRequest(
+                            getContentResolver(), uris);
+                        mWritePendingIds = new HashSet<>(needWrite);
+                        mWritePendingVideo = video;
+                        mWritePendingPath = relativePath;
+                        mWritePendingFolder = folderName;
+                        startIntentSenderForResult(pi.getIntentSender(),
+                            REQ_WRITE, null, 0, 0, 0);
+                        return;
+                    } catch (Throwable e) {
+                        Logger.logError(LOG_TAG, "Write ijazat nahi khuli: " + e);
+                    }
+                }
+                int failTotal = failedFinal + (retried || !move
+                    ? needWrite.size() : 0);
+                if (!done.isEmpty()) {
+                    String msg = BulkStrings.format(this, move
+                        ? BulkStrings.MOVED_TO_FMT : BulkStrings.COPIED_TO_FMT,
+                        done.size(), folderName);
+                    if (failTotal > 0) {
+                        msg += " · " + BulkStrings.format(this,
+                            BulkStrings.COPY_MOVE_FAILED_FMT, failTotal);
+                    }
+                    BulkTheme.showToast(this, msg);
+                } else if (failTotal > 0) {
+                    BulkTheme.showToast(this, BulkStrings.format(this,
+                        BulkStrings.COPY_MOVE_FAILED_FMT, failTotal));
+                }
+                refreshGridState();
+            });
+        }).start();
+    }
+
+    /** Ho gaya: selection saaf (lock copy par nahi), move par purana folder saaf. */
+    private void applyCopyMoveDone(boolean move, List<Long> done,
+                                   boolean video, String folderName) {
+        if (move && mBucketIds != null && !folderName.equals(mGridTitle)) {
+            mLoadOrder.removeAll(done);
+            mIds.removeAll(done);
+            if (mNames != null) for (Long id : done) mNames.remove(id);
+            for (Long id : done) {
+                if (video) mVideoThumbCache.remove(id);
+                else mThumbCache.remove(id);
+                mVideoDurations.remove(id);
+            }
+        }
+        if (move || !mLocked) mSelectedIds.removeAll(done);
+        refreshGridState();
+        refreshBucketsAfterTrash(video);
+    }
+
+    private String[] queryNameMime(long id, boolean video) {
+        String name = null;
+        String mime = null;
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uriForVideoFlag(id, video),
+                new String[]{MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.MIME_TYPE},
+                null, null, null);
+            if (c != null && c.moveToFirst()) {
+                name = c.getString(0);
+                mime = c.getString(1);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = (video ? "video" : "image") + "_" + id
+                + (video ? ".mp4" : ".jpg");
+        }
+        if (mime == null || mime.trim().isEmpty()) {
+            mime = video ? "video/mp4" : "image/jpeg";
+        }
+        return new String[]{name, mime};
+    }
+
+    /** Ek file ki copy naye folder me; naam takraye to (1), (2)… */
+    private boolean copyOne(long id, boolean video, String relativePath) {
+        String[] nm = queryNameMime(id, video);
+        Uri collection = video
+            ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        for (int attempt = 0; attempt < 20; attempt++) {
+            String display = BulkGalleryOps.copyDisplayName(nm[0], attempt);
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, display);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, nm[1]);
+            File destFile = null;
+            if (Build.VERSION.SDK_INT >= 29) {
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            } else {
+                File dir = new File(android.os.Environment
+                    .getExternalStorageDirectory(), relativePath);
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                destFile = new File(dir, display);
+                if (destFile.exists()) continue;
+                values.put(MediaStore.MediaColumns.DATA,
+                    destFile.getAbsolutePath());
+            }
+            Uri out = null;
+            try {
+                out = getContentResolver().insert(collection, values);
+                if (out == null) continue;
+                try (InputStream in = getContentResolver()
+                        .openInputStream(uriForVideoFlag(id, video));
+                     OutputStream os = destFile != null
+                        ? new FileOutputStream(destFile)
+                        : getContentResolver().openOutputStream(out)) {
+                    if (in == null || os == null) throw new java.io.IOException();
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(out, done, null, null);
+                } else {
+                    android.media.MediaScannerConnection.scanFile(this,
+                        new String[]{destFile.getAbsolutePath()},
+                        new String[]{nm[1]}, null);
+                }
+                return true;
+            } catch (Throwable e) {
+                // Aadhi copy gallery me na rahe
+                if (out != null) {
+                    try { getContentResolver().delete(out, null, null); }
+                    catch (Throwable ignored) {}
+                }
+                if (destFile != null && destFile.exists()) destFile.delete();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Ek file move: 1 = ho gaya, 2 = system ijazat chahiye, 0 = fail. */
+    private int moveOne(long id, boolean video, String relativePath) {
+        Uri uri = uriForVideoFlag(id, video);
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+                return getContentResolver().update(uri, values, null, null) > 0
+                    ? 1 : 0;
+            } catch (android.app.RecoverableSecurityException e) {
+                return 2;
+            } catch (SecurityException e) {
+                return 2;
+            }
+        }
+        // Purana Android: file khud naye folder me, phir DATA update
+        String data = null;
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uri,
+                new String[]{MediaStore.MediaColumns.DATA}, null, null, null);
+            if (c != null && c.moveToFirst()) data = c.getString(0);
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        if (data == null) return 0;
+        File src = new File(data);
+        if (!src.exists()) return 0;
+        File dir = new File(android.os.Environment
+            .getExternalStorageDirectory(), relativePath);
+        if (!dir.exists() && !dir.mkdirs()) return 0;
+        File dest = null;
+        for (int attempt = 0; attempt < 20; attempt++) {
+            dest = new File(dir,
+                BulkGalleryOps.copyDisplayName(src.getName(), attempt));
+            if (!dest.exists()) break;
+            dest = null;
+        }
+        if (dest == null) return 0;
+        boolean moved = src.renameTo(dest);
+        if (!moved) {
+            try (InputStream in = new java.io.FileInputStream(src);
+                 OutputStream os = new FileOutputStream(dest)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                moved = src.delete();
+            } catch (Throwable e) {
+                if (dest.exists()) dest.delete();
+                return 0;
+            }
+        }
+        if (!moved) return 0;
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DATA, dest.getAbsolutePath());
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, dest.getName());
+        try { getContentResolver().update(uri, values, null, null); }
+        catch (Throwable ignored) {}
+        android.media.MediaScannerConnection.scanFile(this,
+            new String[]{dest.getAbsolutePath()}, null, null);
+        return 1;
     }
 
     /**
@@ -2496,7 +3377,8 @@ public class BulkGalleryActivity extends Activity {
                 Long d = mVideoDurations.get(id);
                 duration.setText(formatDuration(d != null ? d : 0L));
             }
-            border.setVisibility(mVideoMode && sel ? View.VISIBLE : View.GONE);
+            // Gallery mode: selected border image aur video dono par
+            border.setVisibility(sel ? View.VISIBLE : View.GONE);
             cell.setAlpha(sel && !mVideoMode ? 0.82f : 1f);
             loadThumb(id, iv, true);
             return cell;
