@@ -45,10 +45,12 @@ public class BulkV174Test {
     }
 
     @Test
-    public void designDragNeedsOneSecondHold() throws Exception {
+    public void designDragStartsImmediatelyOnGrip() throws Exception {
+        // v178: 1-second hold gate khatam — phone par drag shuru
+        // hi nahi hota tha. Grip pakadte hi drag, pehle jesa.
         String src = read(BASE + "BulkStageActivity.java");
-        assertTrue(src.contains("DRAG_HOLD_MS = 1000L"));
-        assertTrue(src.contains("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)"));
+        assertTrue(!src.contains("DRAG_HOLD_MS"));
+        assertTrue(!src.contains("mDragArmRunnable"));
         assertTrue(src.contains("boolean commit = mDragActive"));
     }
 

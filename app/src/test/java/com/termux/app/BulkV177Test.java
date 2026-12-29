@@ -111,8 +111,8 @@ public class BulkV177Test {
             "BulkProjects.isVideoProject(mSelectedNumber)"));
     }
 
-    @Test public void versionCodeIs177() throws Exception {
-        assertTrue(read("app/build.gradle").contains("versionCode 177"));
+    @Test public void versionCodeIs178() throws Exception {
+        assertTrue(read("app/build.gradle").contains("versionCode 178"));
     }
 
     // ------------------------------------------------ delete gallery saaf
@@ -304,12 +304,19 @@ public class BulkV177Test {
         assertTrue(src.contains("Design pakad kar jagah badlo"));
         assertTrue(src.contains("onPickerDragTouch(rowRef, v, p.number, e)"));
         assertTrue(src.contains("BulkFavorites.movedToOrder(section, number, target)"));
-        // Scroll touch na chheene: hold se pehle hi lock
+        // Scroll touch na chheene: DOWN par hi lock, aur drag
+        // foran active (v178: 1-second hold gate khatam, warna
+        // 12dp harkat par cancel ho kar design hilta hi nahi tha)
         int down = src.indexOf("case android.view.MotionEvent.ACTION_DOWN:");
         int lock = src.indexOf(
             "mPickerScroll.requestDisallowInterceptTouchEvent(true);", down);
-        int arm = src.indexOf("postDelayed(mDragArmRunnable, DRAG_HOLD_MS)", down);
-        assertTrue(lock > down && lock < arm);
+        int active = src.indexOf("mDragActive = true;", down);
+        assertTrue(lock > down && lock < active);
+        assertFalse(src.contains("DRAG_HOLD_MS"));
+        assertFalse(src.contains("mDragArmRunnable"));
+        // bringToFront LinearLayout me row ko aakhir me bhej
+        // deta hai — drag row layout se gayab ho jati thi
+        assertFalse(src.contains("panel.bringToFront()"));
         // Lambi list ke liye kinare par auto-scroll
         assertTrue(src.contains("startPickerDragAutoScroll()"));
         assertTrue(src.contains("mPickerScroll.scrollBy(0, speed)"));
@@ -320,4 +327,5 @@ public class BulkV177Test {
         assertFalse(src.contains("\\u25b2"));
         assertFalse(src.contains("\\u25bc"));
     }
+
 }

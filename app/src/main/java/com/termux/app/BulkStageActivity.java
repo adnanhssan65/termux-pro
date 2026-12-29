@@ -207,9 +207,12 @@ public class BulkStageActivity extends Activity {
     private int mDragFromIndex = -1;
     private int mDragTargetIndex = -1;
     private float mDragStep = 0f;
-    // v174: design drag sirf 1 second hold ke baad shuru hota hai —
-    // pehle ungli hil jaye to drag cancel, galti se tartib nahi badalti.
-    static final long DRAG_HOLD_MS = 1000L;
+    // v178: pehle jesa seedha sort — grip pakadte hi drag shuru.
+    // 1-second hold + 12dp cancel wala gate phone par drag ko
+    // shuru hi nahi honay deta tha (ungli ki fitri harkat par
+    // cancel, phir ScrollView touch le leta tha), is liye khatam.
+    // Grip sirf sort ke liye hai; row tap = select, star alag hai,
+    // is liye hold ki zaroorat hi nahi.
     private boolean mDragActive = false;
     private float mDragLastRawY;
     private int mDragStartScrollY = 0;
@@ -217,7 +220,6 @@ public class BulkStageActivity extends Activity {
     private Runnable mDragAutoScrollRunnable;
     private final android.os.Handler mDragHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
-    private Runnable mDragArmRunnable;
     private android.widget.EditText mPickerSearch;
     private LinearLayout mPickerSearchRow;
 
@@ -283,12 +285,8 @@ public class BulkStageActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        // v175: screen ruk jaye to pending design-drag hold cancel —
-        // wapas ane par purana callback row na uthaye
-        if (mDragArmRunnable != null) {
-            mDragHandler.removeCallbacks(mDragArmRunnable);
-            mDragArmRunnable = null;
-        }
+        // Screen ruk jaye to chal raha design-drag saaf karo —
+        // wapas ane par row uthi hui na mile
         mDragActive = false;
         stopPickerDragAutoScroll();
         if (mPickerScroll != null) {
@@ -1259,10 +1257,9 @@ public class BulkStageActivity extends Activity {
         if (mPickerQuery != null && !mPickerQuery.trim().isEmpty()) return false;
         switch (e.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN: {
-                // Scroll ko touch chheen-ne se FORAN roko. Pehle ye
-                // sirf 1-second hold ke baad hota tha, is liye halki
-                // si harkat par ScrollView drag cancel kar deta tha
-                // aur design hilta hi nahi tha.
+                // Scroll ko touch chheen-ne se FORAN roko, warna
+                // pehli harkat par ScrollView touch le kar list
+                // scroll kar deta hai aur design hilta hi nahi.
                 if (mPickerScroll != null) {
                     mPickerScroll.requestDisallowInterceptTouchEvent(true);
                 }
@@ -1302,62 +1299,35 @@ public class BulkStageActivity extends Activity {
                         mDragStep = Math.abs(other.getTop() - panel.getTop());
                     }
                 }
-                // 1 second hold: tab tak row nahi hilti. Hold pura
-                // honay par halki vibration + row uth jati hai, phir
-                // ungli ke sath upar/neeche jati hai.
-                if (mDragArmRunnable != null) {
-                    mDragHandler.removeCallbacks(mDragArmRunnable);
-                }
-                mDragArmRunnable = () -> {
-                    if (mDragPanel != panel) return;
-                    mDragActive = true;
-                    mDragStartRawY = mDragLastRawY;
-                    mDragStartScrollY = mPickerScroll == null
-                        ? 0 : mPickerScroll.getScrollY();
-                    panel.bringToFront();
-                    panel.setAlpha(0.98f);
-                    panel.setElevation(BulkTheme.dp(this, 10));
-                    panel.setScaleX(1.015f);
-                    panel.setScaleY(1.015f);
-                    panel.performHapticFeedback(
-                        android.view.HapticFeedbackConstants.LONG_PRESS);
-                    startPickerDragAutoScroll();
-                };
-                mDragHandler.postDelayed(mDragArmRunnable, DRAG_HOLD_MS);
+                // Pehle jesa: grip pakadte hi drag shuru, koi hold
+                // nahi. Row foran uth jati hai aur ungli ke sath
+                // chalti hai.
+                // bringToFront() BILKUL nahi: mPickerList LinearLayout
+                // hai, bringToFront child ko list ke AAKHIR me bhej
+                // deta hai — layout par row neeche ja girti thi aur
+                // drag nazar hi nahi ata tha. Elevation hi row ko
+                // baqi rows ke upar dikhane ke liye kafi hai, layout
+                // tartib nahi bigadti.
+                mDragActive = true;
+                mDragStartScrollY = mPickerScroll == null
+                    ? 0 : mPickerScroll.getScrollY();
+                panel.setAlpha(0.98f);
+                panel.setElevation(BulkTheme.dp(this, 10));
+                panel.setScaleX(1.015f);
+                panel.setScaleY(1.015f);
+                startPickerDragAutoScroll();
                 return true;
             }
             case android.view.MotionEvent.ACTION_MOVE: {
                 if (mDragPanel != panel || mDragStep <= 0) return false;
                 mDragLastRawY = e.getRawY();
-                if (!mDragActive) {
-                    // Hold pura honay se pehle ungli zyada hil jaye
-                    // to drag cancel — scroll/tap galti se drag na bane.
-                    if (Math.abs(e.getRawY() - mDragStartRawY)
-                            > BulkTheme.dp(this, 12)) {
-                        if (mDragArmRunnable != null) {
-                            mDragHandler.removeCallbacks(mDragArmRunnable);
-                            mDragArmRunnable = null;
-                        }
-                        mDragPanel = null;
-                        mDragFromIndex = -1;
-                        mDragTargetIndex = -1;
-                        resetPickerDragGrip();
-                        if (mPickerScroll != null) {
-                            mPickerScroll.requestDisallowInterceptTouchEvent(false);
-                        }
-                    }
-                    return true;
-                }
+                if (!mDragActive) return true;
                 updatePickerDragPosition();
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL: {
                 if (mDragPanel != panel) return false;
-                if (mDragArmRunnable != null) {
-                    mDragHandler.removeCallbacks(mDragArmRunnable);
-                    mDragArmRunnable = null;
-                }
                 boolean commit = mDragActive
                     && e.getActionMasked()
                     == android.view.MotionEvent.ACTION_UP
@@ -1585,10 +1555,10 @@ public class BulkStageActivity extends Activity {
         });
         row.addView(star);
 
-        // Custom move: bara grip pakdo, 1 second hold karo,
-        // phir design ko jahan chaho wahan rakho — masalan
-        // Design 3 seedha Design 6 ke neeche. Arrow wala
-        // ek-qadam tareeka khatam hai.
+        // Custom move: bara grip pakad kar seedha kheecho,
+        // design jahan chaho wahan rakho — masalan Design 3
+        // seedha Design 6 ke neeche. Hold nahi, arrow wala
+        // ek-qadam tareeka bhi nahi.
         boolean searching = mPickerQuery != null
             && !mPickerQuery.trim().isEmpty();
         TextView grip = new TextView(this);

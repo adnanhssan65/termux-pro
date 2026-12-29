@@ -34,13 +34,28 @@ public final class BulkEmptyProjects {
      */
     static List<Integer> visibleNumbers(List<Integer> numbers,
                                         int[] totals, boolean showAll) {
+        return visibleNumbers(numbers, totals, null, showAll);
+    }
+
+    /**
+     * v178: khaali (0/0/0) design bhi dikhta hai agar us ki
+     * purani gallery copies (Batches/mirror — counts me nahi
+     * ateen) pari hon, warna Delete cleanup tak pohanch hi
+     * nahi hoti thi aur gallery bhari rehti thi. Bilkul
+     * khaali design pehle ki tarah chhupa rehta hai.
+     */
+    static List<Integer> visibleNumbers(List<Integer> numbers,
+                                        int[] totals, int[] leftovers,
+                                        boolean showAll) {
         List<Integer> out = new ArrayList<>();
         if (numbers == null) return out;
         for (int i = 0; i < numbers.size(); i++) {
             Integer n = numbers.get(i);
             if (n == null) continue;
             int total = totals != null && i < totals.length ? totals[i] : 0;
-            if (showAll || total > 0 || n <= 0) out.add(n);
+            int left = leftovers != null && i < leftovers.length
+                ? leftovers[i] : 0;
+            if (showAll || total > 0 || left > 0 || n <= 0) out.add(n);
         }
         return out;
     }

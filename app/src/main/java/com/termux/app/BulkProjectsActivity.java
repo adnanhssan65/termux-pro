@@ -53,6 +53,15 @@ public class BulkProjectsActivity extends Activity {
     // restart par wapas default hidden).
     private static boolean sShowAllEmpty = false;
 
+    // v178: khaali design ki purani gallery copies ki ginti
+    // (refreshList bharta hai, projectPanel note dikhata hai)
+    private final java.util.Map<Integer, Integer> mLeftoverCounts =
+        new java.util.HashMap<>();
+    // Bulk saaf row sirf khaali designs ke liye (chal raha
+    // kaam ek tap se na ure); count note har design par hai.
+    private final java.util.Map<Integer, Integer> mEmptyLeftoverCounts =
+        new java.util.HashMap<>();
+
     private LinearLayout mBody;
     private View mEmptyToggleBtn;
     private LinearLayout mSearchRow;
@@ -293,17 +302,37 @@ public class BulkProjectsActivity extends Activity {
             orderForDisplay(projects);
         java.util.List<Integer> numbers = new java.util.ArrayList<>();
         int[] totals = new int[ordered.size()];
+        int[] leftovers = new int[ordered.size()];
         int hiddenEmpty = 0;
+        mLeftoverCounts.clear();
+        mEmptyLeftoverCounts.clear();
         for (int i = 0; i < ordered.size(); i++) {
             BulkProjects.ProjectInfo p = ordered.get(i);
             numbers.add(p.number);
             totals[i] = p.number > 0 ? contentTotal(p.number) : 0;
-            if (!sShowAllEmpty && p.number > 0 && totals[i] == 0) {
+            // v178: purani gallery copies counts me nahi ateen —
+            // khaali design in ke sath bhi dikhta hai taake
+            // purane Delete options se saaf ho sake; bilkul
+            // khaali design pehle ki tarah chhupa rehta hai.
+            // Folder me pari copies har hal me ginti + note me
+            // show hon (Adnan: manual file manager nahi, app se
+            // hi delete hoga) — khaali ho ya content wala.
+            leftovers[i] = p.number > 0
+                ? BulkDeleteCleanup.leftoverCount(p.number) : 0;
+            if (leftovers[i] > 0) {
+                mLeftoverCounts.put(p.number, leftovers[i]);
+                if (totals[i] == 0) {
+                    mEmptyLeftoverCounts.put(p.number, leftovers[i]);
+                }
+            }
+            if (!sShowAllEmpty && p.number > 0 && totals[i] == 0
+                    && leftovers[i] == 0) {
                 hiddenEmpty++;
             }
         }
         java.util.Set<Integer> visible = new java.util.HashSet<>(
-            BulkEmptyProjects.visibleNumbers(numbers, totals, sShowAllEmpty));
+            BulkEmptyProjects.visibleNumbers(
+                numbers, totals, leftovers, sShowAllEmpty));
         boolean searching = !sQuery.trim().isEmpty();
         java.util.List<BulkProjects.ProjectInfo> shown = new java.util.ArrayList<>();
         for (BulkProjects.ProjectInfo p : ordered) {
@@ -336,10 +365,124 @@ public class BulkProjectsActivity extends Activity {
                 mBody.addView(panel);
             }
         }
+        if (!searching && !mEmptyLeftoverCounts.isEmpty()) {
+            mBody.addView(oldCopiesRow());
+        }
         if (!searching && (hiddenEmpty > 0 || sShowAllEmpty)) {
             mBody.addView(showAllRow(hiddenEmpty));
         }
         BulkFonts.applyToTree(this, mBody);
+    }
+
+    /**
+     * v178 ek saaf rasta: tamam khaali designs ki purani
+     * gallery copies ek hi row se saaf — alag alag Delete
+     * dabana nahi parta. Tap par confirm popup, phir har
+     * design ki copies backup me ja kar gallery se saaf
+     * (BulkDeleteCleanup.oldCopiesCleanup, purana tareeka).
+     */
+    private LinearLayout oldCopiesRow() {
+        int designs = mEmptyLeftoverCounts.size();
+        int copies = 0;
+        for (int c : mEmptyLeftoverCounts.values()) copies += c;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.dangerBg(this));
+        row.setPadding(BulkTheme.dp(this, 14), BulkTheme.dp(this, 11),
+            BulkTheme.dp(this, 14), BulkTheme.dp(this, 11));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, BulkTheme.dp(this, 2), 0, BulkTheme.dp(this, 12));
+        row.setLayoutParams(lp);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(this);
+        label.setText(BulkStrings.t(this, BulkStrings.OLD_COPIES_CLEAN));
+        label.setTextSize(13.5f);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextColor(BulkTheme.danger(this));
+        texts.addView(label);
+        TextView sub = new TextView(this);
+        sub.setText(BulkStrings.format(this,
+            BulkStrings.OLD_COPIES_CLEAN_SUB_FMT, designs, copies));
+        sub.setTextSize(11);
+        sub.setTextColor(BulkTheme.textMuted(this));
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ImageView chev = BulkTheme.icon(this, R.drawable.ic_bulk_chevron,
+            BulkTheme.danger(this), 16);
+        chev.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 16), BulkTheme.dp(this, 16)));
+        row.addView(chev);
+        row.setClickable(true);
+        row.setOnClickListener(v -> showOldCopiesPopup());
+        return row;
+    }
+
+    /** Ek-rasta cleanup ka confirm popup (Cancel = koi action nahi). */
+    private void showOldCopiesPopup() {
+        final java.util.List<Integer> numbers =
+            new java.util.ArrayList<>(mEmptyLeftoverCounts.keySet());
+        java.util.Collections.sort(numbers);
+        if (numbers.isEmpty()) return;
+        int copies = 0;
+        for (int c : mEmptyLeftoverCounts.values()) copies += c;
+        final Dialog dialog = new Dialog(this);
+        LinearLayout panel = BulkTheme.modalPanel(this,
+            BulkStrings.t(this, BulkStrings.OLD_COPIES_CLEAN), dialog);
+        TextView msg = new TextView(this);
+        msg.setText(numbers.size() + " khaali designs ki " + copies
+            + " purani copies backup me ja kar gallery se saaf"
+            + " ho jayengi. Input / DCIM mehfooz hai. Backup se"
+            + " Wapas Lao (Restore) se sab wapas aa sakta hai.");
+        msg.setTextSize(13.5f);
+        msg.setTextColor(BulkTheme.textMain(this));
+        panel.addView(msg);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = BulkTheme.dp(this, 12);
+        row.setLayoutParams(rowLp);
+        TextView cancel = BulkTheme.secondaryButton(this,
+            BulkStrings.t(this, BulkStrings.CANCEL),
+            v -> dialog.dismiss());
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cLp.rightMargin = BulkTheme.dp(this, 5);
+        cancel.setLayoutParams(cLp);
+        row.addView(cancel);
+        TextView done = BulkTheme.primaryButton(this,
+            BulkStrings.t(this, BulkStrings.DONE_BTN), v -> {
+                dialog.dismiss();
+                new Thread(() -> {
+                    int moved = 0;
+                    for (int n : numbers) {
+                        moved += BulkDeleteCleanup.oldCopiesCleanup(
+                            this, n);
+                    }
+                    final int total = moved;
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, total > 0
+                            ? "Purani copies saaf ho gayin (" + total
+                                + " files backup me)."
+                            : "Purani copies nahi milin.",
+                            Toast.LENGTH_SHORT).show();
+                        refreshList();
+                    });
+                }).start();
+            });
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        dLp.leftMargin = BulkTheme.dp(this, 5);
+        done.setLayoutParams(dLp);
+        row.addView(done);
+        panel.addView(row);
+        BulkTheme.showPanelDialog(this, panel);
     }
 
     /**
@@ -486,6 +629,24 @@ public class BulkProjectsActivity extends Activity {
             cLp.setMargins(0, BulkTheme.dp(this, 4), 0, 0);
             counts.setLayoutParams(cLp);
             texts.addView(counts);
+            // v178: khaali design par purani copies ki chhoti
+            // note — ek hi row, Delete se saaf ka rasta wazeh
+            Integer left = mLeftoverCounts.get(p.number);
+            if (left != null && left > 0) {
+                TextView note = new TextView(this);
+                note.setText(BulkStrings.format(this,
+                    BulkStrings.OLD_COPIES_FMT, left));
+                note.setTextSize(11);
+                note.setTypeface(Typeface.DEFAULT_BOLD);
+                note.setTextColor(BulkTheme.danger(this));
+                LinearLayout.LayoutParams nLp =
+                    new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                nLp.setMargins(0, BulkTheme.dp(this, 3), 0, 0);
+                note.setLayoutParams(nLp);
+                texts.addView(note);
+            }
         }
         head.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 

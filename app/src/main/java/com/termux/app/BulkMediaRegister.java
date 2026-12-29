@@ -170,6 +170,122 @@ public final class BulkMediaRegister {
             || n.endsWith(".png") || n.endsWith(".mp4");
     }
 
+    /**
+     * v178 (PURE): Batches folder ki media — BulkDropFolders
+     * .isBatchMedia wali hi shaklein (webp samet). Batch file
+     * ka naam number wala hona lazmi nahi (batchDestName
+     * ghair-number naam waisa hi rakhta hai), is liye Batches
+     * collect par numeric gate nahi lagta — pehle aisi file
+     * Batches me pari rehti thi lekin register kabhi nahi
+     * hoti thi, manual Gallery Scan par bhi nahi.
+     */
+    public static boolean isBatchRegisterableMedia(String name) {
+        if (name == null || name.startsWith(".")) return false;
+        String n = name.toLowerCase();
+        return n.endsWith(".jpg") || n.endsWith(".jpeg")
+            || n.endsWith(".png") || n.endsWith(".mp4")
+            || n.endsWith(".webp");
+    }
+
+    /**
+     * v178 (PURE): kis root ki kaunsi file collect hogi.
+     * Batches (Ek ya Alag subfolder) = har batch media;
+     * Pairs / Mockups / Ready = purana numeric gate hi
+     * (template jaisi ghair-number file gallery me nahi
+     * jati — chalta hua rawaiya bilkul waisa hi).
+     */
+    public static boolean collectableInRoot(boolean batchRoot, String name) {
+        if (batchRoot) return isBatchRegisterableMedia(name);
+        return isRegisterableMedia(name) && numericStem(name) >= 0;
+    }
+
+    /**
+     * v178 (PURE): manual Gallery Scan ka plan. Signature
+     * registry akeli sach nahi: dost ke phone par file
+     * register-shuda likhi ho sakti hai lekin MediaStore
+     * row asal me hai hi nahi (.nomedia / scanner miss /
+     * row saaf) — purana plan use hamesha skip karta tha,
+     * is liye All Images me batch kabhi show nahi hota
+     * tha or manual scan bhi theek nahi karta tha. Manual
+     * pass me row mojood ho tabhi still; row na ho to
+     * dobara scan. Ulta, row mojood lekin signature na ho
+     * (runner scan kar gaya) to signature apna lo, dobara
+     * scan nahi. rowsPresent null (query fail) ho to
+     * purana signature plan hi — andaza par rescan nahi.
+     * Automatic batch pass ye plan istemal NAHI karta:
+     * gallery se delete ki hui image khud wapas nahi ati,
+     * sirf owner ke apne Gallery Scan dabane par heal hota hai.
+     */
+    public static Plan planManual(List<String> orderedPaths,
+                                  Map<String, String> signaturesByPath,
+                                  Set<String> registeredKeys,
+                                  Set<String> rowsPresent) {
+        if (rowsPresent == null) {
+            return plan(orderedPaths, signaturesByPath, registeredKeys);
+        }
+        List<String> toRegister = new ArrayList<>();
+        Set<String> still = new HashSet<>();
+        if (orderedPaths != null) {
+            for (String path : orderedPaths) {
+                String sig = signaturesByPath != null
+                    ? signaturesByPath.get(path) : null;
+                if (sig == null) continue;
+                if (rowsPresent.contains(path)) {
+                    still.add(entryKey(path, sig));
+                } else {
+                    toRegister.add(path);
+                }
+            }
+        }
+        return new Plan(toRegister, still);
+    }
+
+    /**
+     * v178 (PURE): manual scan kin folders ka purana
+     * .nomedia saaf karega — har diye gaye folder ka
+     * .nomedia, lekin hidden/backup folder kabhi nahi
+     * (backup ka .nomedia asal hifazat hai, use hath nahi).
+     * Runner ka heal_gallery purana tareeka hi hai, sirf
+     * shared TermuxMod tree par jo runner check nahi karta
+     * tha — wahan para .nomedia poore Batches ko gallery
+     * se chhupa deta tha or har scan khamoshi se fail hota tha.
+     */
+    public static List<String> nomediaHealPaths(List<String> dirPaths) {
+        List<String> out = new ArrayList<>();
+        if (dirPaths == null) return out;
+        for (String dir : dirPaths) {
+            if (dir == null || dir.isEmpty()) continue;
+            boolean safe = true;
+            for (String seg : dir.split("/")) {
+                String low = seg.toLowerCase();
+                if (seg.startsWith(".") && seg.length() > 1) safe = false;
+                if (low.contains("backup")) safe = false;
+            }
+            if (!safe) continue;
+            String path = dir.endsWith("/")
+                ? dir + ".nomedia" : dir + "/.nomedia";
+            if (!out.contains(path)) out.add(path);
+        }
+        return out;
+    }
+
+    /**
+     * v178 (PURE): output roots ka faisla. Dono folder-
+     * system folder hon to purana rawaiya (Mockups+Ready);
+     * sirf EK bana ho (dost ke phone par aadha setup) to
+     * wohi ek register hoga — pehle isFolderSystem dono
+     * mangta tha or mojooda folder bhi skip ho jata tha;
+     * koi na ho to Pairs (purana).
+     */
+    public static List<String> outputRoots(boolean mockupsExists,
+                                           boolean readyExists) {
+        List<String> out = new ArrayList<>();
+        if (mockupsExists) out.add("MOCKUPS");
+        if (readyExists) out.add("READY");
+        if (out.isEmpty()) out.add("PAIRS");
+        return out;
+    }
+
     /** Ek gallery file ka entry: full path + signature. */
     public static String entryKey(String path, String signature) {
         return path + "|" + signature;
@@ -710,16 +826,49 @@ public final class BulkMediaRegister {
             // Ye rule SAB folder-system projects par hai,
             // sirf Project 5 par nahi. Batches v171 se pehle
             // hi sab projects ke liye shamil hai.
-            if (BulkProjects.isFolderSystem(n)) {
-                dirs.add(new File(dropDir,
-                    BulkProjects.folderMockupsSub(n)));
-                dirs.add(new File(dropDir,
-                    BulkProjects.folderReadySub(n)));
-            } else {
-                dirs.add(new File(dropDir, BulkMirror.PAIRS_SUB));
+            // v178: aadha folder-system (sirf ek folder bana
+            // ho) bhi register ho — outputRoots dekho.
+            File mockupsDir = new File(dropDir,
+                BulkProjects.folderMockupsSub(n));
+            File readyDir = new File(dropDir,
+                BulkProjects.folderReadySub(n));
+            for (String root : outputRoots(mockupsDir.isDirectory(),
+                    readyDir.isDirectory())) {
+                if ("MOCKUPS".equals(root)) dirs.add(mockupsDir);
+                else if ("READY".equals(root)) dirs.add(readyDir);
+                else dirs.add(new File(dropDir, BulkMirror.PAIRS_SUB));
             }
-            dirs.add(new File(dropDir, BulkMirror.BATCHES_SUB));
-            return registerDirs(ctx, n, dirs, KEY_PREFIX);
+            File batchesDir = new File(dropDir, BulkMirror.BATCHES_SUB);
+            dirs.add(batchesDir);
+            // v178 manual heal: shared tree me para purana
+            // .nomedia (TermuxMod / Project N / roots / Alag
+            // batch subfolder) pehle saaf, warna scan fail
+            // hi hota rahega. Backup/hidden kabhi nahi
+            // (nomediaHealPaths). Jis phone par .nomedia hai
+            // hi nahi wahan kuch nahi badalta.
+            java.util.List<String> healDirs = new ArrayList<>();
+            healDirs.add(BulkDropFolders.rootDir().getAbsolutePath());
+            healDirs.add(dropDir.getAbsolutePath());
+            for (File d : dirs) healDirs.add(d.getAbsolutePath());
+            File[] batchKids = batchesDir.listFiles();
+            if (batchKids != null) {
+                for (File k : batchKids) {
+                    if (k.isDirectory()) {
+                        healDirs.add(k.getAbsolutePath());
+                    }
+                }
+            }
+            int healed = 0;
+            for (String path : nomediaHealPaths(healDirs)) {
+                File nomedia = new File(path);
+                if (nomedia.isFile() && nomedia.delete()) healed++;
+            }
+            if (healed > 0) {
+                BulkLog.add("Design " + n
+                    + " gallery .nomedia saaf ho gaya (" + healed + ")");
+            }
+            // Manual pass: MediaStore row verify wala plan.
+            return registerDirs(ctx, n, dirs, KEY_PREFIX, true);
         } catch (Throwable t) {
             Logger.logError(LOG_TAG, "Register fail Project " + n + ": " + t);
             return 0;
@@ -743,7 +892,7 @@ public final class BulkMediaRegister {
             // v172: EK hi registry key — alag key ho to dusra
             // rasta gallery se delete ki hui batch image ko
             // dobara scan karke wapas le ata tha.
-            return registerDirs(ctx, n, dirs, KEY_PREFIX);
+            return registerDirs(ctx, n, dirs, KEY_PREFIX, false);
         } catch (Throwable t) {
             Logger.logError(LOG_TAG, "Batch register fail Project " + n
                 + ": " + t);
@@ -755,28 +904,31 @@ public final class BulkMediaRegister {
 
     private static int registerDirs(Context ctx, int n,
                                     java.util.List<File> dirs,
-                                    String keyPrefix) {
+                                    String keyPrefix,
+                                    boolean manualVerify) {
         // v172: ek waqt me ek hi pass — Gallery Scan, batch
         // sync or run-end ek sath chalein to registry race
         // se entries kho sakti theen (delete wapas ata tha).
         synchronized (REGISTER_LOCK) {
-            return registerDirsLocked(ctx, n, dirs, keyPrefix);
+            return registerDirsLocked(ctx, n, dirs, keyPrefix, manualVerify);
         }
     }
 
     private static int registerDirsLocked(Context ctx, int n,
                                           java.util.List<File> dirs,
-                                          String keyPrefix) {
+                                          String keyPrefix,
+                                          boolean manualVerify) {
         Map<String, String> sigs = new LinkedHashMap<>();
         for (File d : dirs) {
-            collectMedia(d, sigs);
+            boolean batchRoot = BulkMirror.BATCHES_SUB.equals(d.getName());
+            collectMedia(d, sigs, batchRoot);
             // v171 Batch Folder Alag: Batches ke andar har batch
             // ka apna subfolder bhi gallery album banta hai.
-            if (BulkMirror.BATCHES_SUB.equals(d.getName())) {
+            if (batchRoot) {
                 File[] kids = d.listFiles();
                 if (kids != null) {
                     for (File k : kids) {
-                        if (k.isDirectory()) collectMedia(k, sigs);
+                        if (k.isDirectory()) collectMedia(k, sigs, true);
                     }
                 }
             }
@@ -787,7 +939,13 @@ public final class BulkMediaRegister {
         // ek registry me shamil — warna wo files dobara
         // scan hoti theen.
         registered.addAll(loadRegistered(ctx, n, "batches_registered_"));
-        Plan plan = plan(ordered, sigs, registered);
+        // v178: manual Gallery Scan row-verify karta hai
+        // (planManual); automatic batch pass purana
+        // signature plan hi chalata hai.
+        Plan plan = manualVerify
+            ? planManual(ordered, sigs, registered,
+                queryPresentRows(ctx, ordered))
+            : plan(ordered, sigs, registered);
         Set<String> finalKeys = new HashSet<>(plan.stillRegistered);
         // Partial pass (sirf Batches) baqi folders ke records
         // mehfooz rakhe; sirf scan hue roots ke ghayab/badle
@@ -842,18 +1000,73 @@ public final class BulkMediaRegister {
         return total;
     }
 
-    /** Ek folder ki numbered media files ke signatures jama karo. */
-    private static void collectMedia(File dir, Map<String, String> out) {
+    /** Ek folder ki media files ke signatures jama karo (v178: Batches par numeric gate nahi). */
+    private static void collectMedia(File dir, Map<String, String> out,
+                                     boolean batchRoot) {
         if (dir == null || !dir.isDirectory()) return;
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {
             if (!f.isFile()) continue;
-            String name = f.getName();
-            if (!isRegisterableMedia(name)) continue;
-            if (numericStem(name) < 0) continue;
+            if (!collectableInRoot(batchRoot, f.getName())) continue;
             out.put(f.getAbsolutePath(),
                 BulkMirror.signature(f.length(), f.lastModified()));
+        }
+    }
+
+    /**
+     * v178: in paths me se kin ki MediaStore row asal me
+     * mojood hai (Images + Video, DATA IN chunks me).
+     * Query fail ho ya DATA parha hi na ja sake to null —
+     * caller purane signature plan par wapas jata hai,
+     * andaze par poora rescan kabhi nahi hota.
+     */
+    private static Set<String> queryPresentRows(Context ctx,
+                                                List<String> paths) {
+        try {
+            Set<String> present = new HashSet<>();
+            boolean sawRow = false;
+            boolean sawData = false;
+            android.net.Uri[] uris = {
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI};
+            String[] cols = {MediaStore.Images.Media.DATA,
+                MediaStore.Video.Media.DATA};
+            for (List<String> chunk : chunkPaths(paths, DATA_IN_CHUNK)) {
+                StringBuilder sel = new StringBuilder(
+                    MediaStore.Images.Media.DATA).append(" IN (");
+                for (int i = 0; i < chunk.size(); i++) {
+                    if (i > 0) sel.append(',');
+                    sel.append('?');
+                }
+                sel.append(')');
+                String[] args = chunk.toArray(new String[0]);
+                for (int u = 0; u < uris.length; u++) {
+                    android.database.Cursor c = null;
+                    try {
+                        c = ctx.getContentResolver().query(uris[u],
+                            new String[]{cols[u]}, sel.toString(),
+                            args, null);
+                        if (c == null) return null;
+                        while (c.moveToNext()) {
+                            sawRow = true;
+                            String data = c.isNull(0)
+                                ? null : c.getString(0);
+                            if (data != null) {
+                                sawData = true;
+                                present.add(data);
+                            }
+                        }
+                    } finally {
+                        if (c != null) c.close();
+                    }
+                }
+            }
+            if (sawRow && !sawData) return null;
+            return present;
+        } catch (Throwable t) {
+            Logger.logError(LOG_TAG, "Row verify fail: " + t);
+            return null;
         }
     }
 

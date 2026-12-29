@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * v177 — Delete ke baad gallery asal me saaf.
@@ -46,6 +48,36 @@ import java.util.Set;
  *  - Registry me reh gaye ghayab paths bhi usi scan se saaf
  *    hote hain aur un ke record prune ho jate hain, taake
  *    delete ki hui tasveer dobara register na ho.
+ *
+ * v178 — purani pari copies ka saaf rasta (purana tareeka hi):
+ *  - Asal gap: counts sirf Wallpapers/Mockups/Ready gintay
+ *    hain; Batches/warehouse aur shared "Mockups" /
+ *    "Ready Wallpapers" mirror copies (runner ki
+ *    gallery_pair_copy) count me nahi ateen. Design 0/0/0
+ *    ho kar Delete list se chhup jata tha, gallery bhari
+ *    rehti thi aur cleanup tak pohanch hi nahi hoti thi.
+ *  - Ab khaali design purani copies ke sath list me dikhta
+ *    hai (leftoverCount), aur wahi purane Delete options
+ *    saaf karte hain: Tayaar Maal sab copies, Sirf Mockups
+ *    sirf mockup copies (Ready mehfooz), Warehouse/Batch
+ *    backup me (Restore wapas la sakta hai).
+ *  - Input/DCIM in options se kabhi nahi chhoote; live/video
+ *    copies bhi media me shamil hain.
+ *  - Warehouse delete purana backup NAHI urata — nayi copies
+ *    usi backup me mil jati hain, taake pehle delete ka
+ *    Restore bhi mehfooz rahe.
+ *  - Ek saaf rasta: Delete list ki ek row se tamam khaali
+ *    designs ki purani copies ek hi dafa backup me ja kar
+ *    gallery se saaf hoti hain (oldCopiesCleanup) — 31
+ *    designs alag alag Delete dabana nahi parta.
+ *  - Registry prune scan ki kamyabi se bandha hai: jis path
+ *    ka scan callback na aye, us ka record rehta hai taake
+ *    agli dafa ghost scan dobara ho — saboot pehle nahi urta.
+ *  - Registry se bahar ki pehle-se-ghayab ghost entries ka
+ *    koi rasta nahi rakha gaya: un ke liye gallery database
+ *    query/delete (ghost-purge) chahiye hota, jo purana
+ *    tareeka nahi hai. File mojood ho to roots + scan-gone
+ *    use saaf kar deta hai, registry me ho ya na ho.
  *
  * Planning hissa PURE hai (unit tests); IO hissa caller ke
  * background thread par chalta hai aur kabhi crash nahi karta.
@@ -113,6 +145,71 @@ public final class BulkDeleteCleanup {
             || kind == KIND_WAREHOUSE;
     }
 
+    /** Sirf-mockup wala root (shared mirror / folder-system). */
+    public static boolean isMockupOnlyRoot(String rootName) {
+        return rootName != null
+            && (BulkMirror.MOCKUPS_SUB.equals(rootName)
+                || rootName.endsWith("_Mockups"));
+    }
+
+    /** Sirf-ready wala root (shared mirror / folder-system). */
+    public static boolean isReadyOnlyRoot(String rootName) {
+        return rootName != null
+            && (BulkMirror.READY_SUB.equals(rootName)
+                || rootName.endsWith("_Ready_Wallpapers"));
+    }
+
+    /** Batch/warehouse wala root. */
+    public static boolean isBatchRoot(String rootName) {
+        return BulkMirror.BATCHES_SUB.equals(rootName)
+            || "Ready_Upload_Batches".equals(rootName);
+    }
+
+    /**
+     * Root ke hisab se delete faisla (pure, v178):
+     *  - Sirf Mockups: mockup-only root ki har media (naam
+     *    parity jo bhi ho), ready-only root bilkul mehfooz,
+     *    Batches/Pairs/warehouse me sirf odd (mockup) wali.
+     *  - Tayaar Maal: tamam copy roots ki sab media.
+     *  - Warehouse: sirf batch roots; Pairs/mirror Ready
+     *    aur Mockups mehfooz.
+     *  - Input: sirf shared drop roots; DCIM kabhi root nahi.
+     */
+    public static boolean shouldDeleteInRoot(String rootName,
+                                             String name, int kind) {
+        if (!isDeleteMedia(name) || rootName == null) return false;
+        if (kind == KIND_INPUT) {
+            return "shared".equals(rootName)
+                || (rootName.endsWith("_wallpapers")
+                    && !rootName.contains("Ready"));
+        }
+        if (kind == KIND_WAREHOUSE) return isBatchRoot(rootName);
+        if (kind == KIND_MOCKUPS) {
+            if (isReadyOnlyRoot(rootName)) return false;
+            if (isMockupOnlyRoot(rootName)) return true;
+            long num = leadingNumber(name);
+            return num > 0 && num % 2L == 1L;
+        }
+        return kind == KIND_TAYAAR;
+    }
+
+    /**
+     * Purani copies walay roots ke naam (pure, v178): ye
+     * copies card counts me nahi ateen, is liye in ki mojoodgi
+     * khaali design ko Delete list me dikhati hai.
+     */
+    public static List<String> leftoverRootNames(int n) {
+        List<String> out = new ArrayList<>();
+        out.add(BulkMirror.BATCHES_SUB);
+        out.add("Ready_Upload_Batches");
+        out.add(BulkMirror.PAIRS_SUB);
+        out.add(BulkMirror.MOCKUPS_SUB);
+        out.add(BulkMirror.READY_SUB);
+        out.add(BulkProjects.folderMockupsSub(n));
+        out.add(BulkProjects.folderReadySub(n));
+        return out;
+    }
+
     /**
      * Warehouse backup ke andar jagah (pure): har batch copy
      * Ready_Upload_Batches ke andar jati hai taake runner ka
@@ -160,6 +257,27 @@ public final class BulkDeleteCleanup {
         return out;
     }
 
+    /**
+     * Kind ke hisab se ghost paths (pure, v178): Tayaar /
+     * Warehouse par sab ghayab registered paths; Sirf Mockups
+     * par sirf odd-number (mockup) walay — Ready ki gallery
+     * entry mehfooz rehti hai.
+     */
+    public static List<String> ghostPathsForKind(
+            Set<String> registeredKeys, String sharedRoot,
+            Set<String> existingPaths, int kind) {
+        List<String> all = ghostPaths(
+            registeredKeys, sharedRoot, existingPaths);
+        if (kind != KIND_MOCKUPS) return all;
+        List<String> out = new ArrayList<>();
+        for (String path : all) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            long num = leadingNumber(name);
+            if (num > 0 && num % 2L == 1L) out.add(path);
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------ roots
 
     private static final class Root {
@@ -187,6 +305,23 @@ public final class BulkDeleteCleanup {
             if (kind != KIND_WAREHOUSE) {
                 roots.add(new Root(BulkProjects.pairsDir(n),
                     BulkMirror.PAIRS_SUB, true));
+                // v178: runner ki gallery_pair_copy wali shared
+                // mirror copies + folder-system copies — v177
+                // inhe chhoota hi nahi tha, gallery bhari rehti
+                // thi. Sirf Mockups par ready roots plan me
+                // mehfooz hain (shouldDeleteInRoot).
+                roots.add(new Root(new File(shared,
+                    BulkMirror.MOCKUPS_SUB),
+                    BulkMirror.MOCKUPS_SUB, true));
+                roots.add(new Root(new File(shared,
+                    BulkProjects.folderMockupsSub(n)),
+                    BulkProjects.folderMockupsSub(n), true));
+                roots.add(new Root(new File(shared,
+                    BulkMirror.READY_SUB),
+                    BulkMirror.READY_SUB, true));
+                roots.add(new Root(new File(shared,
+                    BulkProjects.folderReadySub(n)),
+                    BulkProjects.folderReadySub(n), true));
             }
         } else if (kind == KIND_INPUT) {
             // Shared drop ki loose copies + N_wallpapers subfolder.
@@ -216,7 +351,8 @@ public final class BulkDeleteCleanup {
                 if (root.recursive && !k.getName().startsWith(".")) {
                     collectInto(k, root, rel, n, kind, out, rels);
                 }
-            } else if (k.isFile() && shouldDelete(k.getName(), kind)) {
+            } else if (k.isFile() && shouldDeleteInRoot(
+                    root.name, k.getName(), kind)) {
                 // Drop folder ki preview video pehchan hai, delete nahi
                 if (kind == KIND_INPUT
                         && k.getName().equals(
@@ -226,6 +362,49 @@ public final class BulkDeleteCleanup {
                 out.add(k);
                 rels.add(rel);
             }
+        }
+    }
+
+    /**
+     * Is design ki purani gallery copies ki tadaad (v178):
+     * Batches + dono warehouse + shared mirror/folder copies.
+     * Card counts (Wallpapers/Mockups/Ready) se alag hisaab
+     * hai — har design in copies ke sath
+     * Delete list me dikhta hai taake purane Delete options
+     * se saaf ho sake. Input/DCIM is ginti me kabhi nahi.
+     * Caller list refresh par hai; sirf folder listing hai.
+     */
+    public static int leftoverCount(int n) {
+        if (n <= 0) return 0;
+        try {
+            File shared = BulkProjects.sharedProjectDir(n);
+            List<Root> roots = new ArrayList<>();
+            roots.add(new Root(new File(shared, BulkMirror.BATCHES_SUB),
+                BulkMirror.BATCHES_SUB, true));
+            roots.add(new Root(new File(shared, "Ready_Upload_Batches"),
+                "Ready_Upload_Batches", true));
+            roots.add(new Root(BulkProjects.warehouseDir(n),
+                "Ready_Upload_Batches", true));
+            roots.add(new Root(BulkProjects.pairsDir(n),
+                BulkMirror.PAIRS_SUB, true));
+            roots.add(new Root(new File(shared, BulkMirror.MOCKUPS_SUB),
+                BulkMirror.MOCKUPS_SUB, true));
+            roots.add(new Root(new File(shared, BulkMirror.READY_SUB),
+                BulkMirror.READY_SUB, true));
+            roots.add(new Root(new File(shared,
+                BulkProjects.folderMockupsSub(n)),
+                BulkProjects.folderMockupsSub(n), true));
+            roots.add(new Root(new File(shared,
+                BulkProjects.folderReadySub(n)),
+                BulkProjects.folderReadySub(n), true));
+            List<File> files = new ArrayList<>();
+            List<String> rels = new ArrayList<>();
+            for (Root root : roots) {
+                collect(root, n, KIND_TAYAAR, files, rels);
+            }
+            return files.size();
+        } catch (Throwable t) {
+            return 0;
         }
     }
 
@@ -264,11 +443,11 @@ public final class BulkDeleteCleanup {
                         }
                     } catch (Exception ignored) {}
                 }
-                if (kind == KIND_TAYAAR) {
-                    gone.addAll(registeredGhosts(ctx, n));
+                if (kind == KIND_TAYAAR || kind == KIND_MOCKUPS) {
+                    gone.addAll(registeredGhosts(ctx, n, kind));
                 }
-                scanGone(ctx, gone);
-                BulkMediaRegister.pruneRegistered(ctx, n, gone);
+                BulkMediaRegister.pruneRegistered(
+                    ctx, n, scanGone(ctx, gone));
                 if (deleted > 0) {
                     BulkLog.add("Design " + n + " batch/gallery copies"
                         + " saaf (" + deleted + " files)");
@@ -305,15 +484,19 @@ public final class BulkDeleteCleanup {
                             warehouseBackupRel(root.name, rr.get(i)));
                     }
                 }
-                List<String> ghosts = registeredGhosts(ctx, n);
+                List<String> ghosts =
+                    registeredGhosts(ctx, n, KIND_WAREHOUSE);
                 if (files.isEmpty()) {
-                    scanGone(ctx, ghosts);
-                    BulkMediaRegister.pruneRegistered(ctx, n, ghosts);
+                    BulkMediaRegister.pruneRegistered(
+                        ctx, n, scanGone(ctx, ghosts));
                     return 0;
                 }
                 File backup = new File(BulkProjects.STORAGE_ROOT,
                     ".mockup_backup_" + n);
-                deleteRecursive(backup);
+                // v178: purana backup NAHI urta — nayi batch
+                // copies usi me mil jati hain (uniqueFile naam
+                // takraye to _1 lagata hai), taake pehle delete
+                // ka Restore bhi mehfooz rahe.
                 //noinspection ResultOfMethodCallIgnored
                 backup.mkdirs();
                 try {
@@ -339,8 +522,8 @@ public final class BulkDeleteCleanup {
                     //noinspection ResultOfMethodCallIgnored
                     root.dir.mkdirs();
                 }
-                scanGone(ctx, gone);
-                BulkMediaRegister.pruneRegistered(ctx, n, gone);
+                BulkMediaRegister.pruneRegistered(
+                    ctx, n, scanGone(ctx, gone));
                 if (moved > 0) {
                     BulkLog.add("Design " + n + " warehouse/batch"
                         + " gallery saaf (" + moved + " files backup me)");
@@ -354,8 +537,104 @@ public final class BulkDeleteCleanup {
         }
     }
 
+    /**
+     * Ek saaf rasta (v178): khaali design ki tamam purani
+     * copies — Batches, dono warehouse, Pairs, shared mirror
+     * (Mockups / Ready Wallpapers) aur folder-system copies,
+     * live/video samet — backup me ja kar gallery se saaf.
+     * Purana backup nahi urta, Restore [5] sab wapas la sakta
+     * hai. Input/DCIM kabhi root nahi. Caller sirf khaali
+     * (0/0/0) designs par bulata hai; background thread par ho.
+     * @return backup me gayi files ki tadaad
+     */
+    public static int oldCopiesCleanup(Context ctx, int n) {
+        if (ctx == null || n <= 0) return 0;
+        try {
+            synchronized (BulkDropFolders.class) {
+                File shared = BulkProjects.sharedProjectDir(n);
+                List<Root> roots = new ArrayList<>();
+                roots.add(new Root(new File(shared,
+                    BulkMirror.BATCHES_SUB), BulkMirror.BATCHES_SUB, true));
+                roots.add(new Root(new File(shared,
+                    "Ready_Upload_Batches"), "Ready_Upload_Batches", true));
+                roots.add(new Root(BulkProjects.warehouseDir(n),
+                    "Ready_Upload_Batches", true));
+                roots.add(new Root(BulkProjects.pairsDir(n),
+                    BulkMirror.PAIRS_SUB, true));
+                roots.add(new Root(new File(shared,
+                    BulkMirror.MOCKUPS_SUB), BulkMirror.MOCKUPS_SUB, true));
+                roots.add(new Root(new File(shared,
+                    BulkMirror.READY_SUB), BulkMirror.READY_SUB, true));
+                roots.add(new Root(new File(shared,
+                    BulkProjects.folderMockupsSub(n)),
+                    BulkProjects.folderMockupsSub(n), true));
+                roots.add(new Root(new File(shared,
+                    BulkProjects.folderReadySub(n)),
+                    BulkProjects.folderReadySub(n), true));
+                List<File> files = new ArrayList<>();
+                List<String> backupRels = new ArrayList<>();
+                for (Root root : roots) {
+                    List<File> rf = new ArrayList<>();
+                    List<String> rr = new ArrayList<>();
+                    collect(root, n, KIND_TAYAAR, rf, rr);
+                    for (int i = 0; i < rf.size(); i++) {
+                        String rel = oldCopyBackupRel(
+                            n, root.name, rr.get(i));
+                        if (rel == null) continue;
+                        files.add(rf.get(i));
+                        backupRels.add(rel);
+                    }
+                }
+                List<String> gone = new ArrayList<>(
+                    registeredGhosts(ctx, n, KIND_TAYAAR));
+                if (!files.isEmpty()) {
+                    File backup = new File(BulkProjects.STORAGE_ROOT,
+                        ".mockup_backup_" + n);
+                    //noinspection ResultOfMethodCallIgnored
+                    backup.mkdirs();
+                    try {
+                        File nomedia = new File(backup, ".nomedia");
+                        //noinspection ResultOfMethodCallIgnored
+                        nomedia.createNewFile();
+                    } catch (Exception ignored) {}
+                    int moved = 0;
+                    for (int i = 0; i < files.size(); i++) {
+                        File src = files.get(i);
+                        File dst = uniqueFile(
+                            new File(backup, backupRels.get(i)));
+                        if (moveVerified(src, dst)) {
+                            gone.add(src.getAbsolutePath());
+                            moved++;
+                        }
+                    }
+                    for (Root root : roots) {
+                        pruneEmptyDirs(root.dir);
+                        //noinspection ResultOfMethodCallIgnored
+                        root.dir.mkdirs();
+                    }
+                    BulkMediaRegister.pruneRegistered(
+                        ctx, n, scanGone(ctx, gone));
+                    if (moved > 0) {
+                        BulkLog.add("Design " + n + " purani gallery"
+                            + " copies saaf (" + moved
+                            + " files backup me)");
+                    }
+                    return moved;
+                }
+                BulkMediaRegister.pruneRegistered(
+                    ctx, n, scanGone(ctx, gone));
+                return 0;
+            }
+        } catch (Throwable t) {
+            Logger.logError(LOG_TAG, "old copies cleanup fail Design "
+                + n + ": " + t);
+            return 0;
+        }
+    }
+
     /** Registry ke ghayab shared paths (asal file nahi hai). */
-    private static List<String> registeredGhosts(Context ctx, int n) {
+    private static List<String> registeredGhosts(
+            Context ctx, int n, int kind) {
         try {
             Set<String> keys = BulkMediaRegister.registeredKeys(ctx, n);
             String sharedRoot =
@@ -366,7 +645,7 @@ public final class BulkDeleteCleanup {
                 String path = bar > 0 ? key.substring(0, bar) : key;
                 if (new File(path).exists()) existing.add(path);
             }
-            return ghostPaths(keys, sharedRoot, existing);
+            return ghostPathsForKind(keys, sharedRoot, existing, kind);
         } catch (Throwable t) {
             return new ArrayList<>();
         }
@@ -375,19 +654,44 @@ public final class BulkDeleteCleanup {
     /**
      * Purana bulk_scan_gone tareeka: delete hue paths ko media
      * scan kar do, gallery entry khud hat jati hai. 50 ke
-     * chunk, jaisa runner karta aya hai.
+     * chunk, jaisa runner karta aya hai. v178: fire-forget
+     * nahi — har path ke scan callback ka intezar hota hai
+     * (chunk par mehdood waqt), aur sirf kamyab scan walay
+     * paths wapas milte hain. Registry prune sirf inhi par
+     * hota hai; scan fail/timeout ho to record rehta hai aur
+     * agli dafa ghost scan dobara hota hai — saboot nahi urta.
+     * Koi gallery-database query/delete (ghost-purge) nahi.
+     * @return jin paths ka scan callback aa gaya
      */
-    private static void scanGone(Context ctx, List<String> paths) {
-        if (ctx == null || paths == null || paths.isEmpty()) return;
+    private static List<String> scanGone(Context ctx,
+                                         List<String> paths) {
+        List<String> done = new ArrayList<>();
+        if (ctx == null || paths == null || paths.isEmpty()) return done;
         List<String> uniq = new ArrayList<>(new HashSet<>(paths));
+        Set<String> succeeded = new HashSet<>();
         for (int i = 0; i < uniq.size(); i += 50) {
             List<String> chunk = uniq.subList(
                 i, Math.min(uniq.size(), i + 50));
+            CountDownLatch latch = new CountDownLatch(chunk.size());
             try {
                 MediaScannerConnection.scanFile(ctx,
-                    chunk.toArray(new String[0]), null, null);
+                    chunk.toArray(new String[0]), null,
+                    (scannedPath, uri) -> {
+                        synchronized (succeeded) {
+                            succeeded.add(scannedPath);
+                        }
+                        latch.countDown();
+                    });
+                latch.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
             } catch (Throwable ignored) {}
         }
+        for (String path : uniq) {
+            if (succeeded.contains(path)) done.add(path);
+        }
+        return done;
     }
 
     private static File uniqueFile(File dst) {
@@ -433,15 +737,6 @@ public final class BulkDeleteCleanup {
         return src.delete() || !src.exists();
     }
 
-    private static void deleteRecursive(File f) {
-        if (f == null || !f.exists()) return;
-        File[] kids = f.listFiles();
-        if (kids != null) {
-            for (File k : kids) deleteRecursive(k);
-        }
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
-    }
 
     private static void pruneEmptyDirs(File dir) {
         if (dir == null || !dir.isDirectory()) return;
