@@ -363,4 +363,30 @@ public class BulkV178Test {
         assertTrue(gal.contains(
             "MediaStore.Images.Media.EXTERNAL_CONTENT_URI"));
     }
+
+    @Test public void ghostScopeSirfTermuxMod() {
+        assertTrue(BulkMediaRegister.ghostInScope(
+            "/storage/emulated/0/TermuxMod/Project 28/Batches/1.jpg"));
+        assertTrue(BulkMediaRegister.ghostInScope(
+            "/storage/emulated/0/TermuxMod/Project 21/Pairs/3.mp4"));
+        // DCIM / Camera / backup kabhi nahi
+        assertFalse(BulkMediaRegister.ghostInScope(
+            "/storage/emulated/0/DCIM/Camera/IMG_1.jpg"));
+        assertFalse(BulkMediaRegister.ghostInScope(
+            "/storage/emulated/0/.mockup_backup_28/1.jpg"));
+        assertFalse(BulkMediaRegister.ghostInScope(null));
+        assertFalse(BulkMediaRegister.ghostInScope(
+            "/storage/emulated/0/TermuxMod/Project 28/.hidden.jpg"));
+    }
+
+    @Test public void ghostPurgeWiringKhudChaltaHai() throws Exception {
+        String reg = read("app/src/main/java/com/termux/app/"
+            + "BulkMediaRegister.java");
+        assertTrue(reg.contains("purgeGhostEntries"));
+        assertTrue(reg.contains("!new File(data).exists()"));
+        String dash = read("app/src/main/java/com/termux/app/"
+            + "BulkDashboardActivity.java");
+        assertTrue(dash.contains(
+            "BulkMediaRegister.purgeGhostEntries(this)"));
+    }
 }

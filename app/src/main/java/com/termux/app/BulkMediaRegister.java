@@ -1070,6 +1070,83 @@ public final class BulkMediaRegister {
         }
     }
 
+    // ---- v178 ghost gallery entries (file gayab, entry pari) ----
+
+    private static volatile long sLastGhostPurgeMs = 0;
+
+    /**
+     * Ghost scope (pure): sirf TermuxMod folder ki media
+     * entries. DCIM / Camera / backup kabhi nahi — file
+     * mojood ho to entry bhi mehfooz, sirf gayab file wali
+     * entry saaf hoti hai.
+     */
+    public static boolean ghostInScope(String path) {
+        if (path == null) return false;
+        String prefix = BulkProjects.STORAGE_ROOT + "/"
+            + BulkDropFolders.ROOT_NAME + "/";
+        if (!path.startsWith(prefix)) return false;
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        return collectableInRoot(true, name);
+    }
+
+    /**
+     * File manager se delete ki hui files ki gallery entries
+     * khud saaf (Adnan: manual nahi karunga). Images + Video
+     * dono, sirf TermuxMod scope, file gayab ho tab hi row
+     * delete. Background thread par chalao; 5 minute throttle
+     * taake har screen khulne par query na mare.
+     * @return saaf hui ghost entries ki tadaad
+     */
+    public static int purgeGhostEntries(Context ctx) {
+        if (ctx == null) return 0;
+        long now = System.currentTimeMillis();
+        if (now - sLastGhostPurgeMs < 5 * 60 * 1000L) return 0;
+        sLastGhostPurgeMs = now;
+        int removed = 0;
+        try {
+            String prefix = BulkProjects.STORAGE_ROOT + "/"
+                + BulkDropFolders.ROOT_NAME + "/";
+            Uri[] uris = {
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI};
+            for (Uri uri : uris) {
+                List<Long> ghostIds = new ArrayList<>();
+                android.database.Cursor c = null;
+                try {
+                    c = ctx.getContentResolver().query(uri,
+                        new String[]{MediaStore.MediaColumns._ID,
+                            MediaStore.MediaColumns.DATA},
+                        MediaStore.MediaColumns.DATA + " LIKE ?",
+                        new String[]{prefix + "%"}, null);
+                    if (c == null) continue;
+                    while (c.moveToNext()) {
+                        String data = c.isNull(1) ? null : c.getString(1);
+                        if (ghostInScope(data)
+                                && !new File(data).exists()) {
+                            ghostIds.add(c.getLong(0));
+                        }
+                    }
+                } finally {
+                    if (c != null) c.close();
+                }
+                for (long id : ghostIds) {
+                    try {
+                        removed += ctx.getContentResolver().delete(
+                            android.content.ContentUris
+                                .withAppendedId(uri, id), null, null);
+                    } catch (Throwable ignored) {}
+                }
+            }
+            if (removed > 0) {
+                BulkLog.add("Gallery ghost entries saaf (" + removed
+                    + ") — file gayab thi, entry reh gayi thi");
+            }
+        } catch (Throwable t) {
+            Logger.logError(LOG_TAG, "Ghost purge fail: " + t);
+        }
+        return removed;
+    }
+
     private static final int SCAN_OK = 0;
     private static final int SCAN_FAILED = 1;
     private static final int SCAN_TIMEOUT = 2;

@@ -148,6 +148,8 @@ public class BulkDashboardActivity extends Activity {
         }
         // Duplicates expiry — dashboard khulne par TTL guzri copies saaf
         new Thread(() -> BulkDuplicatesStore.runExpiry(this)).start();
+        // v178: file gayab, gallery entry pari — khud saaf
+        new Thread(() -> BulkMediaRegister.purgeGhostEntries(this)).start();
         buildUi();
         // v129: live-log card ka ticker + ghayab permission ka design popup
         mLogHandler.removeCallbacks(mLogTicker);

@@ -73,11 +73,10 @@ import java.util.concurrent.TimeUnit;
  *  - Registry prune scan ki kamyabi se bandha hai: jis path
  *    ka scan callback na aye, us ka record rehta hai taake
  *    agli dafa ghost scan dobara ho — saboot pehle nahi urta.
- *  - Registry se bahar ki pehle-se-ghayab ghost entries ka
- *    koi rasta nahi rakha gaya: un ke liye gallery database
- *    query/delete (ghost-purge) chahiye hota, jo purana
- *    tareeka nahi hai. File mojood ho to roots + scan-gone
- *    use saaf kar deta hai, registry me ho ya na ho.
+ *  - File manager se delete ki hui files ki ghost gallery
+ *    entries BulkMediaRegister.purgeGhostEntries khud saaf
+ *    karta hai (sirf TermuxMod scope, file gayab ho tab hi,
+ *    DCIM mehfooz) — manual kuch nahi karna parta.
  *
  * Planning hissa PURE hai (unit tests); IO hissa caller ke
  * background thread par chalta hai aur kabhi crash nahi karta.

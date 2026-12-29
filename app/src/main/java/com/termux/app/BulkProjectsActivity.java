@@ -92,6 +92,7 @@ public class BulkProjectsActivity extends Activity {
         // v132: manual-move drop folders ka auto-import (peeche);
         // kuch move ho to counts dobara taaza
         new Thread(() -> {
+            BulkMediaRegister.purgeGhostEntries(this);
             int moved = BulkDropFolders.syncNow(this);
             if (moved > 0) runOnUiThread(this::refreshList);
         }).start();
