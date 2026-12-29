@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -35,14 +36,64 @@ import java.util.Locale;
  * duration SeekBar aur current/total time. Back par playback
  * stop + MediaPlayer release ho jata hai (VideoView.stopPlayback()).
  *
+ * v179 swipe: preview khulne ke baad swipe left = agli,
+ * swipe right = pichli (image aur video dono andar), kinare
+ * par ruk jata hai. Upar-dayein check gola select/unselect
+ * karta hai. Back sirf preview band karta hai — selection
+ * screen par 1 step back, Home nahi, selection waisi hi.
+ *
  * Istemal: BulkMediaPreview.show(activity, uri, isVideo);
+ *          BulkMediaPreview.showPager(activity, pager, start);
  */
 public final class BulkMediaPreview {
 
     private BulkMediaPreview() {}
 
+    /** Grid wali tartib par pager — preview swipe isi par chalta hai. */
+    public interface Pager {
+        int count();
+        Uri uri(int position);
+        boolean video(int position);
+        boolean selected(int position);
+        void toggle(int position);
+    }
+
+    /**
+     * Swipe ka faisla (pure): left = agli, right = pichli,
+     * kinare par wrap nahi. Chhoti ya zyada vertical harkat
+     * tap hi rehti hai (video pause/seek kharab nahi hota).
+     */
+    static int swipeTarget(int current, int count,
+                           float dx, float dy, float threshold) {
+        if (count <= 0) return current;
+        if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 2) {
+            return current;
+        }
+        int next = dx < 0 ? current + 1 : current - 1;
+        return Math.max(0, Math.min(count - 1, next));
+    }
+
     public static void show(final Activity a, final Uri uri, final boolean video) {
-        if (a == null || uri == null || a.isFinishing() || a.isDestroyed()) return;
+        if (a == null || uri == null) return;
+        showInternal(a, new Pager() {
+            @Override public int count() { return 1; }
+            @Override public Uri uri(int position) { return uri; }
+            @Override public boolean video(int position) { return video; }
+            @Override public boolean selected(int position) { return false; }
+            @Override public void toggle(int position) {}
+        }, 0, false);
+    }
+
+    public static void showPager(final Activity a, final Pager pager,
+                                 int start) {
+        if (a == null || pager == null || pager.count() <= 0) return;
+        showInternal(a, pager,
+            Math.max(0, Math.min(pager.count() - 1, start)), true);
+    }
+
+    private static void showInternal(final Activity a, final Pager pager,
+                                     int start, final boolean selectEnabled) {
+        if (a.isFinishing() || a.isDestroyed()) return;
 
         final Dialog dialog = new Dialog(a);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -66,16 +117,17 @@ public final class BulkMediaPreview {
         FrameLayout root = new FrameLayout(a);
         root.setBackgroundColor(Color.BLACK);
 
-        FrameLayout mediaBox = new FrameLayout(a);
-        mediaBox.setBackgroundColor(Color.BLACK);
-        root.addView(mediaBox, new FrameLayout.LayoutParams(
+        // Har page (image/video) isi box me banta hai; swipe par
+        // purana page saaf, naya page wahin — design waisa hi.
+        final FrameLayout pageBox = new FrameLayout(a);
+        pageBox.setBackgroundColor(Color.BLACK);
+        root.addView(pageBox, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        if (video) {
-            buildVideo(a, dialog, root, mediaBox, uri);
-        } else {
-            buildImage(a, dialog, mediaBox, uri);
-        }
+        final int[] current = {start};
+        final int[] generation = {0};
+        final Runnable[] cleanup = {null};
+        final long[] suppressClickUntil = {0};
 
         // Upar halki si dark shade taake Back har image/video par saaf dikhe.
         View topScrim = new View(a);
@@ -106,6 +158,75 @@ public final class BulkMediaPreview {
         backLp.setMargins(BulkTheme.dp(a, 16), BulkTheme.dp(a, 16), 0, 0);
         root.addView(back, backLp);
 
+        // Upar-dayein select gola: selected = bhara accent +
+        // safed check, unselected = glass + halka check.
+        final FrameLayout selectBtn = new FrameLayout(a);
+        selectBtn.setClickable(true);
+        selectBtn.setContentDescription("Select");
+        FrameLayout.LayoutParams selectLp = new FrameLayout.LayoutParams(
+            BulkTheme.dp(a, 42), BulkTheme.dp(a, 42));
+        selectLp.gravity = Gravity.TOP | Gravity.END;
+        selectLp.setMargins(0, BulkTheme.dp(a, 16),
+            BulkTheme.dp(a, 16), 0);
+        selectBtn.setVisibility(selectEnabled ? View.VISIBLE : View.GONE);
+        root.addView(selectBtn, selectLp);
+
+        final Runnable[] buildPage = new Runnable[1];
+        final Runnable updateSelect = () -> {
+            boolean sel = selectEnabled && pager.selected(current[0]);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(sel ? BulkTheme.accent(a) : 0x66000000);
+            bg.setStroke(BulkTheme.dp(a, 1),
+                sel ? BulkTheme.accent(a) : 0x33FFFFFF);
+            selectBtn.setBackground(bg);
+            selectBtn.removeAllViews();
+            ImageView check = BulkTheme.icon(a, R.drawable.ic_bulk_check,
+                sel ? BulkTheme.onAccent(a) : 0xB3FFFFFF, 20);
+            FrameLayout.LayoutParams checkLp = new FrameLayout.LayoutParams(
+                BulkTheme.dp(a, 20), BulkTheme.dp(a, 20));
+            checkLp.gravity = Gravity.CENTER;
+            selectBtn.addView(check, checkLp);
+            selectBtn.setContentDescription(sel ? "Unselect" : "Select");
+        };
+        selectBtn.setOnClickListener(v -> {
+            pager.toggle(current[0]);
+            updateSelect.run();
+        });
+
+        buildPage[0] = () -> {
+            if (cleanup[0] != null) {
+                try { cleanup[0].run(); } catch (Throwable ignored) {}
+                cleanup[0] = null;
+            }
+            generation[0]++;
+            final int gen = generation[0];
+            pageBox.removeAllViews();
+            FrameLayout mediaBox = new FrameLayout(a);
+            mediaBox.setBackgroundColor(Color.BLACK);
+            pageBox.addView(mediaBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+            Uri uri = pager.uri(current[0]);
+            if (uri != null && pager.video(current[0])) {
+                cleanup[0] = buildVideo(a, dialog, pageBox, mediaBox, uri,
+                    gen, generation, suppressClickUntil);
+            } else if (uri != null) {
+                buildImage(a, dialog, mediaBox, uri, gen, generation);
+            }
+            attachSwipeTree(a, pageBox, pageBox, pager, current,
+                buildPage, suppressClickUntil);
+            updateSelect.run();
+        };
+        dialog.setOnDismissListener(d -> {
+            generation[0]++;
+            if (cleanup[0] != null) {
+                try { cleanup[0].run(); } catch (Throwable ignored) {}
+                cleanup[0] = null;
+            }
+        });
+        buildPage[0].run();
+
         dialog.setContentView(root);
         Window w = dialog.getWindow();
         if (w != null) {
@@ -122,10 +243,71 @@ public final class BulkMediaPreview {
         } catch (Throwable ignored) {}
     }
 
+    /**
+     * Swipe left/right par page badlo. Chhoti harkat tap hi
+     * rehti hai; swipe ke baad video ka tap-pause galti se
+     * nahi chalta (suppressClickUntil).
+     */
+    /** Controls/seek chhor kar har media view par swipe lagao. */
+    private static void attachSwipeTree(final Activity a, View view,
+                                        final FrameLayout pageBox,
+                                        final Pager pager,
+                                        final int[] current,
+                                        final Runnable[] buildPage,
+                                        final long[] suppressClickUntil) {
+        if ("previewControls".equals(view.getTag())) return;
+        attachSwipe(a, view, pageBox, pager, current, buildPage,
+            suppressClickUntil);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                attachSwipeTree(a, group.getChildAt(i), pageBox, pager,
+                    current, buildPage, suppressClickUntil);
+            }
+        }
+    }
+
+    private static void attachSwipe(final Activity a, View view,
+                                    final FrameLayout pageBox,
+                                    final Pager pager,
+                                    final int[] current,
+                                    final Runnable[] buildPage,
+                                    final long[] suppressClickUntil) {
+        final float[] down = new float[2];
+        view.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                down[0] = e.getX();
+                down[1] = e.getY();
+            } else if (e.getAction() == MotionEvent.ACTION_UP) {
+                float dx = e.getX() - down[0];
+                float dy = e.getY() - down[1];
+                int target = swipeTarget(current[0], pager.count(),
+                    dx, dy, BulkTheme.dp(a, 56));
+                if (target != current[0]) {
+                    current[0] = target;
+                    suppressClickUntil[0] =
+                        System.currentTimeMillis() + 350;
+                    buildPage[0].run();
+                    // Halki slide: naya page swipe wali simt se aye
+                    View page = pageBox.getChildAt(0);
+                    if (page != null) {
+                        page.setTranslationX(dx < 0
+                            ? BulkTheme.dp(a, 48) : -BulkTheme.dp(a, 48));
+                        page.animate().translationX(0).setDuration(180)
+                            .start();
+                    }
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     // ------------------------------------------------------------ image
 
     private static void buildImage(final Activity a, final Dialog dialog,
-                                   FrameLayout mediaBox, final Uri uri) {
+                                   FrameLayout mediaBox, final Uri uri,
+                                   final int gen, final int[] generation) {
         final ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setAdjustViewBounds(true);
@@ -156,6 +338,7 @@ public final class BulkMediaPreview {
             final Bitmap result = bmp;
             a.runOnUiThread(() -> {
                 if (!dialog.isShowing() || a.isFinishing() || a.isDestroyed()) return;
+                if (gen != generation[0]) return; // purana page
                 if (result != null) iv.setImageBitmap(result);
                 // Decode fail ho to kaali screen hi rahegi —
                 // poori bari tasveer dobara kholna app band
@@ -172,8 +355,10 @@ public final class BulkMediaPreview {
 
     // ------------------------------------------------------------ video
 
-    private static void buildVideo(final Activity a, final Dialog dialog,
-                                   FrameLayout root, FrameLayout mediaBox, Uri uri) {
+    private static Runnable buildVideo(final Activity a, final Dialog dialog,
+                                   FrameLayout root, FrameLayout mediaBox, Uri uri,
+                                   final int gen, final int[] generation,
+                                   final long[] suppressClickUntil) {
         // v174: poster frame foran — VideoView prepare honay tak
         // kaali screen ki jagah video ki pehli jhalak dikhti hai,
         // is liye hold preview sust mehsoos nahi hota.
@@ -206,7 +391,7 @@ public final class BulkMediaPreview {
             if (result != null) {
                 a.runOnUiThread(() -> {
                     if (dialog.isShowing() && !a.isFinishing()
-                            && !a.isDestroyed()) {
+                            && !a.isDestroyed() && gen == generation[0]) {
                         poster.setImageBitmap(result);
                     }
                 });
@@ -232,6 +417,7 @@ public final class BulkMediaPreview {
         root.addView(bottomScrim, scrimLp);
 
         LinearLayout controls = new LinearLayout(a);
+        controls.setTag("previewControls");
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(BulkTheme.dp(a, 8), BulkTheme.dp(a, 8),
@@ -311,7 +497,10 @@ public final class BulkMediaPreview {
             } catch (Throwable ignored) {}
         };
         playBtn.setOnClickListener(v -> toggle.run());
-        videoView.setOnClickListener(v -> toggle.run());
+        videoView.setOnClickListener(v -> {
+            if (System.currentTimeMillis() < suppressClickUntil[0]) return;
+            toggle.run();
+        });
 
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
@@ -365,18 +554,18 @@ public final class BulkMediaPreview {
             return true; // system error dialog na aye
         });
 
-        // Close (X) par: ticker band, playback stop + player release.
-        dialog.setOnDismissListener(d -> {
-            dismissed[0] = true;
-            handler.removeCallbacks(ticker);
-            try { videoView.stopPlayback(); } catch (Throwable ignored) {}
-        });
-
         try {
             videoView.setVideoURI(uri);
             videoView.requestFocus();
         } catch (Exception e) {
         }
+        // Page badle ya preview band ho: ticker band,
+        // playback stop + player release.
+        return () -> {
+            dismissed[0] = true;
+            handler.removeCallbacks(ticker);
+            try { videoView.stopPlayback(); } catch (Throwable ignored) {}
+        };
     }
 
     /** Gol button ke andar play triangle ya pause ki do bars. */

@@ -111,8 +111,8 @@ public class BulkV177Test {
             "BulkProjects.isVideoProject(mSelectedNumber)"));
     }
 
-    @Test public void versionCodeIs178() throws Exception {
-        assertTrue(read("app/build.gradle").contains("versionCode 178"));
+    @Test public void versionCodeIs179() throws Exception {
+        assertTrue(read("app/build.gradle").contains("versionCode 179"));
     }
 
     // ------------------------------------------------ delete gallery saaf

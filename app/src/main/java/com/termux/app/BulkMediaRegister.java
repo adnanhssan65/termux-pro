@@ -900,19 +900,23 @@ public final class BulkMediaRegister {
             // v172: EK hi registry key — alag key ho to dusra
             // rasta gallery se delete ki hui batch image ko
             // dobara scan karke wapas le ata tha.
-            // v178: dost device par .nomedia ki wajah se batch
-            // scan miss hota tha — automatic pass bhi heal
-            // karega, aur heal hua ho to row-verify karke
-            // miss hui files dobara scan hongi (scan har hal
-            // me ho). .nomedia na ho to purana signature plan
-            // hi hai — gallery se delete ki hui wapas nahi
-            // ayegi, Adnan wala chalta rasta waisa hi.
+            // v179: batch scan AUTOMATIC FULL — .nomedia heal
+            // bhi, aur row-verify bhi har dafa. Pehle row-verify
+            // sirf .nomedia milne par hota tha; signature record
+            // ho aur gallery entry miss ho (dost wala case) to
+            // automatic pass use chhoota hi nahi tha. Ab Batches
+            // folder me pari har file ki gallery entry check
+            // hogi, miss wali dobara scan hogi — scan har hal
+            // me, kisi bhi device par, Gallery Scan dabaye
+            // baghair. File folder me hai to gallery me ayegi;
+            // app se delete par file bhi jati hai, wo wapas
+            // nahi ayegi.
             int healed = healNomedia(dirs);
             if (healed > 0) {
                 BulkLog.add("Design " + n
                     + " batch .nomedia saaf, dobara scan (" + healed + ")");
             }
-            return registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0);
+            return registerDirs(ctx, n, dirs, KEY_PREFIX, true);
         } catch (Throwable t) {
             Logger.logError(LOG_TAG, "Batch register fail Project " + n
                 + ": " + t);

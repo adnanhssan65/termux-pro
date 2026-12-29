@@ -287,14 +287,13 @@ public class BulkV165Test {
     public void runPickerWiringPresent() throws Exception {
         String dash = findSource(DASH);
         assertNotNull(dash);
-        assertTrue(dash.contains("showRunPickerSheet"));
+        // v179: gear se EK hi Settings, alag List Settings sheet nahi
+        assertTrue(dash.contains("BulkRunHelper.showSettings(this,"));
         assertTrue(dash.contains("filterRunPickerToggleable"));
         assertTrue(dash.contains("filterRunPickerVisible"));
         assertTrue(dash.contains("clearAutoEnabledHidden"));
-        // v168 (Adnan screenshot): Run Settings row List Settings
-        // sheet ke upar wapas hai — tap par Run Settings khulta
-        // hai, band hone par LIVE WALLPAPER section refresh.
-        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this,"));
+        // v179: Show in this list usi Settings me chhoti row andar
+        assertTrue(dash.contains("BulkRunHelper.addSettingsRow(this, content,"));
         String ps = findSource(PANEL_SETTINGS);
         assertTrue(ps.contains("KEY_RUN_PICKER_HIDDEN = \"run_picker_hidden\""));
         assertTrue(ps.contains("setRunPickerProjectHidden"));

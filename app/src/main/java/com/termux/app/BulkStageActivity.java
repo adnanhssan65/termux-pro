@@ -1266,7 +1266,8 @@ public class BulkStageActivity extends Activity {
                 mDragPanel = panel;
                 mDragGrip = grip;
                 if (grip != null) {
-                    grip.setBackground(BulkTheme.secondaryBg(this));
+                    // Shuru jaisa design: grip par box/background
+                    // nahi, sirf nishan ka rang badalta hai.
                     if (grip instanceof TextView) {
                         ((TextView) grip).setTextColor(BulkTheme.accent(this));
                     }
@@ -1435,7 +1436,7 @@ public class BulkStageActivity extends Activity {
 
     private void resetPickerDragGrip() {
         if (mDragGrip != null) {
-            mDragGrip.setBackground(BulkTheme.iconBoxBg(this));
+            mDragGrip.setBackground(null);
             if (mDragGrip instanceof TextView) {
                 ((TextView) mDragGrip).setTextColor(BulkTheme.textMuted(this));
             }
@@ -1555,24 +1556,23 @@ public class BulkStageActivity extends Activity {
         });
         row.addView(star);
 
-        // Custom move: bara grip pakad kar seedha kheecho,
-        // design jahan chaho wahan rakho — masalan Design 3
-        // seedha Design 6 ke neeche. Hold nahi, arrow wala
-        // ek-qadam tareeka bhi nahi.
+        // Custom move working waisi hi: grip pakad kar seedha
+        // kheecho, design jahan chaho wahan rakho — masalan
+        // Design 3 seedha Design 6 ke neeche. Hold nahi,
+        // arrow wala ek-qadam tareeka bhi nahi.
+        // Design shuru jaisa: side par sirf plain \u2261
+        // nishan, box/background nahi (v168 wala).
         boolean searching = mPickerQuery != null
             && !mPickerQuery.trim().isEmpty();
         TextView grip = new TextView(this);
         grip.setText("\u2261");
-        grip.setTextSize(23);
+        grip.setTextSize(20);
         grip.setGravity(Gravity.CENTER);
         grip.setTextColor(BulkTheme.textMuted(this));
-        grip.setBackground(BulkTheme.iconBoxBg(this));
-        grip.setContentDescription("Design pakad kar jagah badlo");
+        grip.setContentDescription("Drag karke sort karein");
         grip.setAlpha(searching ? 0.35f : 1f);
-        LinearLayout.LayoutParams gripLp = new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 44), BulkTheme.dp(this, 56));
-        gripLp.leftMargin = BulkTheme.dp(this, 4);
-        grip.setLayoutParams(gripLp);
+        grip.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 34), BulkTheme.dp(this, 44)));
         final LinearLayout rowRef = row;
         grip.setOnTouchListener((v, e) ->
             onPickerDragTouch(rowRef, v, p.number, e));
@@ -1693,11 +1693,16 @@ public class BulkStageActivity extends Activity {
     }
 
     private LinearLayout buildToolbarNormal() {
-        // v134: 2+2 split — sort + grid LEFT, select + delete RIGHT
+        // v179: eye + grid LEFT, select + delete RIGHT.
+        // Eye = View full / View less, neeche scroll nahi karna.
         LinearLayout row = toolbarRowBase();
-        ImageView sort = toolbarButton(R.drawable.ic_bulk_sort, BulkTheme.textSub(this));
-        sort.setOnClickListener(v -> showSortDialog());
-        row.addView(sort);
+        ImageView eye = toolbarButton(R.drawable.ic_bulk_eye, BulkTheme.textSub(this));
+        eye.setOnClickListener(v -> {
+            if (mStaged.isEmpty()) return;
+            mDropExpanded = !mDropExpanded;
+            refreshStagedViews();
+        });
+        row.addView(eye);
         ImageView grid = toolbarButton(R.drawable.ic_bulk_grid, BulkTheme.textSub(this));
         grid.setOnClickListener(v -> {
             mCols = BulkStaging.nextColumns(mCols);
@@ -1939,7 +1944,7 @@ public class BulkStageActivity extends Activity {
         // v133: compact halat me sirf header + preview row; toolbars
         // or poora grid sirf expanded halat me (bilkul purane jese)
         boolean compact = has && !mDropExpanded;
-        mToolbarNormal.setVisibility(has && !compact && !mSelectMode ? View.VISIBLE : View.GONE);
+        mToolbarNormal.setVisibility(has && !mSelectMode ? View.VISIBLE : View.GONE);
         mToolbarSelect.setVisibility(has && !compact && mSelectMode ? View.VISIBLE : View.GONE);
         mStagedGrid.setVisibility(has && !compact ? View.VISIBLE : View.GONE);
         if (mDropPreviewRow != null) {
@@ -1947,14 +1952,18 @@ public class BulkStageActivity extends Activity {
             if (compact) rebuildDropPreview();
         }
         if (mDropCollapseRow != null) {
-            mDropCollapseRow.setVisibility(has && !compact ? View.VISIBLE : View.GONE);
+            // v179: View less ab upar eye se hai, neeche wala nahi.
+            mDropCollapseRow.setVisibility(View.GONE);
         }
         if (mDropEmpty != null) mDropEmpty.setVisibility(has ? View.GONE : View.VISIBLE);
         if (mSelectMode) {
             mSelectCount.setText(BulkStrings.format(this, BulkStrings.SELECTED_COUNT, mChecked.size()));
         }
-        mStagedGrid.setColumnCount(mCols);
+        // Grid click par back/crash na ho: pehle purani tiles hatao,
+        // phir column count badlo (4 -> 2 par purani tiles ke sath
+        // column ghatana GridLayout ko gira sakta tha).
         mStagedGrid.removeAllViews();
+        mStagedGrid.setColumnCount(mCols);
         for (BulkStaging.Item item : mStaged) {
             mStagedGrid.addView(buildTile(item));
         }

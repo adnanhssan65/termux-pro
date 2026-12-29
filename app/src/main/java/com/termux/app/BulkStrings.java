@@ -160,6 +160,12 @@ public final class BulkStrings {
     public static final String SORT_DATE_DESC = "sort_date_desc";
     public static final String SORT_SIZE_ASC = "sort_size_asc";
     public static final String SORT_SIZE_DESC = "sort_size_desc";
+    public static final String SORT_MODIFIED_NEWEST = "sort_modified_newest";
+    public static final String SORT_MODIFIED_OLDEST = "sort_modified_oldest";
+    public static final String SORT_TYPE_ASC = "sort_type_asc";
+    public static final String SORT_TYPE_DESC = "sort_type_desc";
+    public static final String SORT_SIZE_LARGEST = "sort_size_largest";
+    public static final String SORT_SIZE_SMALLEST = "sort_size_smallest";
     public static final String SELECT = "select";
     public static final String SORT = "sort";
     public static final String PREVIEW_ADDED = "preview_added";
@@ -669,6 +675,12 @@ public final class BulkStrings {
         put(SORT_DATE_DESC, "Date Added (Newest First)", "Date Added (Naye Pehle)");
         put(SORT_SIZE_ASC, "Size (Small to Large)", "Size (Chhote se Bare)");
         put(SORT_SIZE_DESC, "Size (Large to Small)", "Size (Bare se Chhote)");
+        put(SORT_MODIFIED_NEWEST, "Modified (newest first)", "Modified (Naye Pehle)");
+        put(SORT_MODIFIED_OLDEST, "Modified (oldest first)", "Modified (Purane Pehle)");
+        put(SORT_TYPE_ASC, "Type (A to Z)", "Type (A se Z)");
+        put(SORT_TYPE_DESC, "Type (Z to A)", "Type (Z se A)");
+        put(SORT_SIZE_LARGEST, "Size (largest first)", "Size (Bare Pehle)");
+        put(SORT_SIZE_SMALLEST, "Size (smallest first)", "Size (Chhote Pehle)");
         put(SELECT, "Select", "Select Karo");
         put(SORT, "Sort", "Sort Karo");
         put(PREVIEW_ADDED, "Preview Added Images", "Add Kiye Hue Wallpapers");

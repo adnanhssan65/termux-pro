@@ -1244,23 +1244,34 @@ public final class BulkRunHelper {
         LinearLayout panel = BulkTheme.modalPanel(a, BulkStrings.t(a, BulkStrings.SETTINGS), dialog);
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroller = new ScrollView(a);
-        int maxH = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.68);
+        // v179: EK setting, har cheez ek chhoti row (icon + naam),
+        // tap par option andar khulta hai. Pehle saaray option
+        // khulay paray thay aur Home Run par List Settings ke
+        // andar Run Settings + LIVE dobara ata tha (double).
+        ScrollView scroller = new ScrollView(a) {
+            @Override protected void onMeasure(int w, int h) {
+                super.onMeasure(w, h);
+                int maxH = (int) (a.getResources()
+                    .getDisplayMetrics().heightPixels * 0.68);
+                if (getMeasuredHeight() > maxH) {
+                    setMeasuredDimension(getMeasuredWidth(), maxH);
+                }
+            }
+        };
         scroller.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, maxH));
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         scroller.addView(content);
         panel.addView(scroller);
 
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.ADD_MODE)));
         final LinearLayout addGroup = new LinearLayout(a);
         addGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(addGroup);
         refreshAddModeGroup(addGroup, a);
+        addSettingsRow(a, content, R.drawable.ic_bulk_plus,
+            BulkStrings.t(a, BulkStrings.ADD_MODE), addGroup);
 
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.ANSWER_MODE)));
         final LinearLayout modeGroup = new LinearLayout(a);
         modeGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(modeGroup);
         Runnable refreshMode = () -> {
             modeGroup.removeAllViews();
             boolean auto = BulkRunSettings.isAuto(a);
@@ -1270,11 +1281,11 @@ public final class BulkRunHelper {
                 () -> { BulkRunSettings.setMode(a, false); refreshModeGroup(modeGroup, a); }));
         };
         refreshMode.run();
+        addSettingsRow(a, content, R.drawable.ic_bulk_check,
+            BulkStrings.t(a, BulkStrings.ANSWER_MODE), modeGroup);
 
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_MODE)));
         final LinearLayout hdGroup = new LinearLayout(a);
         hdGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(hdGroup);
         Runnable refreshHd = () -> {
             hdGroup.removeAllViews();
             boolean normal = BulkRunSettings.ANSWER_NORMAL.equals(BulkRunSettings.hdAnswer(a));
@@ -1285,11 +1296,11 @@ public final class BulkRunHelper {
                 () -> { BulkRunSettings.setHdAnswer(a, true); refreshSettingsHd(hdGroup, a); }));
         };
         refreshHd.run();
+        addSettingsRow(a, content, R.drawable.ic_bulk_monitor,
+            BulkStrings.t(a, BulkStrings.SELECT_MODE), hdGroup);
 
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.SELECT_SIZE)));
         final LinearLayout sizeGroup = new LinearLayout(a);
         sizeGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(sizeGroup);
         Runnable refreshSize = () -> {
             sizeGroup.removeAllViews();
             boolean crop = BulkRunSettings.ANSWER_CROP.equals(BulkRunSettings.sizeAnswer(a));
@@ -1300,21 +1311,68 @@ public final class BulkRunHelper {
                 () -> { BulkRunSettings.setSizeAnswer(a, true); refreshSettingsSize(sizeGroup, a); }));
         };
         refreshSize.run();
+        addSettingsRow(a, content, R.drawable.ic_bulk_phone,
+            BulkStrings.t(a, BulkStrings.SELECT_SIZE), sizeGroup);
 
-
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.BATCH_FOLDER)));
         final LinearLayout batchGroup = new LinearLayout(a);
         batchGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(batchGroup);
         refreshBatchFolderGroup(batchGroup, a);
+        addSettingsRow(a, content, R.drawable.ic_bulk_folder,
+            BulkStrings.t(a, BulkStrings.BATCH_FOLDER), batchGroup);
 
-        // Sound Mockup Mode ke andar hi hai (refreshSettingsMockup)
-
-        content.addView(sectionLabel(a, BulkStrings.t(a, BulkStrings.LIVE_OPTION)));
+        // LIVE andar: Sirf Images/Video/Dono + Mockup Mode + Sound
         final LinearLayout videoGroup = new LinearLayout(a);
         videoGroup.setOrientation(LinearLayout.VERTICAL);
-        content.addView(videoGroup);
         refreshLiveSection(videoGroup, a);
+        addSettingsRow(a, content, R.drawable.ic_bulk_video,
+            BulkStrings.t(a, BulkStrings.LIVE_OPTION), videoGroup);
+
+        // v179: Gallery Scan row isi Settings me bhi — dost ke
+        // liye yahin se ek dafa full scan ho jaye, More
+        // Settings dhundna na pare. Batch scan automatic full
+        // hai, ye sirf hath wala ek-dafa pass hai.
+        LinearLayout scanRow = new LinearLayout(a);
+        scanRow.setOrientation(LinearLayout.HORIZONTAL);
+        scanRow.setGravity(Gravity.CENTER_VERTICAL);
+        scanRow.setBackground(BulkTheme.pillBg(a));
+        scanRow.setPadding(BulkTheme.dp(a, 12), BulkTheme.dp(a, 10),
+            BulkTheme.dp(a, 12), BulkTheme.dp(a, 10));
+        LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        srp.bottomMargin = BulkTheme.dp(a, 6);
+        scanRow.setLayoutParams(srp);
+        scanRow.setClickable(true);
+        scanRow.addView(BulkTheme.icon(a, R.drawable.ic_bulk_scan,
+            BulkTheme.accent(a), 18));
+        TextView scanName = new TextView(a);
+        scanName.setText(BulkStrings.t(a, BulkStrings.GALLERY_SCAN));
+        scanName.setTextSize(13.5f);
+        scanName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        scanName.setTextColor(BulkTheme.textMain(a));
+        LinearLayout.LayoutParams snp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        snp.leftMargin = BulkTheme.dp(a, 10);
+        scanName.setLayoutParams(snp);
+        scanRow.addView(scanName);
+        TextView scanChev = new TextView(a);
+        scanChev.setText("\u203a");
+        scanChev.setTextSize(17);
+        scanChev.setTextColor(BulkTheme.textMuted(a));
+        scanRow.addView(scanChev);
+        scanRow.setOnClickListener(v -> {
+            Toast.makeText(a,
+                BulkStrings.t(a, BulkStrings.GALLERY_SCAN_RUNNING),
+                Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                final int done = BulkDropFolders.galleryScanNow(a);
+                a.runOnUiThread(() -> Toast.makeText(a,
+                    String.format(BulkStrings.t(a,
+                        BulkStrings.GALLERY_SCAN_DONE_FMT), done),
+                    Toast.LENGTH_SHORT).show());
+            }).start();
+        });
+        content.addView(scanRow);
 
         if (extra != null) extra.add(content, dialog);
 
@@ -1331,6 +1389,77 @@ public final class BulkRunHelper {
         }
     }
 
+
+    /**
+     * v179: Settings ki ek chhoti row — icon + naam, tap par
+     * option andar khulta hai, ek waqt me ek hi khula rehta
+     * hai. Faltu text nahi, design waisa hi (pill row).
+     */
+    public static void addSettingsRow(final Activity a, LinearLayout content,
+                                      int iconRes, String title,
+                                      final LinearLayout body) {
+        @SuppressWarnings("unchecked")
+        java.util.List<LinearLayout> bodies =
+            (java.util.List<LinearLayout>) content.getTag();
+        if (bodies == null) {
+            bodies = new java.util.ArrayList<>();
+            content.setTag(bodies);
+        }
+        final java.util.List<LinearLayout> allBodies = bodies;
+        allBodies.add(body);
+
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(BulkTheme.pillBg(a));
+        row.setPadding(BulkTheme.dp(a, 12), BulkTheme.dp(a, 10),
+            BulkTheme.dp(a, 12), BulkTheme.dp(a, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = BulkTheme.dp(a, 6);
+        row.setLayoutParams(lp);
+        row.setClickable(true);
+        row.addView(BulkTheme.icon(a, iconRes, BulkTheme.accent(a), 18));
+        TextView name = new TextView(a);
+        name.setText(title);
+        name.setTextSize(13.5f);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setTextColor(BulkTheme.textMain(a));
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        nlp.leftMargin = BulkTheme.dp(a, 10);
+        name.setLayoutParams(nlp);
+        row.addView(name);
+        final TextView chev = new TextView(a);
+        chev.setText("\u203a");
+        chev.setTextSize(17);
+        chev.setTextColor(BulkTheme.textMuted(a));
+        row.addView(chev);
+        body.setTag(chev);
+        content.addView(row);
+
+        body.setVisibility(View.GONE);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = BulkTheme.dp(a, 2);
+        blp.bottomMargin = BulkTheme.dp(a, 4);
+        body.setLayoutParams(blp);
+        content.addView(body);
+
+        row.setOnClickListener(v -> {
+            boolean open = body.getVisibility() != View.VISIBLE;
+            for (LinearLayout b : allBodies) {
+                b.setVisibility(View.GONE);
+                if (b.getTag() instanceof TextView) {
+                    ((TextView) b.getTag()).setRotation(0f);
+                }
+            }
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            chev.setRotation(open ? 90f : 0f);
+        });
+    }
 
     /** v171 Batch Folder: Ek / Alag / Har Dafa Poochho. */
     private static void refreshBatchFolderGroup(LinearLayout group, Activity a) {

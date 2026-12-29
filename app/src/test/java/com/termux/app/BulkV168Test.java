@@ -87,7 +87,7 @@ public class BulkV168Test {
         assertTrue(dash.contains("BulkProjects.liveVideoNumbers(allProjects)"));
         assertTrue(dash.contains(
             "filterRunPickerToggleable(allProjects, counts, liveVideo)"));
-        assertTrue(gradle.contains("versionCode 178"));
+        assertTrue(gradle.contains("versionCode 179"));
     }
 
     @Test
@@ -382,32 +382,21 @@ public class BulkV168Test {
         };
         String base = "app/src/main/java/com/termux/app/";
         String dash = read.apply(base + "BulkDashboardActivity.java");
-        // Upar screenshot wala hissa: Run Settings row (tap par
-        // Run Settings) + hidden design note hamesha + toggles
-        assertTrue(dash.contains("BulkStrings.RUN_SETTINGS"));
-        assertTrue(dash.contains("BulkRunHelper.showRunSettings(this,"));
-        assertTrue(dash.contains("RUN_PICKER_AUTO_NOTE"));
-        assertTrue(dash.contains("panel.addView(note);"));
-        assertFalse(dash.contains("if (!toggleable.isEmpty()) panel.addView(note)"));
-        assertTrue(dash.contains("filterRunPickerToggleable(allProjects, counts, liveVideo)"));
-        // Neeche LIVE WALLPAPER section: Mockup Mode radio rows
-        // + Sound alag toggle, tartib Run row ke baad
-        assertTrue(dash.contains("LIVE_OPTION"));
-        assertTrue(read.apply(base + "BulkStrings.java")
-            .contains("\"LIVE WALLPAPER\""));
-        assertTrue(dash.indexOf("BulkRunHelper.showRunSettings(this,")
-            < dash.indexOf("refreshLiveWallpaperSection(liveGroup);\n        panel.addView(liveGroup);"));
-        // Wahi prefs jo Run Settings istemal karta hai (sync):
-        // yahan ke getter/setter Run Settings walay hi hain
-        assertTrue(dash.contains("BulkRunHelper.refreshLiveSection(inner, this)"));
-        assertTrue(dash.contains("livePillRow"));
-        // Run Settings me badla hua band hote hi yahan refresh
+        // v179: Home Run gear se EK hi Settings — List Settings
+        // sheet, Run Settings row aur LIVE double khatam.
+        assertTrue(dash.contains("BulkRunHelper.showSettings(this,"));
+        assertFalse(dash.contains("showRunPickerSheet"));
+        assertFalse(dash.contains("BulkStrings.RUN_SETTINGS"));
+        assertFalse(dash.contains("refreshLiveWallpaperSection"));
+        assertTrue(dash.contains("filterRunPickerToggleable("));
+        assertTrue(dash.contains("if (toggleable.isEmpty()) return;"));
+        assertTrue(dash.contains("BulkRunHelper.addSettingsRow(this, content,"));
         String rh = read.apply(base + "BulkRunHelper.java");
+        assertTrue(rh.contains("BulkStrings.LIVE_OPTION"));
+        assertTrue(rh.contains("refreshLiveSection(videoGroup, a);"));
         assertTrue(rh.contains(
             "showRunSettings(final Activity a, final Runnable onDismiss)"));
         assertTrue(rh.contains("setOnDismissListener"));
-        assertTrue(dash.contains(
-            "() -> refreshLiveWallpaperSection(liveGroup)"));
     }
 
     @Test

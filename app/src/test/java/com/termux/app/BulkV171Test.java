@@ -65,7 +65,7 @@ public class BulkV171Test {
         int run = dash.indexOf("private void showQuickRun()");
         assertTrue(run >= 0);
         String body = dash.substring(run,
-            dash.indexOf("private void showRunPickerSheet", run));
+            dash.indexOf("private LinearLayout quickRunRow", run));
         // Pill default hidden, video ho to hi visible
         assertTrue(body.contains("pillRow.setVisibility(View.GONE)"));
         assertTrue(body.contains("livePillVisibleForShown("));

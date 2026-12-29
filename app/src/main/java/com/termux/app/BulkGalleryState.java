@@ -168,6 +168,27 @@ public final class BulkGalleryState {
         return out;
     }
 
+    /**
+     * v179: delete ho chuki tasveeron ke khaali box na ayen.
+     * missingIds woh entries hain jin ki file asal me gayab hai
+     * (ya size 0 hai) — woh grid se bahar, baqi tartib waisi hi.
+     * missingIds null (check fail) ho to purana rawaiya: sab
+     * ids waisay hi, andaze par koi tasveer nahi chhupti.
+     */
+    public static List<Long> visibleIds(List<Long> ids,
+                                        java.util.Set<Long> missingIds) {
+        List<Long> out = new ArrayList<>();
+        if (ids == null) return out;
+        if (missingIds == null || missingIds.isEmpty()) {
+            out.addAll(ids);
+            return out;
+        }
+        for (Long id : ids) {
+            if (!missingIds.contains(id)) out.add(id);
+        }
+        return out;
+    }
+
     /** "Select All" kab "Unselect All" banta hai: list khaali na ho or sab select hon. */
     public static boolean isAllSelected(int selectedCount, int totalCount) {
         return totalCount > 0 && selectedCount == totalCount;

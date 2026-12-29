@@ -718,8 +718,13 @@ public final class BulkDropFolders {
                     BulkRunSettings.batchFolder(ctx),
                     BulkProjects.readBatchFolderChoice(n));
                 int moved = syncProjectBatches(n, force, separate);
-                if (moved > 0) {
-                    totalMoved += moved;
+                totalMoved += moved;
+                // v179: batch scan AUTOMATIC FULL — sirf nayi
+                // move hui files par nahi. Batches folder me
+                // pehle se pari file ki gallery entry miss ho
+                // (dost wala case) to ye pass use bhi scan
+                // karega, Gallery Scan dabaye baghair.
+                if (moved > 0 || batchesHasMedia(n)) {
                     final int fn = n;
                     new Thread(() -> {
                         try {
@@ -727,12 +732,94 @@ public final class BulkDropFolders {
                         } catch (Throwable ignored) {}
                     }).start();
                 }
+                if (!force && batchPendingQuiet(n)) {
+                    scheduleBatchRetry(ctx, knownNumbers);
+                }
             } catch (Exception e) {
                 Logger.logError(LOG_TAG, "Batch sync fail Project " + n
                     + ": " + e.getMessage());
             }
         }
         return totalMoved;
+    }
+
+    /** Batches folder (ya us ke batch subfolder) me media hai? */
+    private static boolean batchesHasMedia(int n) {
+        File dir = new File(new File(rootDir(), dropFolderName(n)),
+            BulkMirror.BATCHES_SUB);
+        File[] kids = dir.listFiles();
+        if (kids == null) return false;
+        for (File k : kids) {
+            if (k.isFile() && isBatchMedia(k.getName())) return true;
+            if (k.isDirectory()) {
+                File[] inner = k.listFiles();
+                if (inner != null) {
+                    for (File f : inner) {
+                        if (f.isFile() && isBatchMedia(f.getName())) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Batch abhi bann raha hai (quiet gate par ruka hua)? */
+    private static boolean batchPendingQuiet(int n) {
+        long now = System.currentTimeMillis();
+        File[] warehouses = {
+            BulkProjects.warehouseDir(n),
+            new File(new File(rootDir(), dropFolderName(n)),
+                "Ready_Upload_Batches")};
+        for (File w : warehouses) {
+            if (w == null || !w.isDirectory()) continue;
+            File[] kids = w.listFiles();
+            if (kids == null) continue;
+            for (File k : kids) {
+                if (k.isFile() && isBatchMedia(k.getName())
+                        && now - k.lastModified() < BATCH_QUIET_MS) {
+                    return true;
+                }
+                if (k.isDirectory()) {
+                    File[] inner = k.listFiles();
+                    if (inner == null) continue;
+                    for (File f : inner) {
+                        if (f.isFile() && isBatchMedia(f.getName())
+                                && now - f.lastModified()
+                                    < BATCH_QUIET_MS) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean sBatchRetryScheduled = false;
+
+    /**
+     * v179: quiet gate par ruka batch khud uth jaye — ek
+     * delayed pass, taake batch bante hi gallery me aye,
+     * app dobara kholne ka intezar na ho.
+     */
+    private static synchronized void scheduleBatchRetry(
+            final Context ctx, final Set<Integer> knownNumbers) {
+        if (sBatchRetryScheduled) return;
+        sBatchRetryScheduled = true;
+        final Set<Integer> known = new HashSet<>(knownNumbers);
+        new Thread(() -> {
+            try {
+                Thread.sleep(BATCH_QUIET_MS + 1000L);
+            } catch (InterruptedException ignored) {}
+            synchronized (BulkDropFolders.class) {
+                sBatchRetryScheduled = false;
+            }
+            try {
+                syncBatches(ctx, known, false);
+            } catch (Throwable ignored) {}
+        }).start();
     }
 
     private static int syncProjectBatches(int n, boolean force,

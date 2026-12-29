@@ -108,6 +108,12 @@ public class BulkGalleryActivity extends Activity {
         final String name;
         int count;
         long coverId;
+        // v179 folder sort: sab se nayi file ka modified waqt,
+        // kul size, zyada tar file type (Modified/Type/Size sort)
+        long modified;
+        long totalSize;
+        String type = "";
+        final Map<String, Integer> typeCounts = new LinkedHashMap<>();
         Bucket(String name) { this.name = name; }
     }
 
@@ -131,6 +137,29 @@ public class BulkGalleryActivity extends Activity {
         if (!b.ids.contains(bucketId)) b.ids.add(bucketId);
         b.count++;
         return b;
+    }
+
+    /**
+     * v179 (PURE): ek file ki sort maloomat folder me jama karo
+     * — modified sab se nayi file ka, size kul jama, type wohi
+     * jo folder me sab se zyada ho. Folder na mile to kuch nahi.
+     */
+    static void applyBucketMeta(Map<String, Bucket> byName, String name,
+            String fallbackName, long modified, long size, String mime) {
+        if (name == null || name.isEmpty()) name = fallbackName;
+        Bucket b = byName.get(name);
+        if (b == null) return;
+        if (modified > b.modified) b.modified = modified;
+        if (size > 0) b.totalSize += size;
+        String t = mime == null ? "" : mime.trim().toLowerCase();
+        if (!t.isEmpty()) {
+            int n = b.typeCounts.containsKey(t)
+                ? b.typeCounts.get(t) + 1 : 1;
+            b.typeCounts.put(t, n);
+            int best = b.typeCounts.containsKey(b.type)
+                ? b.typeCounts.get(b.type) : 0;
+            if (n > best) b.type = t;
+        }
     }
 
     /**
@@ -360,6 +389,103 @@ public class BulkGalleryActivity extends Activity {
 
     // ------------------------------------------------------------ MediaStore
 
+    /**
+     * v179: favorite folder sab se upar, andar folder sort
+     * icon wali choice (reference walay 8 option).
+     */
+    private void sortBuckets(List<Bucket> buckets) {
+        sortBuckets(buckets, mVideoMode);
+    }
+
+    private void sortBuckets(List<Bucket> buckets, boolean video) {
+        final int mode = BulkFolderOrder.mode(this);
+        final java.util.Set<String> favs =
+            BulkFolderOrder.favorites(this, video);
+        buckets.sort((a, b) -> BulkFolderOrder.favoriteFirst(
+            favs.contains(a.name), favs.contains(b.name),
+            BulkFolderOrder.compare(mode,
+                a.name, a.count, a.modified, a.totalSize, a.type,
+                b.name, b.count, b.modified, b.totalSize, b.type)));
+    }
+
+    /**
+     * v179: delete ho chuki tasveeron ki entries — file gayab
+     * ya size 0. Alag query hai, frozen {_ID} wali asal query
+     * nahi badalti. DATA khaali mile to entry mehfooz rehti
+     * hai (kuch device par path chhupa hota hai, asal tasveer
+     * chhupana nahi). Query fail ho to null — purana rawaiya,
+     * andaze par kuch nahi chhupta.
+     */
+    private java.util.Set<Long> missingIds(List<String> bucketIds,
+                                           boolean video) {
+        java.util.Set<Long> missing = new HashSet<>();
+        Cursor c = null;
+        try {
+            String column = video
+                ? MediaStore.Video.Media.BUCKET_ID
+                : MediaStore.Images.Media.BUCKET_ID;
+            c = getContentResolver().query(
+                video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DATA,
+                    MediaStore.MediaColumns.SIZE},
+                bucketSelection(column, bucketIds),
+                bucketSelectionArgs(bucketIds), null);
+            if (c == null) return null;
+            while (c.moveToNext()) {
+                String data = c.isNull(1) ? null : c.getString(1);
+                long size = c.isNull(2) ? -1L : c.getLong(2);
+                boolean gone = data != null && !data.isEmpty()
+                    && !new java.io.File(data).exists();
+                if (gone || size == 0L) missing.add(c.getLong(0));
+            }
+            return missing;
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Ghost check fail: " + e);
+            return null;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    /**
+     * v179: folder sort ki maloomat (Modified/Type/Size) alag
+     * query se — asal bucket query aur frozen {_ID} grid query
+     * dono waisi hi rehti hain. Delete wali entry is me bhi
+     * nahi ginti. Fail ho to purana rawaiya (naam/count sort
+     * chalega, baqi naam par girenge) — gallery nahi rukti.
+     */
+    private void loadBucketMeta(Map<String, Bucket> map,
+            java.util.Set<Long> missing, boolean video) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.MIME_TYPE},
+                null, null, null);
+            if (c == null) return;
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                if (missing != null && missing.contains(id)) continue;
+                applyBucketMeta(map, c.getString(1),
+                    video ? "Videos" : "Images",
+                    c.isNull(2) ? 0L : c.getLong(2),
+                    c.isNull(3) ? 0L : c.getLong(3),
+                    c.getString(4));
+            }
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Folder sort maloomat nahi mili: " + e);
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
     private boolean loadBuckets() {
         Cursor c = null;
         try {
@@ -370,9 +496,12 @@ public class BulkGalleryActivity extends Activity {
                     MediaStore.Images.Media.BUCKET_DISPLAY_NAME},
                 null, null, MediaStore.Images.Media.DATE_ADDED + " DESC");
             if (c == null) return false;
+            java.util.Set<Long> missing = missingIds(null, false);
             Map<String, Bucket> map = new LinkedHashMap<>();
             while (c.moveToNext()) {
                 long id = c.getLong(0);
+                // v179: delete wali entry count/cover me nahi
+                if (missing != null && missing.contains(id)) continue;
                 // v132: sab se pehli row (DATE_ADDED DESC = sab se
                 // nayi image) hi "All Images" ka cover hai
                 if (mAllCoverId < 0) mAllCoverId = id;
@@ -381,9 +510,9 @@ public class BulkGalleryActivity extends Activity {
                 addToBucket(map, c.getString(1), c.getString(2), "Images", id);
                 mTotalCount++;
             }
+            loadBucketMeta(map, missing, false);
             mBuckets.addAll(map.values());
-            java.util.Collections.sort(mBuckets, (a, b) ->
-                a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+            sortBuckets(mBuckets, false);
             return true;
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "MediaStore buckets nahi mile: " + e);
@@ -409,20 +538,22 @@ public class BulkGalleryActivity extends Activity {
                     MediaStore.Video.Media.BUCKET_DISPLAY_NAME},
                 null, null, MediaStore.Video.Media.DATE_ADDED + " DESC");
             if (c == null) return false;
+            java.util.Set<Long> missing = missingIds(null, true);
             Map<String, Bucket> map = new LinkedHashMap<>();
             List<Bucket> buckets = new ArrayList<>();
             int total = 0;
             long allCover = -1;
             while (c.moveToNext()) {
                 long id = c.getLong(0);
+                if (missing != null && missing.contains(id)) continue;
                 if (allCover < 0) allCover = id;
                 // v170: video buckets bhi naam par merge (image jaisa)
                 addToBucket(map, c.getString(1), c.getString(2), "Videos", id);
                 total++;
             }
+            loadBucketMeta(map, missing, true);
             buckets.addAll(map.values());
-            java.util.Collections.sort(buckets, (a, b) ->
-                a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+            sortBuckets(buckets, true);
             mVideoBuckets.clear();
             mVideoBuckets.addAll(buckets);
             mVideoTotalCount = total;
@@ -718,6 +849,9 @@ public class BulkGalleryActivity extends Activity {
         sub.setLayoutParams(new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         subRow.addView(sub);
+        // v179: folder icon ke sath sirf sort icon — tap par
+        // folder sort chun lo. Har row par grip/drag nahi hai.
+        subRow.addView(folderSortButton());
         subRow.addView(systemPickerFolderButton());
         wrap.addView(subRow);
 
@@ -769,6 +903,75 @@ public class BulkGalleryActivity extends Activity {
     }
 
     /**
+     * v179: upar folder icon ke sath sirf MEDIUM sort icon
+     * (36dp gol button, 18dp nishan — bara nahi, chhota nahi;
+     * folder wala 40dp waisa hi). Tap par sab sort option.
+     * Design waisa hi hai, har row par grip/drag nahi hai.
+     */
+    private View folderSortButton() {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(BulkTheme.circleBg(this));
+        box.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 36), BulkTheme.dp(this, 36)));
+        ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_sort,
+            BulkTheme.accent(this), 18);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)));
+        box.addView(iv);
+        box.setClickable(true);
+        box.setContentDescription(BulkStrings.t(this, BulkStrings.SORT_SECTION));
+        box.setOnClickListener(v -> showFolderSortMenu());
+        return box;
+    }
+
+    /** Sort icon tap: chhota menu, choice save, list wahin sort. */
+    private void showFolderSortMenu() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = BulkTheme.modalPanel(this,
+            BulkStrings.t(this, BulkStrings.SORT_SECTION), dialog);
+        final int current = BulkFolderOrder.mode(this);
+        // Sirf reference walay 8 option, screenshot wali tartib
+        final int[] modes = {BulkFolderOrder.SORT_NAME,
+            BulkFolderOrder.SORT_NAME_DESC,
+            BulkFolderOrder.SORT_MODIFIED_NEWEST,
+            BulkFolderOrder.SORT_MODIFIED_OLDEST,
+            BulkFolderOrder.SORT_TYPE_ASC,
+            BulkFolderOrder.SORT_TYPE_DESC,
+            BulkFolderOrder.SORT_SIZE_LARGEST,
+            BulkFolderOrder.SORT_SIZE_SMALLEST};
+        final String[] keys = {BulkStrings.SORT_NAME_ASC,
+            BulkStrings.SORT_NAME_DESC,
+            BulkStrings.SORT_MODIFIED_NEWEST,
+            BulkStrings.SORT_MODIFIED_OLDEST,
+            BulkStrings.SORT_TYPE_ASC,
+            BulkStrings.SORT_TYPE_DESC,
+            BulkStrings.SORT_SIZE_LARGEST,
+            BulkStrings.SORT_SIZE_SMALLEST};
+        // Aath option screen se bahar na jayen — menu scroll hoga,
+        // design/row waisi hi hai
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(rows);
+        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, maxH));
+        for (int i = 0; i < modes.length; i++) {
+            final int mode = modes[i];
+            settingRow(rows, dialog, BulkStrings.t(this, keys[i]),
+                current == mode, () -> {
+                    BulkFolderOrder.saveMode(this, mode);
+                    sortBuckets(mBuckets, false);
+                    sortBuckets(mVideoBuckets, true);
+                    showFolders();
+                });
+        }
+        BulkTheme.showPanelDialog(this, panel);
+        BulkFonts.applyToTree(this, panel);
+    }
+
+    /**
      * v166 (approved preview): Video Picker pill ke neeche,
      * divider line ke just upar (line ko chhoota nahi — subRow
      * ki bottom padding gap rakhti hai) ek gol, middle-size
@@ -779,8 +982,10 @@ public class BulkGalleryActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setGravity(Gravity.CENTER);
         box.setBackground(BulkTheme.circleBg(this));
-        box.setLayoutParams(new LinearLayout.LayoutParams(
-            BulkTheme.dp(this, 40), BulkTheme.dp(this, 40)));
+        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
+            BulkTheme.dp(this, 40), BulkTheme.dp(this, 40));
+        boxLp.leftMargin = BulkTheme.dp(this, 8);
+        box.setLayoutParams(boxLp);
         ImageView iv = BulkTheme.icon(this, R.drawable.ic_bulk_folder,
             BulkTheme.accent(this), 20);
         iv.setLayoutParams(new LinearLayout.LayoutParams(
@@ -900,6 +1105,31 @@ public class BulkGalleryActivity extends Activity {
         // Select All control BILKUL nahi — na pill, na icon. Folder
         // select karne ka wahid rasta grid toolbar ka Select All
         // button hai (har folder type par wohi chalta hai).
+        // v179 favorite: All Images/Videos par heart nahi (woh
+        // sab se upar pakki hai); baqi folder par medium heart,
+        // favorite folder sort se pehle upar rehta hai.
+        if (bucketIds != null) {
+            final boolean fav =
+                BulkFolderOrder.isFavorite(this, mVideoMode, name);
+            TextView heart = new TextView(this);
+            heart.setText(fav ? "\u2665" : "\u2661");
+            heart.setTextSize(18);
+            heart.setGravity(Gravity.CENTER);
+            heart.setTextColor(fav ? 0xFFE0245E
+                : BulkTheme.textMuted(this));
+            heart.setContentDescription(
+                fav ? "Favorite hatayo" : "Favorite karo");
+            heart.setLayoutParams(new LinearLayout.LayoutParams(
+                BulkTheme.dp(this, 38), BulkTheme.dp(this, 44)));
+            heart.setClickable(true);
+            heart.setOnClickListener(v -> {
+                BulkFolderOrder.toggleFavorite(this, mVideoMode, name);
+                sortBuckets(mBuckets, false);
+                sortBuckets(mVideoBuckets, true);
+                showFolders();
+            });
+            row.addView(heart);
+        }
         row.setOnClickListener(v -> openGrid(bucketIds, name));
         return row;
     }
@@ -930,7 +1160,12 @@ public class BulkGalleryActivity extends Activity {
             // Delete ke baad blank boxes na ayen: grid se pehle
             // ghost entries force saaf
             BulkMediaRegister.purgeGhostEntries(this, true);
-            final List<Long> ids = loadIds(bucketSnapshot);
+            // v179: purge ke baad bhi jo entry reh jaye (scope se
+            // bahar / delete na ho sakay) wo grid me khaali box
+            // nahi banegi — file gayab wali id yahin bahar hai
+            final List<Long> ids = BulkGalleryState.visibleIds(
+                loadIds(bucketSnapshot),
+                missingIds(bucketSnapshot, mVideoMode));
             runOnUiThread(() -> {
                 mLoadOrder = ids;
                 mIds = BulkGalleryState.orderIds(mLoadOrder, mSortMode, mNames);
@@ -1502,21 +1737,41 @@ public class BulkGalleryActivity extends Activity {
         refreshGridState();
     }
 
-    /** v173: hold par full screen preview — selection nahi badalti. */
+    /**
+     * v173 hold preview + v179 swipe/select: grid wali
+     * tartib par swipe left/right agli-pichli (video andar
+     * bhi), upar check se select/unselect. Preview khud
+     * selection nahi badalta; Back par selection waisi hi.
+     */
     private void showPreview(int position) {
         if (position < 0 || position >= mIds.size()) return;
-        long mediaId = mIds.get(position);
-        BulkMediaPreview.show(this,
-            mVideoMode
-                ? ContentUris.withAppendedId(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId)
-                : uriFor(mediaId),
-            mVideoMode);
+        final java.util.List<Long> ids = new ArrayList<>(mIds);
+        final boolean video = mVideoMode;
+        BulkMediaPreview.showPager(this, new BulkMediaPreview.Pager() {
+            @Override public int count() { return ids.size(); }
+            @Override public Uri uri(int pos) {
+                long mediaId = ids.get(pos);
+                return video
+                    ? ContentUris.withAppendedId(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId)
+                    : uriFor(mediaId);
+            }
+            @Override public boolean video(int pos) { return video; }
+            @Override public boolean selected(int pos) {
+                return mSelectedIds.contains(ids.get(pos));
+            }
+            @Override public void toggle(int pos) {
+                toggleId(ids.get(pos));
+            }
+        }, position);
     }
 
     private void toggle(int position) {
         if (position < 0 || position >= mIds.size()) return;
-        long id = mIds.get(position);
+        toggleId(mIds.get(position));
+    }
+
+    private void toggleId(long id) {
         // v132: LOCK on ho to selected cell tap se unselect nahi hota
         boolean now = BulkGallerySelect.toggledState(mSelectedIds.contains(id), mLocked);
         if (now) mSelectedIds.add(id);
@@ -1686,14 +1941,16 @@ public class BulkGalleryActivity extends Activity {
                 PREFS_GALLERY, MODE_PRIVATE).getInt(KEY_ADD_CHOICE,
                     BulkGalleryState.CHOICE_AUTO_MOVE));
         }, (content, dialog) -> {
-        content.addView(gearSectionLabel(BulkStrings.t(this, BulkStrings.SORT_SECTION)));
+        // v179: Sort/Grid/Scroll bhi chhoti row ke andar
+        LinearLayout sortBody = new LinearLayout(this);
+        sortBody.setOrientation(LinearLayout.VERTICAL);
         final int[] sorts = {BulkGalleryState.SORT_NEWEST, BulkGalleryState.SORT_OLDEST,
             BulkGalleryState.SORT_NAME};
         final String[] sortKeys = {BulkStrings.SORT_NEWEST, BulkStrings.SORT_OLDEST,
             BulkStrings.SORT_BY_NAME};
         for (int i = 0; i < sorts.length; i++) {
             final int mode = sorts[i];
-            settingRow(content, dialog, BulkStrings.t(this, sortKeys[i]),
+            settingRow(sortBody, dialog, BulkStrings.t(this, sortKeys[i]),
                 mSortMode == mode, () -> {
                     mSortMode = mode;
                     saveSortPref();
@@ -1707,14 +1964,18 @@ public class BulkGalleryActivity extends Activity {
                 });
         }
 
-        content.addView(gearSectionLabel(BulkStrings.t(this, BulkStrings.GRID_SECTION)));
+        BulkRunHelper.addSettingsRow(this, content,
+            R.drawable.ic_bulk_sort,
+            BulkStrings.t(this, BulkStrings.SORT_SECTION), sortBody);
+        LinearLayout gridBody = new LinearLayout(this);
+        gridBody.setOrientation(LinearLayout.VERTICAL);
         LinearLayout chipRow = new LinearLayout(this);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams crp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, BulkTheme.dp(this, 40));
         crp.topMargin = BulkTheme.dp(this, 6);
         chipRow.setLayoutParams(crp);
-        content.addView(chipRow);
+        gridBody.addView(chipRow);
         for (int cols = BulkGalleryState.MIN_COLUMNS;
              cols <= BulkGalleryState.MAX_COLUMNS; cols++) {
             final int c = cols;
@@ -1726,17 +1987,24 @@ public class BulkGalleryActivity extends Activity {
             });
         }
 
-        content.addView(gearSectionLabel(BulkStrings.t(this, BulkStrings.SCROLL_BUTTON)));
-        settingRow(content, dialog, BulkStrings.t(this, BulkStrings.SHOW),
+        BulkRunHelper.addSettingsRow(this, content,
+            R.drawable.ic_bulk_grid,
+            BulkStrings.t(this, BulkStrings.GRID_SECTION), gridBody);
+        LinearLayout scrollBody = new LinearLayout(this);
+        scrollBody.setOrientation(LinearLayout.VERTICAL);
+        settingRow(scrollBody, dialog, BulkStrings.t(this, BulkStrings.SHOW),
             BulkScrollSettings.isShown(this), () -> {
                 BulkScrollSettings.setShown(this, true);
                 if (mScrollHandle != null) mScrollHandle.refreshGate();
             });
-        settingRow(content, dialog, BulkStrings.t(this, BulkStrings.HIDE),
+        settingRow(scrollBody, dialog, BulkStrings.t(this, BulkStrings.HIDE),
             !BulkScrollSettings.isShown(this), () -> {
                 BulkScrollSettings.setShown(this, false);
                 if (mScrollHandle != null) mScrollHandle.refreshGate();
             });
+        BulkRunHelper.addSettingsRow(this, content,
+            R.drawable.ic_bulk_chevron_up,
+            BulkStrings.t(this, BulkStrings.SCROLL_BUTTON), scrollBody);
         });
         BulkFonts.apply(this);
     }
@@ -1763,15 +2031,6 @@ public class BulkGalleryActivity extends Activity {
             dialog.dismiss();
         });
         row.addView(chip);
-    }
-
-    private TextView gearSectionLabel(String text) {
-        TextView label = BulkTheme.stepLabel(this, text);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = BulkTheme.dp(this, 10);
-        label.setLayoutParams(lp);
-        return label;
     }
 
     /** Gear popup ki radio row (purani radio row wali hi shakal): tap = amal + persist + band.
@@ -1916,7 +2175,7 @@ public class BulkGalleryActivity extends Activity {
             }
             border.setVisibility(mVideoMode && sel ? View.VISIBLE : View.GONE);
             cell.setAlpha(sel && !mVideoMode ? 0.82f : 1f);
-            loadThumb(id, iv);
+            loadThumb(id, iv, true);
             return cell;
         }
     }
@@ -1929,6 +2188,11 @@ public class BulkGalleryActivity extends Activity {
 
     /** Sampled chhota thumbnail — background decode + cache; full-size kabhi nahi. */
     private void loadThumb(final long id, final ImageView target) {
+        loadThumb(id, target, false);
+    }
+
+    private void loadThumb(final long id, final ImageView target,
+                           final boolean gridCell) {
         final boolean video = mVideoMode;
         final LruCache<Long, Bitmap> cache = video ? mVideoThumbCache : mThumbCache;
         Bitmap cached = cache.get(id);
@@ -1955,24 +2219,55 @@ public class BulkGalleryActivity extends Activity {
         }
         try {
         mThumbPool.execute(() -> {
-            // Stale skip: cell scroll se kahin aur chala gaya
-            // ho to purana decode chhodo, visible pehle aye
-            Object tag0 = target.getTag();
-            if (!(tag0 instanceof Long) || (Long) tag0 != id) {
-                synchronized (mThumbWaiting) {
-                    mThumbWaiting.remove(loadKey);
+            // Stale skip: koi bhi cell ab is id ka intezar na
+            // kar raha ho to decode chhodo. Pehle sirf pehle
+            // cell ka tag dekha jata tha — wo scroll se hat
+            // jaye to baqi intezar walay box khaali reh jate thay
+            boolean wanted = false;
+            synchronized (mThumbWaiting) {
+                java.util.List<java.lang.ref.WeakReference<ImageView>> w =
+                    mThumbWaiting.get(loadKey);
+                if (w != null) {
+                    for (java.lang.ref.WeakReference<ImageView> ref : w) {
+                        ImageView iv = ref.get();
+                        Object tag = iv == null ? null : iv.getTag();
+                        if (tag instanceof Long && (Long) tag == id) {
+                            wanted = true;
+                            break;
+                        }
+                    }
                 }
-                return;
+                if (!wanted) mThumbWaiting.remove(loadKey);
             }
+            if (!wanted) return;
             Bitmap bmp = null;
             try {
                 bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 192);
+                // Ek aur koshish chhoti size par — bari/live
+                // tasveer pehli koshish me fail ho to box khaali
+                // na rahe
+                if (bmp == null && !video) {
+                    bmp = decodeThumb(uriFor(id), 96);
+                }
             } catch (Throwable ignored) {
-                // Thumbnail na bane to khaali box — app kabhi band nahi hoga
+                // Thumbnail na bane to bhi app kabhi band nahi hoga
             }
             java.util.List<java.lang.ref.WeakReference<ImageView>> waiting;
             synchronized (mThumbWaiting) {
                 waiting = mThumbWaiting.remove(loadKey);
+            }
+            if (bmp == null && gridCell) {
+                // v179: jo tasveer khul hi na sakay (delete ho
+                // chuki / kharab) us ka khaali box grid me nahi
+                // rahega — id list se bahar, count bhi theek
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !mInGrid) return;
+                    if (mIds.remove(Long.valueOf(id))) {
+                        mLoadOrder.remove(Long.valueOf(id));
+                        mSelectedIds.remove(id);
+                        refreshGridState();
+                    }
+                });
             }
             if (bmp != null) {
                 try { cache.put(id, bmp); } catch (Throwable ignored) {}
@@ -2037,6 +2332,18 @@ public class BulkGalleryActivity extends Activity {
     }
 
     private Bitmap decodeThumb(Uri uri, int reqSize) {
+        // MediaStore ka apna cached thumbnail pehle — tez load,
+        // 3701 items par bhi box der tak khaali nahi rehta.
+        // Fail ho to neeche sampled decode wala purana rasta hai
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                Bitmap thumb = getContentResolver().loadThumbnail(
+                    uri, new Size(reqSize, reqSize), null);
+                if (thumb != null) return thumb;
+            }
+        } catch (Throwable ignored) {
+            // sampled decode par gir jao
+        }
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
