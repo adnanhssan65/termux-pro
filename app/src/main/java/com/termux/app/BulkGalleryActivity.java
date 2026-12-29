@@ -259,13 +259,16 @@ public class BulkGalleryActivity extends Activity {
                 return b.getByteCount();
             }
         };
-    // v176: ek waqt me sirf 3 thumbnail banein ge — pehle har
-    // khaali box apna thread banata tha, bari gallery par
-    // sainkadon thread ek sath app band kar dete thay.
+    // v176 crash guard: mehdood pool — pehle har khaali box
+    // apna thread banata tha. v178: 6 worker + stale skip +
+    // waiting targets, taake 3701 items par blank green box
+    // na rahen aur load tez ho, crash bhi na ho.
     private final java.util.concurrent.ExecutorService mThumbPool =
-        java.util.concurrent.Executors.newFixedThreadPool(3);
-    private final java.util.Set<String> mThumbLoading =
-        java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+        java.util.concurrent.Executors.newFixedThreadPool(6);
+    private final java.util.Map<String,
+            java.util.List<java.lang.ref.WeakReference<ImageView>>>
+        mThumbWaiting = java.util.Collections.synchronizedMap(
+            new java.util.HashMap<>());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -299,6 +302,7 @@ public class BulkGalleryActivity extends Activity {
             mProjectNumber = getIntent().getIntExtra(EXTRA_PROJECT_NUMBER, -1);
         }
         new Thread(() -> {
+            BulkMediaRegister.purgeGhostEntries(this);
             boolean ok = loadBuckets();
             runOnUiThread(() -> {
                 if (!ok) {
@@ -1922,7 +1926,6 @@ public class BulkGalleryActivity extends Activity {
 
     /** Sampled chhota thumbnail — background decode + cache; full-size kabhi nahi. */
     private void loadThumb(final long id, final ImageView target) {
-        // v166: video thumb apne cache/decoder se (ids takra sakti hain)
         final boolean video = mVideoMode;
         final LruCache<Long, Bitmap> cache = video ? mVideoThumbCache : mThumbCache;
         Bitmap cached = cache.get(id);
@@ -1934,28 +1937,61 @@ public class BulkGalleryActivity extends Activity {
         target.setImageBitmap(null);
         target.setTag(id);
         final String loadKey = (video ? "v" : "i") + id;
-        if (!mThumbLoading.add(loadKey)) return;
+        synchronized (mThumbWaiting) {
+            java.util.List<java.lang.ref.WeakReference<ImageView>> waiting =
+                mThumbWaiting.get(loadKey);
+            if (waiting != null) {
+                // Pehle se load ho raha hai: ye cell bhi intezar
+                // kare, warna blank green box reh jata tha
+                waiting.add(new java.lang.ref.WeakReference<>(target));
+                return;
+            }
+            waiting = new ArrayList<>();
+            waiting.add(new java.lang.ref.WeakReference<>(target));
+            mThumbWaiting.put(loadKey, waiting);
+        }
         try {
         mThumbPool.execute(() -> {
+            // Stale skip: cell scroll se kahin aur chala gaya
+            // ho to purana decode chhodo, visible pehle aye
+            Object tag0 = target.getTag();
+            if (!(tag0 instanceof Long) || (Long) tag0 != id) {
+                synchronized (mThumbWaiting) {
+                    mThumbWaiting.remove(loadKey);
+                }
+                return;
+            }
             Bitmap bmp = null;
             try {
-                bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 256);
+                bmp = video ? decodeVideoThumb(id) : decodeThumb(uriFor(id), 192);
             } catch (Throwable ignored) {
                 // Thumbnail na bane to khaali box — app kabhi band nahi hoga
             }
-            mThumbLoading.remove(loadKey);
+            java.util.List<java.lang.ref.WeakReference<ImageView>> waiting;
+            synchronized (mThumbWaiting) {
+                waiting = mThumbWaiting.remove(loadKey);
+            }
             if (bmp != null) {
                 try { cache.put(id, bmp); } catch (Throwable ignored) {}
                 final Bitmap done = bmp;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    Object tag = target.getTag();
-                    if (tag instanceof Long && (Long) tag == id) target.setImageBitmap(done);
+                    if (waiting == null) return;
+                    for (java.lang.ref.WeakReference<ImageView> ref : waiting) {
+                        ImageView iv = ref.get();
+                        if (iv == null) continue;
+                        Object tag = iv.getTag();
+                        if (tag instanceof Long && (Long) tag == id) {
+                            iv.setImageBitmap(done);
+                        }
+                    }
                 });
             }
         });
         } catch (Throwable ignored) {
-            mThumbLoading.remove(loadKey);
+            synchronized (mThumbWaiting) {
+                mThumbWaiting.remove(loadKey);
+            }
         }
     }
 

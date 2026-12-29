@@ -399,4 +399,18 @@ public class BulkV178Test {
         assertTrue(reg.contains(
             "registerDirs(ctx, n, dirs, KEY_PREFIX, healed > 0)"));
     }
+
+    @Test public void thumbnailBlankBoxFixWiring() throws Exception {
+        String gal = read("app/src/main/java/com/termux/app/"
+            + "BulkGalleryActivity.java");
+        // Waiting targets: dedupe par blank box nahi
+        assertTrue(gal.contains("mThumbWaiting"));
+        // Stale skip: scroll par visible pehle
+        assertTrue(gal.contains("Stale skip"));
+        // Mehdood pool, crash guard barqarar
+        assertTrue(gal.contains("newFixedThreadPool(6)"));
+        // Gallery khulte hi ghost saaf, count sahi
+        assertTrue(gal.contains(
+            "BulkMediaRegister.purgeGhostEntries(this);"));
+    }
 }

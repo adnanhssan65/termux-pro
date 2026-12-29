@@ -69,7 +69,7 @@ public class BulkV176Test {
         assertTrue(prev.contains("!a.isDestroyed()) dialog.show()"));
         // Thumbnail thread guard
         String gal = read(BASE + "BulkGalleryActivity.java");
-        assertTrue(gal.contains("newFixedThreadPool(3)"));
+        assertTrue(gal.contains("newFixedThreadPool(6)"));
         assertTrue(gal.contains("16 * 1024 * 1024"));
         assertFalse(prev.contains("setImageURI"));
         assertTrue(prev.contains("getScaledFrameAtTime"));

@@ -38,8 +38,8 @@ public class BulkV174Test {
     public void thumbnailsRolledBackAfterCrash() throws Exception {
         String src = read(BASE + "BulkGalleryActivity.java");
         // v176: mehdood pool (3) + dedupe, crash guard barqarar
-        assertTrue(src.contains("Executors.newFixedThreadPool(3)"));
-        assertTrue(src.contains("mThumbLoading"));
+        assertTrue(src.contains("Executors.newFixedThreadPool(6)"));
+        assertTrue(src.contains("mThumbWaiting"));
         assertTrue(!src.contains("loadThumbnail(uri, new Size(reqSize, reqSize), null)"));
         assertTrue(src.contains("catch (Throwable ignored)"));
     }
