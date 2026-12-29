@@ -1365,11 +1365,18 @@ public final class BulkRunHelper {
                 BulkStrings.t(a, BulkStrings.GALLERY_SCAN_RUNNING),
                 Toast.LENGTH_SHORT).show();
             new Thread(() -> {
-                final int done = BulkDropFolders.galleryScanNow(a);
-                a.runOnUiThread(() -> Toast.makeText(a,
+                int scanned = 0;
+                try {
+                    scanned = BulkDropFolders.galleryScanNow(a);
+                } catch (Throwable ignored) {}
+                final int done = scanned;
+                a.runOnUiThread(() -> {
+                    if (a.isFinishing() || a.isDestroyed()) return;
+                    Toast.makeText(a,
                     String.format(BulkStrings.t(a,
                         BulkStrings.GALLERY_SCAN_DONE_FMT), done),
-                    Toast.LENGTH_SHORT).show());
+                    Toast.LENGTH_SHORT).show();
+                });
             }).start();
         });
         content.addView(scanRow);

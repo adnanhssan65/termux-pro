@@ -190,11 +190,17 @@ public final class BulkMediaPreview {
             selectBtn.setContentDescription(sel ? "Unselect" : "Select");
         };
         selectBtn.setOnClickListener(v -> {
-            pager.toggle(current[0]);
-            updateSelect.run();
+            try {
+                pager.toggle(current[0]);
+                updateSelect.run();
+            } catch (Throwable ignored) {}
         });
 
         buildPage[0] = () -> {
+          try {
+            if (pager.count() <= 0) return;
+            current[0] = Math.max(0,
+                Math.min(pager.count() - 1, current[0]));
             if (cleanup[0] != null) {
                 try { cleanup[0].run(); } catch (Throwable ignored) {}
                 cleanup[0] = null;
@@ -217,6 +223,11 @@ public final class BulkMediaPreview {
             attachSwipeTree(a, pageBox, pageBox, pager, current,
                 buildPage, suppressClickUntil);
             updateSelect.run();
+          } catch (Throwable ignored) {
+            // v179 crash guard: page na bane to preview band,
+            // app kabhi band nahi hoga
+            try { dialog.dismiss(); } catch (Throwable ignored2) {}
+          }
         };
         dialog.setOnDismissListener(d -> {
             generation[0]++;
@@ -317,11 +328,13 @@ public final class BulkMediaPreview {
 
         // Bari (4K) image full decode par OOM de sakti hai — screen size ke
         // hisab se sampled decode, background thread par.
-        final int req = Math.max(a.getResources().getDisplayMetrics().widthPixels,
-            a.getResources().getDisplayMetrics().heightPixels);
+        final int req = Math.min(1440, Math.max(
+            a.getResources().getDisplayMetrics().widthPixels,
+            a.getResources().getDisplayMetrics().heightPixels));
         new Thread(() -> {
             Bitmap bmp = null;
             try {
+                if (gen != generation[0]) return; // purana page
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
                 try (InputStream in = a.getContentResolver().openInputStream(uri)) {
@@ -349,7 +362,7 @@ public final class BulkMediaPreview {
 
     private static int sampleSize(int w, int h, int req) {
         int sample = 1;
-        while ((w / (sample * 2)) >= req || (h / (sample * 2)) >= req) sample *= 2;
+        while (Math.max(w, h) / (sample * 2) >= req) sample *= 2;
         return sample;
     }
 

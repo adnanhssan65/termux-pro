@@ -213,6 +213,7 @@ public class BulkGalleryActivity extends Activity {
     // pehle) + DISPLAY order ki alag list; selection image ID par.
     // Naam sirf Name-sort ke liye alag se (lazy) ate hain.
     private boolean mInGrid = false;
+    private int mGridGeneration = 0;
     private String mGridTitle = "";
     // v170: khulay folder ke bucket ids (merged naam par 2+); null = All
     private List<String> mBucketIds = null;
@@ -331,10 +332,15 @@ public class BulkGalleryActivity extends Activity {
             mProjectNumber = getIntent().getIntExtra(EXTRA_PROJECT_NUMBER, -1);
         }
         new Thread(() -> {
-            BulkMediaRegister.purgeGhostEntries(this, true);
-            boolean ok = loadBuckets();
+            boolean ok = false;
+            try {
+                BulkMediaRegister.purgeGhostEntries(this, true);
+                ok = loadBuckets();
+            } catch (Throwable ignored) {}
+            final boolean loaded = ok;
             runOnUiThread(() -> {
-                if (!ok) {
+                if (isFinishing() || isDestroyed()) return;
+                if (!loaded) {
                     BulkTheme.showToast(this, BulkStrings.t(this, BulkStrings.GALLERY_EMPTY));
                     finish();
                     return;
@@ -345,6 +351,13 @@ public class BulkGalleryActivity extends Activity {
                 showFolders();
             });
         }).start();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mGridGeneration++;
+        try { mThumbPool.shutdownNow(); } catch (Throwable ignored) {}
+        super.onDestroy();
     }
 
     @Override
@@ -554,10 +567,16 @@ public class BulkGalleryActivity extends Activity {
             loadBucketMeta(map, missing, true);
             buckets.addAll(map.values());
             sortBuckets(buckets, true);
-            mVideoBuckets.clear();
-            mVideoBuckets.addAll(buckets);
-            mVideoTotalCount = total;
-            mVideoAllCoverId = allCover;
+            // v179 crash guard: list UI thread par hi badlo,
+            // background se clear/addAll par tap-sort se
+            // ConcurrentModification crash ho sakta tha
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mVideoBuckets.clear();
+                mVideoBuckets.addAll(buckets);
+                mVideoTotalCount = total;
+                mVideoAllCoverId = allCover;
+            });
             return true;
         } catch (Exception e) {
             Logger.logError(LOG_TAG, "MediaStore video buckets nahi mile: " + e);
@@ -612,8 +631,9 @@ public class BulkGalleryActivity extends Activity {
             return;
         }
         new Thread(() -> {
-            loadVideoBuckets();
+            try { loadVideoBuckets(); } catch (Throwable ignored) {}
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (mVideoMode && !mInGrid) showFolders();
             });
         }).start();
@@ -1148,6 +1168,7 @@ public class BulkGalleryActivity extends Activity {
      */
     private void openGrid(final List<String> bucketIds, final String title, final boolean selectAll) {
         mInGrid = true;
+        final int gridGen = ++mGridGeneration;
         mGridTitle = title;
         // v170: snapshot copy — merged ids grid/Name-sort ke liye pakkay
         mBucketIds = bucketIds == null ? null : new ArrayList<>(bucketIds);
@@ -1157,6 +1178,7 @@ public class BulkGalleryActivity extends Activity {
         mLocked = false;
         final List<String> bucketSnapshot = mBucketIds;
         new Thread(() -> {
+          try {
             // Delete ke baad blank boxes na ayen: grid se pehle
             // ghost entries force saaf
             BulkMediaRegister.purgeGhostEntries(this, true);
@@ -1167,11 +1189,14 @@ public class BulkGalleryActivity extends Activity {
                 loadIds(bucketSnapshot),
                 missingIds(bucketSnapshot, mVideoMode));
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()
+                        || gridGen != mGridGeneration || !mInGrid) return;
                 mLoadOrder = ids;
                 mIds = BulkGalleryState.orderIds(mLoadOrder, mSortMode, mNames);
                 if (selectAll) mSelectedIds.addAll(mIds);
                 buildGridUi();
             });
+          } catch (Throwable ignored) {}
         }).start();
     }
 
@@ -1750,6 +1775,7 @@ public class BulkGalleryActivity extends Activity {
         BulkMediaPreview.showPager(this, new BulkMediaPreview.Pager() {
             @Override public int count() { return ids.size(); }
             @Override public Uri uri(int pos) {
+                if (pos < 0 || pos >= ids.size()) return null;
                 long mediaId = ids.get(pos);
                 return video
                     ? ContentUris.withAppendedId(
@@ -1758,10 +1784,11 @@ public class BulkGalleryActivity extends Activity {
             }
             @Override public boolean video(int pos) { return video; }
             @Override public boolean selected(int pos) {
-                return mSelectedIds.contains(ids.get(pos));
+                return pos >= 0 && pos < ids.size()
+                    && mSelectedIds.contains(ids.get(pos));
             }
             @Override public void toggle(int pos) {
-                toggleId(ids.get(pos));
+                if (pos >= 0 && pos < ids.size()) toggleId(ids.get(pos));
             }
         }, position);
     }
@@ -2070,8 +2097,14 @@ public class BulkGalleryActivity extends Activity {
 
     private final class GalleryAdapter extends BaseAdapter {
         @Override public int getCount() { return mIds.size(); }
-        @Override public Object getItem(int position) { return mIds.get(position); }
-        @Override public long getItemId(int position) { return mIds.get(position); }
+        @Override public Object getItem(int position) {
+            return position >= 0 && position < mIds.size()
+                ? mIds.get(position) : null;
+        }
+        @Override public long getItemId(int position) {
+            return position >= 0 && position < mIds.size()
+                ? mIds.get(position) : -1L;
+        }
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
@@ -2157,6 +2190,7 @@ public class BulkGalleryActivity extends Activity {
             }
             int cellSize = gridCellSize();
             cell.setLayoutParams(new GridView.LayoutParams(cellSize, cellSize));
+            if (position < 0 || position >= mIds.size()) return cell;
             long id = mIds.get(position);
             boolean sel = mSelectedIds.contains(id);
             check.setVisibility(sel ? View.VISIBLE : View.GONE);
@@ -2193,6 +2227,7 @@ public class BulkGalleryActivity extends Activity {
 
     private void loadThumb(final long id, final ImageView target,
                            final boolean gridCell) {
+        final int gridGen = mGridGeneration;
         final boolean video = mVideoMode;
         final LruCache<Long, Bitmap> cache = video ? mVideoThumbCache : mThumbCache;
         Bitmap cached = cache.get(id);
@@ -2261,7 +2296,9 @@ public class BulkGalleryActivity extends Activity {
                 // chuki / kharab) us ka khaali box grid me nahi
                 // rahega — id list se bahar, count bhi theek
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || !mInGrid) return;
+                    if (isFinishing() || isDestroyed() || !mInGrid
+                            || gridGen != mGridGeneration
+                            || video != mVideoMode) return;
                     if (mIds.remove(Long.valueOf(id))) {
                         mLoadOrder.remove(Long.valueOf(id));
                         mSelectedIds.remove(id);

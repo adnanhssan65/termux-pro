@@ -325,4 +325,23 @@ public class BulkV179Test {
         assertTrue(rh.contains("BulkStrings.GALLERY_SCAN"));
         assertTrue(rh.contains("BulkDropFolders.galleryScanNow(a)"));
     }
+
+    @Test public void crashAuditGuards() throws Exception {
+        String base = "app/src/main/java/com/termux/app/";
+        String gal = read(base + "BulkGalleryActivity.java");
+        String prev = read(base + "BulkMediaPreview.java");
+        String rh = read(base + "BulkRunHelper.java");
+        // Preview: buildPage guard, decode cap, purana page skip
+        assertTrue(prev.contains("v179 crash guard: page na bane"));
+        assertTrue(prev.contains("Math.min(1440"));
+        assertTrue(prev.contains("if (gen != generation[0]) return;"));
+        // Gallery: thread guard, UI swap, pool band, bounds
+        assertTrue(gal.contains("mThumbPool.shutdownNow()"));
+        assertTrue(gal.contains("gridGen != mGridGeneration"));
+        assertTrue(gal.contains("position >= mIds.size()) return cell;"));
+        assertTrue(gal.contains("pos >= ids.size()) return null;"));
+        // Settings Gallery Scan thread guard
+        assertTrue(rh.contains("scanned = BulkDropFolders.galleryScanNow(a);"));
+        assertTrue(rh.contains("a.isFinishing() || a.isDestroyed()"));
+    }
 }
