@@ -30,7 +30,7 @@ public class BulkV182Test {
         int purge = g.indexOf(
             "BulkMediaRegister.purgeGhostEntries(this, true);");
         assertTrue(load > 0 && purge > load);
-        assertTrue(g.indexOf("purgeGhostEntries", purge + 1) < 0);
+        assertTrue(g.indexOf("purgeGhostEntries", purge + 20) < 0);
         int preload = g.indexOf("try { loadVideoBuckets(); }", load);
         assertTrue(preload > load && preload < purge);
         String buckets = g.substring(g.indexOf("private boolean loadBuckets()"),

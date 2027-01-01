@@ -175,7 +175,7 @@ public class BulkV179Test {
         assertTrue(gal.contains(
             "new String[]{MediaStore.Images.Media._ID}"));
         // Folder count/cover me bhi delete wali nahi ginti
-        assertTrue(gal.contains("missingIds(null, false)"));
+        assertTrue(gal.contains("mMissingImageIds = missing;"));
         assertTrue(gal.contains("missingIds(null, true)"));
         // Jo tasveer khul na sakay us ka box bhi bahar,
         // selection/count sath theek
@@ -227,7 +227,7 @@ public class BulkV179Test {
         assertTrue(sortSeg.contains(
             "BulkTheme.dp(this, 18), BulkTheme.dp(this, 18)"));
         // Modified/Type/Size maloomat alag query se, delete wali bahar
-        assertTrue(gal.contains("loadBucketMeta(map, missing, false)"));
+        assertTrue(gal.contains("applyBucketMeta(map, c.getString(2), \"Images\","));
         assertTrue(gal.contains("loadBucketMeta(map, missing, true)"));
         assertTrue(gal.contains("DATE_MODIFIED"));
         assertTrue(gal.contains("MIME_TYPE"));

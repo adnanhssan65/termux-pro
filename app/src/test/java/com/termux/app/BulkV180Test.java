@@ -62,7 +62,7 @@ public class BulkV180Test {
         assertTrue(g.contains("loadBucketMeta(map, missing, true)"));
         assertTrue(g.contains("loadVideoIdsLegacy(bucketIds)"));
         // Grid khulne par force purge nahi, throttle wala
-        assertTrue(g.contains("purgeGhostEntries(this, false)"));
+        assertFalse(g.contains("purgeGhostEntries(this, false)"));
         assertFalse(g.contains("purgeGhostEntries(this, true);\n            // v179"));
         // Grid header back folder list par, finish nahi
         assertTrue(g.contains("gearButton(), v -> onBackPressed())"));
@@ -102,7 +102,8 @@ public class BulkV180Test {
         assertFalse(g.contains("createDeleteRequest"));
         // Image + video dono wohi rasta
         assertTrue(g.contains("MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id"));
-        assertTrue(g.contains("applyTrashedIds(mTrashPendingIds, mTrashPendingVideo)"));
+        assertTrue(g.contains("applyTrashedIds(mTrashPendingIds, mTrashPendingVideo,"));
+        assertTrue(g.contains("uriForVideoFlag(id, !video)"));
         // Cancel par kuch nahi badalta: apply sirf RESULT_OK par
         assertTrue(g.contains("resultCode == RESULT_OK && mTrashPendingIds != null"));
         // Confirm center popup, peeche blur, neeche nahi
