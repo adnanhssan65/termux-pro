@@ -688,13 +688,17 @@ public final class BulkTheme {
 
                 TextView text = new TextView(a);
                 text.setText(message);
+                // Pakki unchai: lambay/chhotay message par
+                // banner ka upar wala kinara upar-neeche na jaye
+                text.setMaxLines(2);
+                text.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 text.setTextSize(12.5f);
                 text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
                 text.setTextColor(textMain(a));
                 banner.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 52), Gravity.BOTTOM);
                 lp.setMargins(dp(a, 18), 0, dp(a, 18), dp(a, 18));
                 content.addView(banner, lp);
                 banner.setAlpha(0f);
@@ -790,8 +794,11 @@ public final class BulkTheme {
             w.setBackgroundDrawableResource(android.R.color.transparent);
             w.setLayout((int) (a.getResources().getDisplayMetrics().widthPixels * 0.88),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
+            // Popup hamesha center, jagah pakki: default
+            // window animation ka slide upar-neeche lagta tha
+            w.setGravity(Gravity.CENTER);
+            w.setWindowAnimations(0);
             if (centerBlur) {
-                w.setGravity(Gravity.CENTER);
                 w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 w.setDimAmount(0.45f);
                 if (android.os.Build.VERSION.SDK_INT >= 31) {

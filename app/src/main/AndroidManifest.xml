@@ -240,11 +240,13 @@
              ban jati hai jo exist hi nahi karti (v120 phone crash isi ka tha). -->
         <activity
             android:name=".app.BulkPermissionsActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Permissions" />
 
         <activity
             android:name=".app.BulkUpdateActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Check for updates" />
 
@@ -262,6 +264,7 @@
              Wall Frame migration + alias reconcile kar deta hai. -->
         <activity
             android:name=".app.BulkDashboardActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="true"
             android:label="@string/application_name" />
 
@@ -383,16 +386,19 @@
         <!-- v135: Control Panel (password gate andar khud hai) -->
         <activity
             android:name=".app.BulkControlPanelActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Control Panel" />
 
         <activity
             android:name=".app.BulkWallpapersActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Wallpapers Add Karo" />
 
         <activity
             android:name=".app.BulkAddProjectActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Naya Design Add Karo" />
 
@@ -400,60 +406,70 @@
              Home par yehi screen "Delete" row se khulti hai) -->
         <activity
             android:name=".app.BulkProjectsActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Designs" />
 
         <!-- v166 final: All Designs gallery grid -->
         <activity
             android:name=".app.BulkAllDesignsActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="All Designs" />
 
         <!-- v125: Duplicates screen (staging duplicates holding) -->
         <activity
             android:name=".app.BulkDuplicatesActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Duplicates" />
 
         <!-- v126: Permissions Terminal (fallback — permission commands ek ek karke) -->
         <activity
             android:name=".app.BulkPermissionsTerminalActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Permission Commands" />
 
         <!-- v127: Stage screen (Add Wallpapers hub ke andar staging) -->
         <activity
             android:name=".app.BulkStageActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Add Wallpapers" />
 
         <!-- v127: Preview Added Wallpapers screen -->
         <activity
             android:name=".app.BulkPreviewActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Preview Added Wallpapers" />
 
         <!-- v127: Preview Ready Assets screen -->
         <activity
             android:name=".app.BulkReadyAssetsActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Preview Ready Assets" />
 
         <!-- v127: Output Folder screen (read-only) -->
         <activity
             android:name=".app.BulkOutputFolderActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Output Folder" />
 
         <!-- v145: More Settings screen (Backup / Export Project / Output Folder) -->
         <activity
             android:name=".app.BulkMoreSettingsActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="More Settings" />
 
         <!-- v127: App Gallery (drag-select image picker) -->
         <activity
             android:name=".app.BulkGalleryActivity"
+            android:theme="@style/Theme.BulkApp"
             android:exported="false"
             android:label="Gallery" />
 

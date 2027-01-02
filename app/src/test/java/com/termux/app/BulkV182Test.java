@@ -42,7 +42,7 @@ public class BulkV182Test {
         assertTrue(g.contains("mMissingImageIds != null ? mMissingImageIds"));
         assertFalse(g.contains("sCachedBuckets"));
         assertFalse(g.contains("loadBucketsLegacy"));
-        assertTrue(read("app/build.gradle").contains("versionCode 182"));
+        assertTrue(read("app/build.gradle").contains("versionCode 183"));
     }
 
     @Test public void liveDonoShowDeleteDonoTaraf() throws Exception {

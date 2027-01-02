@@ -403,7 +403,7 @@ public class BulkV178Test {
         // Stale skip: scroll par visible pehle
         assertTrue(gal.contains("Stale skip"));
         // Mehdood pool, crash guard barqarar
-        assertTrue(gal.contains("newFixedThreadPool(6)"));
+        assertTrue(gal.contains("newFixedThreadPool(3)"));
         // Gallery khulte hi ghost saaf, count sahi
         assertTrue(gal.contains(
             "BulkMediaRegister.purgeGhostEntries(this, true);"));

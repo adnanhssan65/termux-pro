@@ -323,7 +323,7 @@ public class BulkGalleryActivity extends Activity {
     // waiting targets, taake 3701 items par blank green box
     // na rahen aur load tez ho, crash bhi na ho.
     private final java.util.concurrent.ExecutorService mThumbPool =
-        java.util.concurrent.Executors.newFixedThreadPool(6);
+        java.util.concurrent.Executors.newFixedThreadPool(3);
     private final java.util.Map<String,
             java.util.List<java.lang.ref.WeakReference<ImageView>>>
         mThumbWaiting = java.util.Collections.synchronizedMap(
@@ -334,12 +334,9 @@ public class BulkGalleryActivity extends Activity {
         super.onCreate(savedInstanceState);
         BulkRunSettings.liveMode(this);
         BulkTheme.applyWindow(this);
-        // v166 blink fix: buckets ka MediaStore scan async hai or
-        // pehle is doran koi content view hi nahi tha — khaali
-        // window theme ke windowBackground rang me flash hoti thi
-        // (system DayNight vs palette ka rang alag ho to kaala/
-        // safed blink). Themed khaali root pehle laga do; asal
-        // folder screen scan ke baad is ki jagah le leti hai.
+        // v177 wala rasta: koi loading/spinner screen nahi.
+        // Themed khaali root sirf blink rokne ke liye, folder
+        // scan khatam hotay hi foran showFolders().
         View blank = new View(this);
         blank.setBackgroundColor(BulkTheme.appBg(this));
         setContentView(blank);
@@ -395,6 +392,60 @@ public class BulkGalleryActivity extends Activity {
                 BulkMediaRegister.purgeGhostEntries(this, true);
             } catch (Throwable ignored) {}
         }).start();
+    }
+
+    private android.widget.ProgressBar loadingSpinner() {
+        android.widget.ProgressBar spinner =
+            new android.widget.ProgressBar(this);
+        try {
+            spinner.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(
+                    BulkTheme.accent(this)));
+        } catch (Throwable ignored) {}
+        return spinner;
+    }
+
+    // Delete/refresh ke doran loading overlay (counter: dono
+    // taraf refresh ek sath chale to pehla khatam honay par
+    // overlay waqt se pehle na hate).
+    private View mLoadingOverlay;
+    private int mLoadingCount;
+
+    private void showLoadingOverlay() {
+        runOnUiThread(() -> {
+            mLoadingCount++;
+            try {
+                ViewGroup content = findViewById(android.R.id.content);
+                if (content == null) return;
+                if (mLoadingOverlay == null) {
+                    FrameLayout overlay = new FrameLayout(this);
+                    overlay.setBackgroundColor(0x59000000);
+                    overlay.setClickable(true);
+                    overlay.addView(loadingSpinner(),
+                        new FrameLayout.LayoutParams(
+                            BulkTheme.dp(this, 44), BulkTheme.dp(this, 44),
+                            Gravity.CENTER));
+                    mLoadingOverlay = overlay;
+                }
+                if (mLoadingOverlay.getParent() == null) {
+                    content.addView(mLoadingOverlay,
+                        new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void hideLoadingOverlay() {
+        runOnUiThread(() -> {
+            if (mLoadingCount > 0) mLoadingCount--;
+            if (mLoadingCount == 0 && mLoadingOverlay != null
+                    && mLoadingOverlay.getParent() != null) {
+                ((ViewGroup) mLoadingOverlay.getParent())
+                    .removeView(mLoadingOverlay);
+            }
+        });
     }
 
     @Override
@@ -546,17 +597,16 @@ public class BulkGalleryActivity extends Activity {
     private boolean loadBuckets() {
         Cursor c = null;
         try {
-            // v182: v177 wala rasta — EK hi scan. v178-v180 me
-            // purge + missing + meta teen alag full scan folder
-            // screen se pehle chalte thay, Add par blank/lag
-            // isi liye tha. Ghost (file gayab/size 0) isi pass
-            // me bahar, sort maloomat bhi isi pass me.
+            // EK hi scan, cursor-only: har row par File.exists
+            // nahi (v177 me bhi nahi tha — hazaron files par
+            // wahi blank/lag ki asal wajah thi). Size 0 yahin
+            // bahar; file-gayab ghost check folders ke baad
+            // peeche hota hai (onCreate), count phir taaza.
             c = getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.Images.Media._ID,
                     MediaStore.Images.Media.BUCKET_ID,
                     MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
-                    MediaStore.MediaColumns.DATA,
                     MediaStore.MediaColumns.SIZE,
                     MediaStore.MediaColumns.DATE_MODIFIED,
                     MediaStore.MediaColumns.MIME_TYPE},
@@ -568,17 +618,15 @@ public class BulkGalleryActivity extends Activity {
             long allCover = -1;
             while (c.moveToNext()) {
                 long id = c.getLong(0);
-                String data = c.isNull(3) ? null : c.getString(3);
-                long size = c.isNull(4) ? -1L : c.getLong(4);
-                if (size == 0L || (data != null && !data.isEmpty()
-                        && !new java.io.File(data).exists())) {
+                long size = c.isNull(3) ? -1L : c.getLong(3);
+                if (size == 0L) {
                     missing.add(id);
                     continue;
                 }
                 if (allCover < 0) allCover = id;
                 addToBucket(map, c.getString(1), c.getString(2), "Images", id);
                 applyBucketMeta(map, c.getString(2), "Images",
-                    c.isNull(5) ? 0L : c.getLong(5), size, c.getString(6));
+                    c.isNull(4) ? 0L : c.getLong(4), size, c.getString(5));
                 total++;
             }
             mMissingImageIds = missing;
@@ -619,32 +667,27 @@ public class BulkGalleryActivity extends Activity {
                 new String[]{MediaStore.Video.Media._ID,
                     MediaStore.Video.Media.BUCKET_ID,
                     MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
-                    MediaStore.MediaColumns.DATA,
                     MediaStore.MediaColumns.SIZE,
                     MediaStore.MediaColumns.DATE_MODIFIED,
                     MediaStore.MediaColumns.MIME_TYPE},
                 null, null, MediaStore.Video.Media.DATE_ADDED + " DESC");
             if (c == null) return loadVideoBucketsLegacy();
-            // v180: EK hi pass — pehle bucket, ghost-check aur
-            // sort-meta ke liye teen dafa poori video list scan
-            // hoti thi (har file par File.exists bhi), isi liye
-            // video select der se ata tha
+            // EK hi pass, cursor-only (har video par
+            // File.exists nahi — image wali hi wajah).
             Map<String, Bucket> map = new LinkedHashMap<>();
             List<Bucket> buckets = new ArrayList<>();
             int total = 0;
             long allCover = -1;
             while (c.moveToNext()) {
                 long id = c.getLong(0);
-                String data = c.isNull(3) ? null : c.getString(3);
-                long size = c.isNull(4) ? -1L : c.getLong(4);
-                if (size == 0L || (data != null && !data.isEmpty()
-                        && !new java.io.File(data).exists())) continue;
+                long size = c.isNull(3) ? -1L : c.getLong(3);
+                if (size == 0L) continue;
                 if (allCover < 0) allCover = id;
                 // v170: video buckets bhi naam par merge (image jaisa)
                 addToBucket(map, c.getString(1), c.getString(2), "Videos", id);
                 applyBucketMeta(map, c.getString(2), "Videos",
-                    c.isNull(5) ? 0L : c.getLong(5), Math.max(0L, size),
-                    c.getString(6));
+                    c.isNull(4) ? 0L : c.getLong(4), Math.max(0L, size),
+                    c.getString(5));
                 total++;
             }
             buckets.addAll(map.values());
@@ -1438,6 +1481,12 @@ public class BulkGalleryActivity extends Activity {
         // v132: lock per-visit hai — grid khulte hi hamesha OFF
         mLocked = false;
         final List<String> bucketSnapshot = mBucketIds;
+        // v183: grid screen FORAN — ids ka scan peeche, screen
+        // scan khatam honay tak atki/black nahi rehti. Tasveerein
+        // upar se neeche ahista bharti hain, lag nahi.
+        mLoadOrder = new ArrayList<>();
+        mIds = new ArrayList<>();
+        buildGridUi();
         new Thread(() -> {
           try {
             // v182: v177 wala rasta — grid khulne par purge
@@ -1461,7 +1510,7 @@ public class BulkGalleryActivity extends Activity {
                 mLoadOrder = ids;
                 mIds = BulkGalleryState.orderIds(mLoadOrder, mSortMode, mNames);
                 if (selectAll) mSelectedIds.addAll(mIds);
-                buildGridUi();
+                refreshGridState();
             });
           } catch (Throwable ignored) {}
         }).start();
@@ -2340,9 +2389,14 @@ public class BulkGalleryActivity extends Activity {
                 BulkStrings.DELETE_RECYCLE_UNSUPPORTED));
             return;
         }
+        // Delete tap ke foran baad loading — counterpart
+        // query + system dialog ane tak screen atki/blank
+        // na lage. System dialog khulte hi overlay hat jata hai.
+        showLoadingOverlay();
         new Thread(() -> {
             Set<Long> counterpart = counterpartIds(ids, video);
             runOnUiThread(() -> {
+                hideLoadingOverlay();
                 if (isFinishing() || isDestroyed()) return;
                 try {
                     List<Uri> uris = new ArrayList<>();
@@ -2413,12 +2467,16 @@ public class BulkGalleryActivity extends Activity {
 
     /** Trash ke baad buckets dobara load; folder list par hon to wahi taaza. */
     private void refreshBucketsAfterTrash(final boolean video) {
+        // Delete ke baad refresh khatam honay tak loading
+        // screen par rahe — purana count/blank atka na lage.
+        showLoadingOverlay();
         new Thread(() -> {
             try {
                 if (video) loadVideoBuckets();
                 else loadBuckets();
             } catch (Throwable ignored) {}
             runOnUiThread(() -> {
+                hideLoadingOverlay();
                 if (isFinishing() || isDestroyed()) return;
                 if (!mInGrid) showFolders();
             });

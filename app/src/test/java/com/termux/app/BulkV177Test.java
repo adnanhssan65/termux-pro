@@ -112,7 +112,7 @@ public class BulkV177Test {
     }
 
     @Test public void versionCodeIs182() throws Exception {
-        assertTrue(read("app/build.gradle").contains("versionCode 182"));
+        assertTrue(read("app/build.gradle").contains("versionCode 183"));
     }
 
     // ------------------------------------------------ delete gallery saaf

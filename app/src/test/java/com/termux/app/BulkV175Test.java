@@ -23,7 +23,7 @@ public class BulkV175Test {
         String src = read(BASE + "BulkGalleryActivity.java");
         // v176: pool mehdood 3, cache size par, crash guard barqarar
         assertTrue(src.contains("v176 CRASH FIX"));
-        assertTrue(src.contains("newFixedThreadPool(6)"));
+        assertTrue(src.contains("newFixedThreadPool(3)"));
     }
     @Test public void runListAllZeroFallbackRemovedInV177() throws Exception {
         String src = read(BASE + "BulkDashboardActivity.java");

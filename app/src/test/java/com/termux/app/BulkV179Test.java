@@ -247,8 +247,8 @@ public class BulkV179Test {
         int bucketIdx = gal.indexOf(
             "for (Bucket b : (mVideoMode ? mVideoBuckets : mBuckets))");
         assertTrue(allIdx >= 0 && bucketIdx > allIdx);
-        // versionCode 182
-        assertTrue(read("app/build.gradle").contains("versionCode 182"));
+        // versionCode 183
+        assertTrue(read("app/build.gradle").contains("versionCode 183"));
     }
 
     @Test public void dropBoxEyeAurGridBackFix() throws Exception {

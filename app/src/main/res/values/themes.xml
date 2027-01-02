@@ -46,4 +46,9 @@
         <item name="extraKeysButtonActiveBackgroundColor">@color/grey_500</item>
     </style>
 
+    <!-- v183: Bulk screens par black flash nahi — pehla frame
+         default palette ke bg jaisa. Terminal theme black hi hai. -->
+    <style name="Theme.BulkApp" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowBackground">#F3F8F3</item>
+    </style>
 </resources>
